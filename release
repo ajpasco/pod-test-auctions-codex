@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -eu
+
+die() { printf "release: %s\n" "$*" >&2; exit 1; }
+[[ $# == 1 && ( $1 == prepare || $1 == merge ) ]] || die "usage: ./release prepare|merge"
+action=$1
+cd "$(git rev-parse --show-toplevel)"
+[[ -r release.config ]] || die "cannot read release.config"
+export GH_PROMPT_DISABLED=1
+config() {
+    awk -v key="release.$1" 'index($0, key "=") == 1 {
+        value = substr($0, length(key) + 2); sub(/[ \t]+#.*/, "", value)
+        sub(/^[[:space:]]+/, "", value); sub(/[[:space:]]+$/, "", value)
+        found = value
+    } END { print found }' release.config
+}
+
+github_ref=refs/remotes/origin/release
+git fetch --tags origin +refs/heads/main:refs/remotes/origin/main \
+    "+refs/heads/release:$github_ref"
+main_head=$(git rev-parse refs/remotes/origin/main)
+open_pr=$(gh pr list --base release --head main --state open \
+    --json number,headRefOid,url,isCrossRepository \
+    --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefOid, .url] | @tsv')
+[[ $open_pr != *$'\n'* ]] || die "more than one open main-to-release pull request"
+IFS=$'\t' read -r number pr_head url < <(printf "%s\n" "$open_pr")
+if [[ -n $number && $pr_head != "$main_head" ]]; then die "main changed during lookup; rerun prepare"; fi
+marker="<!-- pod-release-head: $main_head -->"
+
+if [[ $action == prepare ]]; then
+    body="Release main to production."
+    if [[ -n $number ]]; then
+        body=$(gh pr view "$number" --json body --jq .body)
+        if grep -Fxq -- "$marker" < <(printf "%s\n" "$body"); then printf "%s\n" "$url"; exit 0; fi
+        body=$(printf "%s\n" "$body" | sed '/^<!-- pod-release-head: .* -->$/d')
+    fi
+    body="$body"$'\n\n'"$marker"
+    if [[ -n $number ]]; then
+        gh pr edit "$number" --body "$body" >&2
+        printf "%s\n" "$url"
+    else
+        gh pr create --base release --head main --title "Release main to production" --body "$body"
+    fi
+    exit 0
+fi
+
+[[ -n $number ]] || die "no open main-to-release pull request; run ./release prepare first"
+body=$(gh pr view "$number" --json body --jq .body)
+grep -Fxq -- "$marker" < <(printf "%s\n" "$body") || die "main has changed or this PR was not prepared; rerun prepare and obtain approval"
+deploy=$(config deploy)
+case $deploy in yes|no) ;; *) die "set release.deploy to yes or no in release.config" ;; esac
+deployed_check=$(config deployed_commit)
+live_check=$(config live_check)
+minutes=$(config wait_minutes)
+minutes=${minutes:-20}
+if [[ $deploy == yes ]]; then
+    [[ -n $deployed_check && -n $live_check ]] || die "set release.deployed_commit and release.live_check in release.config before merging"
+fi
+[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "release.wait_minutes must be a positive integer"
+
+migrations=$(config migrations)
+if [[ -n $migrations ]]; then
+    last_tag=$(git describe --tags --abbrev=0 --match "release-*" "$github_ref" 2>/dev/null || :)
+    baseline=${last_tag:-$(git hash-object -t tree -w --stdin </dev/null)}
+    if git diff --quiet "$baseline" "$main_head" -- ":(top,glob)$migrations"; then
+        :
+    else
+        [[ $? == 1 ]] || die "cannot compare migrations"
+        backup=$(config backup)
+        [[ -n $backup ]] || die "changed migrations require release.backup in release.config"
+        bash -c "$backup" >&2 || die "backup failed; pull request not merged"
+    fi
+fi
+gh pr merge "$number" --merge --match-head-commit "$main_head"
+deadline=$((SECONDS + minutes * 60))
+merged=
+while :; do
+    if [[ -z $merged ]]; then
+        merged=$(gh pr view "$number" --json mergeCommit --jq '.mergeCommit.oid // empty')
+    fi
+    # release.deploy=no: the app is configured to deploy, but nothing deploys it here.
+    if [[ -n $merged && $deploy == no ]]; then break; fi
+    if [[ -n $merged ]] && deployed=$(bash -c "$deployed_check") && [[ $deployed == "$merged" ]]; then break; fi
+    ((SECONDS < deadline)) || die "timed out waiting for PR #$number to deploy ${merged:-its merge commit}"
+    sleep 5
+done
+[[ $deploy == no ]] || bash -c "$live_check" || die "live check failed for $merged"
+
+git fetch --tags origin "+refs/heads/release:$github_ref"
+git merge-base --is-ancestor "$merged" "$github_ref" || die "merged commit is not on origin/release: $merged"
+date_stamp=$(date -u +%F)
+sequence=1
+while git show-ref --verify --quiet "refs/tags/release-$date_stamp-$sequence"; do sequence=$((sequence + 1)); done
+tag=release-$date_stamp-$sequence
+git tag "$tag" "$merged"
+git push origin "refs/tags/$tag"

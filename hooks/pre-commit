@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -eu
+
+# An adopted project's own hook runs first when the founder chose to chain it (init --adopt). Only
+# the adoption worktree's own setting counts, never one from shared or user settings.
+chained=""
+if [[ $(git config --local --type=bool --get extensions.worktreeConfig || :) == true ]]; then
+    chained=$(git config --worktree --get pod.hooks.chain || :)
+fi
+if [[ -n $chained && -x $chained/pre-commit ]]; then "$chained/pre-commit" "$@"; fi
+staged=$(mktemp)
+trap 'rm -f "$staged"' EXIT
+git diff --cached --no-renames --diff-filter=ACMT --name-only -z >"$staged"
+while IFS= read -r -d "" path; do
+    case $path in
+        .pod/screenshots/*) printf "pre-commit: screenshots must not be committed: %q\n" "$path" >&2; exit 1 ;;
+        .pod/fallback) printf "pre-commit: .pod/fallback is local and must stay untracked\n" >&2; exit 1 ;;
+        .pod/memory|.pod/memory/*|.pod/demo|.pod/demo/*|.pod/status|.pod/status/*|.pod/render-check.txt|.pod/render-check.json)
+            printf "pre-commit: local file must stay untracked: %q\n" "$path" >&2; exit 1 ;;
+    esac
+    case ${path##*/} in
+        .env.example) ;;
+        .env*) printf "pre-commit: env file must not be committed: %q\n" "$path" >&2; exit 1 ;;
+    esac
+done <"$staged"
+[[ -s $staged ]] || exit 0
+# The kit's scan prints each place and line, never the value.
+status=0
+bash "$(dirname -- "$0")/../ci/secret-scan.sh" --staged >&2 || status=$?
+case $status in
+    0) ;;
+    1) printf "pre-commit: possible secret in staged text; remove it before committing\n" >&2; exit 1 ;;
+    *) printf "pre-commit: the secret scan did not finish; nothing was committed\n" >&2; exit 1 ;;
+esac

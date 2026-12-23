@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -eu
+
+refs=$(cat)
+# An adopted project's own hook runs first when the founder chose to chain it (init --adopt). Only
+# the adoption worktree's own setting counts, never one from shared or user settings.
+chained=""
+if [[ $(git config --local --type=bool --get extensions.worktreeConfig || :) == true ]]; then
+    chained=$(git config --worktree --get pod.hooks.chain || :)
+fi
+if [[ -n $chained && -x $chained/pre-push ]]; then
+    printf "%s${refs:+\n}" "$refs" | "$chained/pre-push" "$@"
+fi
+# The default branch too, when pod.config names another (branch.main, recorded by init --adopt). An adopted
+# team's release branch (branch.release) is never pod-works' to push, so no push to it passes, not even one
+# that creates it.
+config=$(git rev-parse --show-toplevel || :)/pod.config
+default=$(sed -n 's/^branch\.main=//p' "$config" 2>/dev/null | tail -n 1)
+# Every branch.release line counts, and a CR, a trailing " # note", outer spaces or a refs/heads/ prefix do not
+# turn the guard off.
+releases=()
+while IFS= read -r release; do
+    release=${release%%$'\r'*} release=${release%%[[:space:]]#*}
+    release=${release#"${release%%[![:space:]]*}"} release=${release%"${release##*[![:space:]]}"}
+    release=${release#refs/heads/}
+    [[ -z $release ]] || releases+=("$release")
+done < <(sed -n 's/^branch\.release=//p' "$config" 2>/dev/null)
+while read -r _local_ref local_sha remote_ref remote_sha; do
+    for release in ${releases[@]+"${releases[@]}"}; do
+        if [[ $remote_ref == "refs/heads/$release" ]]; then
+            printf "pre-push: pushes to %s are forbidden; releasing stays the team's\n" "$release" >&2
+            exit 1
+        fi
+    done
+    case $remote_ref in
+        refs/heads/main|refs/heads/release|"refs/heads/${default:-main}")
+            if [[ $remote_sha =~ ^0+$ && $local_sha =~ [^0] ]]; then continue; fi
+            printf "pre-push: direct pushes to %s are forbidden; use a pull request\n" "${remote_ref##*/}" >&2
+            exit 1
+            ;;
+    esac
+done <<<"$refs"

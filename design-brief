@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -eu
+export GIT_NO_REPLACE_OBJECTS=1
+
+skip() { printf 'design-brief: %s\n' "$*"; exit 0; }
+usage() { printf 'Usage: ./design-brief "product type and platform" (2-5 words)\n'; exit 0; }
+[[ $# == 1 && $1 != *$'\n'* ]] || usage
+query=$1
+read -r -a words <<<"$query"
+(( ${#words[@]} >= 2 && ${#words[@]} <= 5 )) || usage
+python=(python3)
+if [[ $OSTYPE == msys || $OSTYPE == cygwin ]] && ! python3 -I -c '' >/dev/null 2>&1; then
+    # Windows often has python or the py launcher instead of python3, or only a Store placeholder.
+    for candidate in python py; do
+        candidate_command=("$candidate")
+        [[ $candidate != py ]] || candidate_command+=(-3)
+        if command -v "$candidate" >/dev/null 2>&1 &&
+            "${candidate_command[@]}" -I -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+            python=("${candidate_command[@]}")
+            break
+        fi
+    done
+fi
+command -v "${python[0]}" >/dev/null 2>&1 || skip "python3 is unavailable"
+[[ -r pod.config && -d docs ]] || skip "run from the project root"
+
+config() {
+    awk -v key="design.$1" 'index($0, key "=") == 1 {
+        value = substr($0, length(key) + 2)
+        sub(/[ \t]+#.*/, "", value)
+        sub(/^[[:space:]]+/, "", value); sub(/[[:space:]]+$/, "", value)
+    } END { print value }' pod.config
+}
+repo=$(config skill_repo)
+commit=$(config skill_commit)
+[[ -n $repo && $commit =~ ^[0-9a-f]{40}$ ]] || skip "configure the upstream repository and full commit in pod.config"
+
+cache=$(config skill_dir)
+cache=${cache:-"$HOME/.pod-works/ui-ux-pro-max/$commit"}
+case $cache in \~/*) cache=$HOME/${cache:2} ;; esac
+case $cache in /*) ;; *) cache=$PWD/$cache ;; esac
+cache=${cache%/}
+skill=.claude/skills/ui-ux-pro-max
+scratch="" brief=""
+trap 'if [[ -n $scratch ]]; then rm -rf -- "$scratch"; fi; if [[ -n $brief ]]; then rm -f -- "$brief"; fi' EXIT
+
+empty_dir() (
+    [[ -d $1 && ! -L $1 ]] || exit 1
+    shopt -s dotglob nullglob
+    set -- "$1"/*
+    [[ $# == 0 ]]
+)
+
+if [[ ! -e $cache && ! -L $cache ]] || empty_dir "$cache"; then
+    parent=$(dirname -- "$cache")
+    ancestor=$parent
+    while [[ ! -d $ancestor ]]; do ancestor=$(dirname -- "$ancestor"); done
+    scratch=$(mktemp -d "$ancestor/.design-skill.XXXXXX" 2>/dev/null) || skip "cannot prepare the skill cache"
+    if ! (
+        git -C "$scratch" init -q &&
+        GIT_TERMINAL_PROMPT=0 git -C "$scratch" fetch -q --depth=1 --no-tags -- "$repo" "$commit"
+    ) >/dev/null 2>&1; then
+        skip "could not fetch the pinned skill commit (check network access and pod.config)"
+    fi
+    [[ $(git -C "$scratch" rev-parse --verify 'FETCH_HEAD^{commit}' 2>/dev/null) == "$commit" ]] ||
+        skip "the fetched commit does not match the configured pin"
+    git -C "$scratch" checkout -q --detach "$commit" >/dev/null 2>&1 ||
+        skip "cannot check out the pinned skill"
+    mkdir -p -- "$parent" 2>/dev/null || skip "cannot create the skill cache directory"
+    # Rename atomically so another invocation can only see a complete checkout.
+    # Windows will not rename over an existing directory, so remove an empty one first.
+    if ! "${python[@]}" -I -c '
+import os, sys
+source, target = sys.argv[1:]
+try:
+    os.rename(source, target)
+except OSError:
+    if os.name != "nt" or not os.path.isdir(target):
+        raise
+    os.rmdir(target)
+    os.rename(source, target)
+' "$scratch" "$cache" 2>/dev/null &&
+        [[ ! -d $cache ]]; then
+        skip "cannot install the pinned skill in the cache"
+    fi
+fi
+
+[[ -e $cache/.git && $(git -C "$cache" rev-parse --verify HEAD 2>/dev/null) == "$commit" ]] ||
+    skip "the cache does not match the pinned skill commit"
+changes=$(git -C "$cache" status --porcelain --untracked-files=all --ignored -- "$skill" 2>/dev/null) ||
+    skip "cannot check the cached skill for changes"
+[[ -z $changes ]] || skip "the cached skill has local changes"
+search=$cache/$skill/scripts/search.py
+[[ -f $search ]] || skip "search.py is missing from the pinned skill"
+command=("${python[@]}" -B -E -S "$search" --design-system --format markdown -- "$query")
+output=$("${command[@]}" 2>/dev/null) && [[ -n $output ]] ||
+    skip "the pinned skill did not return design guidance"
+# Windows Python ends its lines with CRLF.
+case $OSTYPE in msys|cygwin) output=${output//$'\r'/} ;; esac
+# The upstream Pattern block is landing-page advice; app screens never use it.
+kept='' dropping=0
+while IFS= read -r line; do
+    [[ $line == '### Pattern' ]] && { dropping=1; continue; }
+    [[ $line == '#'* ]] && dropping=0
+    (( dropping )) || kept+=$line$'\n'
+done <<<"$output"
+output=${kept%$'\n'}
+
+[[ ! -d docs/design-brief.md ]] || skip "docs/design-brief.md is a directory"
+brief=$(mktemp docs/.design-brief.XXXXXX 2>/dev/null) || skip "cannot prepare docs/design-brief.md"
+{
+    printf '# Design brief\n\n'
+    printf 'UI UX Pro Max commit: %s\n\n' "$commit"
+    printf 'Query: %s\n\n' "$query"
+    printf 'This is design guidance the founder can override.\n\n'
+    printf '~~~sh\n'
+    # Show paths under the home folder as ~/ so the brief names no account.
+    sep=
+    for arg in "${command[@]}"; do
+        if [[ $arg == "$HOME"/* ]]; then printf '%s~/%q' "$sep" "${arg#"$HOME"/}"; else printf '%s%q' "$sep" "$arg"; fi
+        sep=' '
+    done
+    printf '\n~~~\n\n%s\n' "$output"
+} >"$brief"
+mv -f -- "$brief" docs/design-brief.md
+printf 'Wrote docs/design-brief.md\n'

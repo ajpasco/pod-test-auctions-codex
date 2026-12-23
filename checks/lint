@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+printf "fill in checks/lint\n" >&2
+exit 1

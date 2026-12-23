@@ -1,0 +1,95 @@
+#!/bin/sh
+# The next line is shell for sh and a plain string for Python. It runs this file with the first of
+# python3, python or py that is Python 3, since Windows often lacks python3 or has only a placeholder.
+"exec" "$(for p in python3 python py; do $p -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1 && echo $p && exit; done; echo 'cost: Python 3 is required (python3, python or py)' >&2; echo false)" "$0" "$@"
+import os
+import sys
+
+# Re-run isolated, so the project's modules cannot shadow the standard library.
+if not sys.flags.isolated:
+    if os.name == "nt":
+        # Windows execv starts a new process and returns at once, losing its output and exit code.
+        import subprocess
+        sys.exit(subprocess.call([sys.executable, "-I", __file__, *sys.argv[1:]]))
+    os.execv(sys.executable, [sys.executable, "-I", __file__, *sys.argv[1:]])
+if os.name == "nt":
+    # Windows Python would otherwise end each printed line with CRLF.
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
+
+import argparse
+import re
+from collections import defaultdict
+from decimal import Decimal
+from pathlib import Path
+
+
+TOKEN_FIELDS = ("input", "cached", "cache_write", "output")
+TOKEN_LINE = re.compile(" ".join(rf"{key}=([0-9]+)" for key in TOKEN_FIELDS))
+COST_LINE = re.compile(r"[0-9]+\.[0-9]{2}")
+
+
+def reports(worktrees):
+    seen = set()
+    for worktree in worktrees:
+        for path in sorted((worktree / ".pod/reports").glob("*.md")):
+            content = path.read_bytes()
+            identity = (path.name, content)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            header = {}
+            for line in content.decode("utf-8", errors="replace").splitlines():
+                if line.rstrip() == "---":
+                    break
+                field, separator, value = line.partition(":")
+                if separator:
+                    header[field] = value.strip()
+            yield header
+
+
+def coverage(unknown, missing):
+    return f"({unknown} unknown, {missing} not recorded)"
+
+
+def summarize(label, group):
+    costs = [report["cost_usd"] for report in group if "cost_usd" in report]
+    known_costs = [Decimal(value) for value in costs if COST_LINE.fullmatch(value)]
+    cost_unknown = len(costs) - len(known_costs)
+    total_cost = f"{sum(known_costs):.2f}" if known_costs else ("unknown" if cost_unknown else "not recorded")
+
+    usages = [report["tokens"] for report in group if report.get("tokens", "not recorded") != "not recorded"]
+    matches = [TOKEN_LINE.fullmatch(value) for value in usages]
+    counts = [tuple(map(int, match.groups())) for match in matches if match]
+    tokens_unknown = len(usages) - len(counts)
+    token_totals = "unknown" if tokens_unknown else "not recorded"
+    if counts:
+        token_totals = " ".join(f"{key}={sum(values)}" for key, values in zip(TOKEN_FIELDS, zip(*counts)))
+
+    print(f"{label}: cost_usd={total_cost} {coverage(cost_unknown, len(group) - len(costs))}; "
+          f"tokens: {token_totals} {coverage(tokens_unknown, len(group) - len(usages))}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Sum role reports in this checkout and any listed worktrees.")
+    parser.add_argument("worktree", nargs="*", type=Path, help="additional worktree root")
+    args = parser.parse_args()
+    worktrees = dict.fromkeys(path.resolve() for path in [Path.cwd(), *args.worktree])
+    for worktree in worktrees:
+        if not worktree.is_dir():
+            parser.error(f"worktree directory does not exist: {worktree}")
+    try:
+        all_reports = list(reports(worktrees))
+    except OSError as error:
+        parser.exit(1, f"cost: {error}\n")
+    for field in ("role", "story"):
+        groups = defaultdict(list)
+        for report in all_reports:
+            groups[report.get(field) or "not recorded"].append(report)
+        for name, group in sorted(groups.items()):
+            summarize(f"{field.title()} {name}", group)
+    summarize("Total", all_reports)
+
+
+if __name__ == "__main__":
+    main()

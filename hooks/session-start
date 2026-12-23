@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+
+show_memory() {
+    [[ ! ${POD_ROLE+x} ]] || return 0
+    local root now note modified current age flow_line flow
+    root=${CLAUDE_PROJECT_DIR:-$PWD}
+    now=$root/.pod/memory/now.md
+    [[ -f $now ]] || return 0
+    note=$(head -n 25 "$now" && printf .) || return 0
+    note=${note%.}
+
+    if ! modified=$(stat -c %Y "$now"); then
+        modified=$(stat -f %m "$now") || modified=
+    fi
+    current=$(date +%s)
+    age=unknown
+    if [[ $modified =~ ^[0-9]+$ && $current =~ ^[0-9]+$ ]]; then
+        age=$((current > modified ? current - modified : 0))s
+    fi
+    printf '== .pod/memory/now.md (age %s; first 25 lines) ==\n%s' "$age" "$note"
+    if [[ -n $note && $note != *$'\n' ]]; then printf '\n'; fi
+
+    local LC_ALL=C
+    # shellcheck disable=SC2016 # Match literal Markdown backticks.
+    flow_line=$(LC_ALL=C sed -n '/^[[:space:]#>*_`]*Flow[[:space:]*_`]*:/ { p; q; }' <<<"$note")
+    if [[ $flow_line =~ ^Flow:[[:space:]]*([a-z-]+)[[:space:]]*$ ]] &&
+        [[ -f $root/guides/flows/${BASH_REMATCH[1]}.md ]]; then
+        flow=${BASH_REMATCH[1]}
+        printf '== card: guides/flows/%s.md ==\n' "$flow"
+        cat "$root/guides/flows/$flow.md"
+    else
+        printf '== no card: write "Flow: <card>" alone on its line ==\n'
+    fi
+}
+
+show_memory 2>/dev/null
+exit 0

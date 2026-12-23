@@ -1,0 +1,275 @@
+/*
+ * Volt: design tokens
+ * Loud and athletic. Built to be read at arm's length.
+ * Best for: Sport apps and timers, used mid-exercise and read at arm's length.
+ *
+ * Fonts:
+ *   The device's own typeface: Everything. It comes with the device and is not shipped with the kit; nothing is downloaded.
+ *   No stylesheet to load.
+ *
+ * Type:
+ *   Use only these sizes: --text-xs, --text-sm, --text-md, --text-lg, --text-xl, --text-2xl, and --hero-size for one big number.
+ *   A screen may use all 7 of them. This look's scale replaces any rule that allows fewer sizes.
+ *
+ * Contrast, WCAG 2.2 AA (44 pairs checked in each mode; text needs 4.5:1, control edges and focus 3:1):
+ *   light: lowest passing text pair 5.85:1 (on-danger on danger); lowest passing control pair 3.50:1 (line-strong on surface-2)
+ *   dark: lowest passing text pair 6.67:1 (on-danger on danger); lowest passing control pair 3.63:1 (line-strong on surface-2)
+ *   Every pair and its ratio is listed in tokens.json under meta.contrast.
+ *
+ * How to use it:
+ *   1. One accent band per screen, edge to edge, for the thing the person is doing now. Everything else sits on the ground.
+ *   2. A number read at a glance uses .hero-number: heavy, and narrow where the device's typeface has narrow widths. Labels are uppercase and spaced. Sentences stay at normal width.
+ *   3. Cards have no border and the page has no shadows: separate with tone and space. Buttons and chips are pills.
+ *   4. The accent is a fill, never a text colour on a light ground. Coloured text uses --color-link.
+ *   5. On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, they are capsules too.
+ *
+ * Dark mode follows the device. To force a mode, set data-theme="light" or data-theme="dark" on <html>.
+ * Lead mode: dark. Show this look in that mode first.
+ * The colours are checked as a set. If you change one, check its pairs again (tokens.json, meta.contrast).
+ */
+:root {
+  color-scheme: light;
+  --color-ground: #F2F4EC;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #E6EADC;
+  --color-sidebar: #FFFFFF;
+  --color-elevated: #FFFFFF;
+  --color-selected: #E6EADC;
+  --color-ink: #0B0D08;
+  --color-ink-muted: #4A5142;
+  --color-ink-faint: #4A5142;
+  --color-line: #D3D8C6;
+  --color-line-strong: #757D69;
+  --color-primary: #0B0D08;
+  --color-primary-hover: #262B1C;
+  --color-on-primary: #D4FC45;
+  --color-accent: #D4FC45;
+  --color-on-accent: #0B0D08;
+  --color-link: #3D5A00;
+  --color-focus: #0B0D08;
+  --color-inverse: #0B0D08;
+  --color-on-inverse: #F2F4EC;
+  --color-success-surface: #DCF3CE;
+  --color-success-ink: #1D5A10;
+  --color-warning-surface: #FFE9B0;
+  --color-warning-ink: #684700;
+  --color-danger: #C3241A;
+  --color-on-danger: #FFFFFF;
+  --color-danger-surface: #FFDFD9;
+  --color-danger-ink: #96170E;
+  --color-shadow: #0B0D08;
+  --color-scrim: rgb(11 13 8 / 0.5);
+  --shadow-1: none;
+  --shadow-2: 0 8px 24px rgb(11 13 8 / 0.14);
+  --shadow-3: 0 20px 48px rgb(11 13 8 / 0.22);
+
+  /* Font stacks */
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  /* Type scale (rem; 1rem = 16px) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.5rem;
+  /* Line heights */
+  --leading-tight: 1.05;
+  --leading-snug: 1.2;
+  --leading-body: 1.5;
+  /* Weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 600;
+  --font-weight-bold: 800;
+  /* Spacing, on a 4/8 scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  /* Corner radius */
+  --radius-sm: 10px;
+  --radius-md: 18px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+  --radius-button-touch: 999px;
+  /* Border width */
+  --border-width: 2px;
+  /* Sizes: the fixed measurements of parts, the smallest touch target and the height of a control */
+  --size-icon: 24px;
+  --size-icon-sm: 18px;
+  --size-bar: 56px;
+  --size-chip: 28px;
+  --size-avatar: 36px;
+  --size-badge: 56px;
+  --size-switch-width: 52px;
+  --size-switch-height: 32px;
+  --size-switch-knob: 20px;
+  --size-switch-inset: 4px;
+  --size-textarea: 96px;
+  --size-toast-max: 440px;
+  --size-input-text-min: 16px;
+  --size-target: 48px;
+  --size-control: 52px;
+  /* Icon stroke */
+  --icon-stroke: 2.25;
+  /* Focus ring */
+  --focus-width: 3px;
+  --focus-offset: 3px;
+  /* Motion: how long */
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --duration-slow: 420ms;
+  /* Motion: how it moves */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Parts: headings */
+  --heading-font: var(--font-display);
+  --heading-weight: 800;
+  --heading-stretch: 108%;
+  --heading-tracking: -0.01em;
+  /* Parts: labels and chips */
+  --label-font: var(--font-text);
+  --label-size: var(--text-xs);
+  --label-weight: 700;
+  --label-stretch: 125%;
+  --label-tracking: 0.06em;
+  --label-case: uppercase;
+  /* Parts: the big number */
+  --hero-font: var(--font-display);
+  --hero-size: clamp(6rem, 46cqi, 10.25rem);
+  --hero-weight: 800;
+  --hero-stretch: 62%;
+  --hero-tracking: -0.01em;
+  --hero-leading: 0.9;
+  /* Parts: figures */
+  --stat-font: var(--font-display);
+  /* Parts: buttons */
+  --btn-font: var(--font-text);
+  --btn-radius: var(--radius-pill);
+  --btn-weight: 700;
+  --btn-stretch: 108%;
+  --btn-tracking: 0.01em;
+  --btn-case: none;
+  --btn-outline: transparent;
+  --btn-shadow: none;
+  --btn-press: scale(0.96);
+  --btn-icon-radius: var(--radius-pill);
+  /* Parts: fields */
+  --input-radius: var(--radius-md);
+  --input-border-width: var(--border-width);
+  /* Parts: cards */
+  --card-border: 0 solid transparent;
+  --card-radius: var(--radius-lg);
+  --card-shadow: none;
+  --card-pad: var(--space-5);
+  /* Parts: chips */
+  --chip-border: 0 solid transparent;
+  --chip-radius: var(--radius-pill);
+  /* Parts: avatars */
+  --avatar-radius: var(--radius-pill);
+  /* Parts: dividers */
+  --divider: 2px solid var(--color-line);
+  /* Parts: progress */
+  --progress-height: 12px;
+  --progress-radius: var(--radius-pill);
+  /* Parts: toasts */
+  --toast-border: 0 solid transparent;
+  --toast-radius: var(--radius-md);
+  /* Parts: the current item in navigation */
+  --nav-active-bg: var(--color-accent);
+  --nav-active-ink: var(--color-on-accent);
+  /* Parts: a group of rows that belong together */
+  --group-bg: transparent;
+  --group-radius: 0;
+  --group-pad: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ground: #0A0B08;
+    --color-surface: #16180F;
+    --color-surface-2: #212417;
+    --color-sidebar: #16180F;
+    --color-elevated: #16180F;
+    --color-selected: #212417;
+    --color-ink: #F4F6EC;
+    --color-ink-muted: #A9AF9B;
+    --color-ink-faint: #A9AF9B;
+    --color-line: #2D3122;
+    --color-line-strong: #757C66;
+    --color-primary: #F4F6EC;
+    --color-primary-hover: #FFFFFF;
+    --color-on-primary: #0B0D08;
+    --color-accent: #D4FC45;
+    --color-on-accent: #0B0D08;
+    --color-link: #D4FC45;
+    --color-focus: #F4F6EC;
+    --color-inverse: #F4F6EC;
+    --color-on-inverse: #0B0D08;
+    --color-success-surface: #1B3312;
+    --color-success-ink: #A6E88F;
+    --color-warning-surface: #3A2C05;
+    --color-warning-ink: #FFD36B;
+    --color-danger: #FF6B5E;
+    --color-on-danger: #2A0603;
+    --color-danger-surface: #431410;
+    --color-danger-ink: #FFB1A8;
+    --color-shadow: #000000;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --shadow-1: none;
+    --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+    --shadow-3: 0 20px 48px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #0A0B08;
+  --color-surface: #16180F;
+  --color-surface-2: #212417;
+  --color-sidebar: #16180F;
+  --color-elevated: #16180F;
+  --color-selected: #212417;
+  --color-ink: #F4F6EC;
+  --color-ink-muted: #A9AF9B;
+  --color-ink-faint: #A9AF9B;
+  --color-line: #2D3122;
+  --color-line-strong: #757C66;
+  --color-primary: #F4F6EC;
+  --color-primary-hover: #FFFFFF;
+  --color-on-primary: #0B0D08;
+  --color-accent: #D4FC45;
+  --color-on-accent: #0B0D08;
+  --color-link: #D4FC45;
+  --color-focus: #F4F6EC;
+  --color-inverse: #F4F6EC;
+  --color-on-inverse: #0B0D08;
+  --color-success-surface: #1B3312;
+  --color-success-ink: #A6E88F;
+  --color-warning-surface: #3A2C05;
+  --color-warning-ink: #FFD36B;
+  --color-danger: #FF6B5E;
+  --color-on-danger: #2A0603;
+  --color-danger-surface: #431410;
+  --color-danger-ink: #FFB1A8;
+  --color-shadow: #000000;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --shadow-1: none;
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-3: 0 20px 48px rgb(0 0 0 / 0.6);
+}
+
+/* On a phone */
+@media (max-width: 640px) {
+  :root {
+    --btn-radius: var(--radius-button-touch);
+    --btn-icon-radius: var(--radius-button-touch);
+  }
+}

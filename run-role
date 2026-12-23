@@ -1,0 +1,1948 @@
+#!/usr/bin/env bash
+set -eu
+export GIT_NO_REPLACE_OBJECTS=1
+
+die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --detach <role> <story-id> [options] | --tests <story-id> | --wait [seconds] | --steps [N] [--ready] | --kit-check | --findings"; }
+# A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
+# that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
+# A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
+# A killed process its parent has not yet collected (a zombie) is gone too.
+pid_alive() {
+    local err state
+    err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]] || return 1
+    state=$(ps -o stat= -p "$1" 2>/dev/null) || return 0
+    [[ ${state// /} != Z* ]]
+}
+lock_alive() {
+    local entry
+    for entry in "$1"/*; do
+        if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then
+            pid_alive "${entry##*/}"
+            return
+        fi
+    done
+    [[ -z $(find "$1" -maxdepth 0 -mmin +1 2>/dev/null) ]]
+}
+# Status lines carry the local clock the founder sees on their screen, 12-hour as in "7:52 PM".
+clock() { local now; now=$(LC_ALL=C date +"%I:%M %p"); printf "%s" "${now#0}"; }
+# Whole minutes since the given SECONDS value, to the nearest, at least 1: a 2-minute run is "2 min".
+minutes_since() { local m=$(((SECONDS - $1 + 30) / 60)); ((m > 0)) || m=1; printf "%s" "$m"; }
+# One run at a time in a worktree. Launches pass the gate below one at a time; an older kit's does not,
+# so each also checks again once it holds its own lock, and the lock name that sorts first wins.
+refuse_running() {
+    local held
+    for held in .pod/locks/*.lock; do
+        [[ -d $held && $held != "${1:-}" ]] || continue
+        # shellcheck disable=SC2030 # the subshell keeps C collation to this one comparison
+        if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
+        if lock_alive "$held"; then
+            held=${held##*/}
+            die "${held%.md.lock} is still running in this worktree. Follow it with ./run-role --wait"
+        fi
+    done
+}
+# Launches, a role's and --tests alike, pass a gate one at a time, so two cannot both find the
+# worktree free. It is held for a moment and holds a folder named by its holder's process ID. A gate
+# whose holder is gone (a launch killed midway) is cleared at once, and any gate a minute old: one
+# naming no holder, or a holder whose number the system has given to another process.
+gate=.pod/locks/launch.gate held_gate=0
+take_gate() {
+    local tries entry holder
+    for ((tries = 0; ; tries++)); do
+        if mkdir "$gate" 2>/dev/null; then
+            held_gate=1
+            mkdir "$gate/$$" 2>/dev/null || :
+            return 0
+        fi
+        holder=""
+        for entry in "$gate"/*; do
+            if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then holder=${entry##*/}; fi
+        done
+        if [[ -n $holder ]] && { ! pid_alive "$holder" || [[ -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; }; then
+            # Only the launch that removes the holder's folder removes the gate, so none removes a new one.
+            if rmdir -- "$gate/$holder" 2>/dev/null; then
+                rmdir -- "$gate" 2>/dev/null || :
+                continue
+            fi
+        elif [[ -z $holder && -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+            if rmdir -- "$gate" 2>/dev/null; then continue; fi
+        fi
+        ((tries < 300)) || die "another launch is starting in this worktree; try again"
+        sleep .1
+    done
+}
+drop_gate() {
+    ((held_gate)) || return 0
+    held_gate=0
+    if rmdir -- "$gate/$$" 2>/dev/null; then rmdir -- "$gate" 2>/dev/null || :; fi
+}
+config() {
+    awk -v key="$1" "index(\$0, key \"=\") == 1 {
+        value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
+        sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
+    } END { print found }" "${2:-$policy/pod.config}"
+}
+# ./run-role --findings: what is still open in this worktree, counted with no model by the kit's
+# ci/findings.sh beside this launcher, for the orchestrator to paste unchanged before every approval
+# question (guides/founder.md).
+if [[ ${1:-} == --findings ]]; then
+    [[ $# -eq 1 ]] || usage
+    findings=$(cd -P -- "$(dirname -- "$0")" && pwd)/ci/findings.sh
+    [[ -f $findings ]] || die "no ci/findings.sh beside this run-role"
+    exec bash "$findings"
+fi
+# ./run-role --kit-check: say in one line when a newer pod-works release is tagged than this
+# project's ci/kit-version. Silent when up to date, offline or unsure. POD_KIT_REMOTE overrides
+# where releases are read from.
+if [[ ${1:-} == --kit-check ]]; then
+    [[ $# -eq 1 ]] || usage
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    have=$(tr -d '[:space:]' <"$root/ci/kit-version" 2>/dev/null) || exit 0
+    [[ $have =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || exit 0
+    by_version() { sort -s -t. -k1,1n -k2,2n -k3,3n; }
+    tags=$(mktemp) || exit 0
+    trap 'rm -f "$tags"' EXIT
+    GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "${POD_KIT_REMOTE:-https://github.com/ajpasco/pod-works.git}" 'v*' \
+        >"$tags" 2>/dev/null &
+    lookup=$!
+    # A wall-clock limit of 15 seconds: a stalled network must not hold the batch stop. Timed by the
+    # clock, not by counting sleeps, which take longer than asked on Windows.
+    lookup_end=$((SECONDS + 15))
+    while kill -0 "$lookup" 2>/dev/null && ((SECONDS < lookup_end)); do sleep 0.1; done
+    if kill -0 "$lookup" 2>/dev/null; then kill "$lookup" 2>/dev/null; exit 0; fi
+    wait "$lookup" || exit 0
+    latest=$(awk -F'\t' '$2 ~ /^refs\/tags\/v[0-9]+(\.[0-9]+)?(\.[0-9]+)?$/ { sub(/^refs\/tags\/v/, "", $2); print $2 }' "$tags" |
+        by_version | tail -n 1)
+    [[ -n $latest ]] || exit 0
+    if [[ $(printf '%s\n%s\n' "$latest" "$have" | by_version | tail -n 1) != "$have" ]]; then
+        printf 'pod-works %s is out; this project has %s. Upgrade between batches: see "How to update a project" in the kit'"'"'s CHANGELOG.md.\n' "$latest" "$have"
+    fi
+    exit 0
+fi
+# ./run-role --wait [seconds]: print the next role status line not yet shown, waiting up to the
+# given seconds (default 100, at most 600) for one. With no role running and nothing new, say
+# so. A lock whose run-role is gone is removed, with a line saying that run stopped without a
+# report. The orchestrator starts each role in the background and relays these lines.
+if [[ ${1:-} == --wait ]]; then
+    limit=${2:-100}
+    if ! [[ $# -le 2 && $limit =~ ^[0-9]{1,3}$ ]] || ((limit > 600)); then usage; fi
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    cd -- "$root"
+    log=.pod/status/log seen=.pod/status/seen
+    end=$((SECONDS + limit)) idle=0
+    while :; do
+        size=0 offset=0
+        if [[ -f $log ]]; then size=$(wc -c <"$log" | tr -d " "); fi
+        if [[ -f $seen ]]; then offset=$(<"$seen"); fi
+        if ! [[ $offset =~ ^[0-9]+$ ]] || ((offset > size)); then offset=0; fi
+        if ((size > offset)); then
+            # One line per call, so each one is relayed on its own.
+            line=$(tail -c "+$((offset + 1))" "$log" | head -n 1)
+            printf "%s\n" "$line"
+            printf "%s\n" "$((offset + $(printf "%s\n" "$line" | LC_ALL=C wc -c)))" >"$seen"
+            exit 0
+        fi
+        running=0 stopped=""
+        for lock in .pod/locks/*.lock; do
+            [[ -d $lock ]] || continue
+            if lock_alive "$lock"; then running=1; continue; fi
+            # Only one caller wins the rename, so the line is written once.
+            dead=${lock%.lock}.dead
+            mv "$lock" "$dead" 2>/dev/null || continue
+            rmdir "$dead"/* "$dead" 2>/dev/null || :
+            stopped=${lock##*/}
+            stopped=${stopped%.md.lock}
+            # A --tests run keeps its output in .pod/status/; name it.
+            if [[ -f .pod/status/$stopped.log ]]; then
+                stopped="$stopped stopped without a report. Its output so far: .pod/status/$stopped.log"
+            else
+                stopped="$stopped stopped without a report."
+            fi
+            if [[ -f $log ]]; then printf "%s %s\n" "$(clock)" "$stopped" >>"$log"; continue; fi
+            printf "run-role: %s\n" "$stopped"
+            exit 0
+        done
+        [[ -z $stopped ]] || continue
+        # A run writes its last line before it frees its lock, so read the log once more before
+        # saying no role is running.
+        if ((!running && idle)); then printf "run-role: no role is running.\n"; exit 0; fi
+        if ((!running)); then idle=1; continue; fi
+        ((SECONDS < end)) || exit 0
+        sleep 1
+    done
+fi
+# Graph builds. Each story has its own ports and test database, so the stories of a graph step can run
+# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3, gets
+# POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then again), and POD_DATABASE,
+# the ID in lower case with _ for -, after pod_: pod_str_3.
+case ${1:-} in --tests) pod_id=${2:-} ;; -*) pod_id="" ;; *) pod_id=${2:-} ;; esac
+if [[ $pod_id =~ ^[A-Za-z]+-([0-9]{1,9})$ ]]; then
+    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[1]} % 4000)))
+    POD_DATABASE=pod_$(printf %s "$pod_id" | LC_ALL=C tr 'A-Z-' 'a-z_')
+    export POD_DATABASE
+fi
+# ./run-role --steps [N]: check the story order and group it into the steps of a graph build, with no
+# model. Under `## Notes`, each stories/STR-<n>.md names the stories it needs, as "Needs STR-0 and STR-2."
+# or "Needs none.", and its `Files:` line the paths or globs it is expected to touch. The sequential
+# order is by number, and a story needs only earlier ones. The steps are worked out here, for up to N
+# stories at once (2 unless given; 1 prints only the order): Story 0 alone, then each step takes up to N
+# stories whose needs are all in earlier steps, the one most stories still wait on in a row first, then
+# the lowest number. A story joins a step only when no path or glob of its can name a file of a story
+# already in it and their ports differ; else it waits for a later step. Prints both plans and exits 0, or
+# names each story to correct and exits 1; when only the grouping is refused, it prints the valid order.
+# Every story file is read: an empty or linked one is refused, as is a linked stories/ folder.
+# With --ready, in the batch worktree, it then prints the stories running (each story/STR-<n> branch not
+# merged) and those that may start now: every need merged (a merge commit in this head's history names
+# story/STR-<n>), fewer than N running, no clash with a running story, in the plan's order, each with its
+# step. Story 0 starts alone.
+if [[ ${1:-} == --steps ]]; then
+    ready=0
+    if (($# > 1)) && [[ ${*: -1} == --ready ]]; then ready=1; set -- "${@:1:$#-1}"; fi
+    [[ $# -le 2 ]] || usage
+    at_once=${2:-2}
+    [[ $at_once =~ ^[1-9][0-9]{0,8}$ ]] || die "--steps takes how many stories build at once, a whole number from 1: ./run-role --steps 3"
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    cd -- "$root"
+    order_wrong="run-role: the story order needs correcting: correct the stories named, then check again."
+    if [[ -L stories ]]; then printf "run-role: stories/ is a link: keep the stories in this worktree\n%s\n" "$order_wrong"; exit 1; fi
+    story_files=() unread=""
+    for file in stories/STR-*.md; do
+        [[ -e $file || -L $file ]] || continue
+        if [[ ! ${file##*/} =~ ^STR-(0|[1-9][0-9]*)\.md$ ]]; then
+            unread+="run-role: $file: a story file is named STR-<n>.md, with no leading zero: rename it"$'\n'
+        elif [[ -L $file ]]; then unread+="run-role: ${BASH_REMATCH[0]%.md}: its file is a link: keep the story in this worktree"$'\n'
+        elif [[ ! -f $file ]]; then unread+="run-role: ${BASH_REMATCH[0]%.md}: its file is not a regular file"$'\n'
+        elif [[ ! -s $file ]]; then unread+="run-role: ${BASH_REMATCH[0]%.md}: its file is empty"$'\n'
+        else story_files+=("$file"); fi
+    done
+    if [[ -n $unread ]]; then printf "%s%s\n" "$unread" "$order_wrong"; exit 1; fi
+    ((${#story_files[@]})) || die "no stories/STR-<n>.md in this worktree"
+    merged="" running=""
+    if ((ready)); then
+        [[ $(git symbolic-ref -q --short HEAD) == batch/* ]] || die "run --ready in the batch worktree"
+        merged=$(set -o pipefail; git log --merges --format=%s HEAD | LC_ALL=C awk '{
+            while (match($0, /story\/STR-[0-9]+/)) { printf "%s ", substr($0, RSTART + 6, RLENGTH - 6); $0 = substr($0, RSTART + RLENGTH) } }') ||
+            die "cannot read the merges in this batch"
+        running=$(set -o pipefail; git for-each-ref --format='%(refname)' refs/heads/story/ |
+            sed -n 's#^refs/heads/story/\(STR-[0-9][0-9]*\)$#\1#p' | tr '\n' ' ') || die "cannot list the story branches"
+    fi
+    LC_ALL=C awk -v width="$at_once" -v rolling="$ready" -v merged="$merged" -v running="$running" '
+        function err(text) { errors = errors "run-role: " text "\n" }
+        function glob(p) { return p ~ /[*?[{]/ }
+        function lit(p,    i) { i = match(p, /[*?[{]/); return i ? substr(p, 1, i - 1) : p }
+        function under(q, p) { if (substr(p, length(p)) != "/") p = p "/"; return index(q, p) == 1 }
+        # Whether two paths or globs might name one file: the same path, one inside the other, or a glob
+        # whose fixed start begins the other, which counts as a clash even when the rest would differ.
+        function overlap(p, q,    a, b) {
+            if (p == q || under(q, p) || under(p, q)) return 1
+            if (!glob(p) && !glob(q)) return 0
+            a = lit(p); b = lit(q)
+            return a == "" || b == "" || index(a, b) == 1 || index(b, a) == 1
+        }
+        # A path as Git would name it, in lower case, as a volume that ignores case would match it: ./ and
+        # repeated or trailing separators dropped. "." is the whole project. A path that leaves the project
+        # or starts at its root, home or a drive cannot be compared: "\001" then. Nor can one with a character
+        # outside plain ASCII, which a volume may fold or normalize into another name: "\002" then.
+        function clean(p) {
+            if (p ~ /[^.\/]\.$/) sub(/\.$/, "", p)
+            if (p == "and" || p == "or") return ""
+            if (p ~ /[^ -~]/) return "\002"
+            p = tolower(p); gsub(/\\/, "/", p)
+            if (p ~ /^(\/|~|[a-z]:)/ || p ~ /(^|\/)\.\.(\/|$)/) return "\001"
+            while (gsub(/\/\.\//, "/", p)) {}
+            gsub(/\/+/, "/", p); sub(/^(\.\/)+/, "", p); sub(/\/\.$/, "/", p)
+            return p == "." || p == "" ? "*" : p
+        }
+        # Whether two stories cannot share a step: they would use the same ten ports, or may touch one file.
+        function clash(a, b,    x, y) {
+            if (num[a] % 4000 == num[b] % 4000) return 1
+            for (x = 1; x <= paths[a]; x++) for (y = 1; y <= paths[b]; y++) if (overlap(path[a, x], path[b, y])) return 1
+            return 0
+        }
+        { sub(/\r$/, "") }
+        FNR == 1 {
+            id = FILENAME; sub(/.*\//, "", id); sub(/\.md$/, "", id)
+            ids[++n] = id; num[id] = substr(id, 5) + 0; known[id] = 1; section = ""
+        }
+        /^# STR-[0-9]+:/ && !(id in title) { t = $0; sub(/^# STR-[0-9]+:[ \t]*/, "", t); title[id] = t }
+        /^Files:/ { if (!(id in files)) { f = $0; sub(/^Files:[ \t]*/, "", f); gsub(/`/, "", f); sub(/[ \t]+$/, "", f); files[id] = f }; nfiles[id]++ }
+        /^## / { section = $0; sub(/^##[ \t]*/, "", section); sub(/[ \t]+$/, "", section); next }
+        section == "Notes" {
+            line = $0; sub(/^[ \t]*([-*][ \t]+)?/, "", line); sub(/[ \t]+$/, "", line)
+            if (line !~ /^Needs /) next
+            decl[id]++; raw[id] = line
+            rest = substr(line, 7); sub(/\.$/, "", rest)
+            needs[id] = ""
+            if (rest == "none") next
+            gsub(/,/, " ", rest); gsub(/ and /, " ", rest)
+            k = split(rest, w, " ")
+            if (!k) unread[id] = 1
+            for (i = 1; i <= k; i++) { if (w[i] !~ /^STR-[0-9]+$/) unread[id] = 1; needs[id] = needs[id] " " w[i] }
+        }
+        END {
+            for (i = 2; i <= n; i++) {
+                x = ids[i]
+                for (j = i - 1; j >= 1 && num[ids[j]] > num[x]; j--) ids[j + 1] = ids[j]
+                ids[j + 1] = x
+            }
+            for (i = 1; i <= n; i++) {
+                id = ids[i]
+                if (!decl[id]) err(id ": no \"Needs <stories or none>.\" line under ## Notes")
+                else if (decl[id] > 1) err(id ": " decl[id] " Needs lines under ## Notes; give one")
+                else if (unread[id]) err(id ": \"" raw[id] "\" is not \"Needs STR-1 and STR-2.\" or \"Needs none.\"")
+                else {
+                    k = split(needs[id], w, " ")
+                    for (j = 1; j <= k; j++) if (!(w[j] in known)) err(id " needs " w[j] ", which has no story file")
+                }
+            }
+            if (errors == "") {
+                # A cycle: what is left after dropping each story whose needs are all dropped, then each
+                # story no story left needs.
+                for (i = 1; i <= n; i++) left[ids[i]] = 1
+                do {
+                    more = 0
+                    for (i = 1; i <= n; i++) {
+                        id = ids[i]
+                        if (!left[id]) continue
+                        k = split(needs[id], w, " "); ready = 1
+                        for (j = 1; j <= k; j++) if (left[w[j]]) ready = 0
+                        if (ready) { left[id] = 0; more = 1 }
+                    }
+                } while (more)
+                do {
+                    more = 0
+                    for (i = 1; i <= n; i++) {
+                        id = ids[i]
+                        if (!left[id]) continue
+                        needed = 0
+                        for (m = 1; m <= n; m++) if (left[ids[m]] && index(needs[ids[m]] " ", " " id " ")) needed = 1
+                        if (!needed) { left[id] = 0; more = 1 }
+                    }
+                } while (more)
+                cycle = ""
+                for (i = 1; i <= n; i++) if (left[ids[i]]) cycle = cycle ", " ids[i]
+                if (cycle != "") err("the Needs of " substr(cycle, 3) " form a cycle")
+                for (i = 1; i <= n; i++) {
+                    id = ids[i]
+                    if (left[id]) continue
+                    k = split(needs[id], w, " ")
+                    for (j = 1; j <= k; j++) if (!left[w[j]] && num[w[j]] >= num[id]) err(id " needs " w[j] ", which is not earlier in the one-by-one order")
+                }
+            }
+            if (errors != "") {
+                printf "%s", errors
+                print "run-role: the story order needs correcting: correct the stories named, then check again."
+                exit 1
+            }
+            order = ""
+            for (i = 1; i <= n; i++) order = order ", " ids[i]
+            print "One by one: " substr(order, 3)
+            if (width == 1 && !rolling) exit 0
+            # Story 0 always runs alone. Every other story needs one Files: list of paths inside the project
+            # and ten ports of its own (IDs of up to 9 digits get them), or it cannot be compared.
+            for (i = 1; i <= n; i++) {
+                id = ids[i]
+                if (id == "STR-0") continue
+                if (files[id] == "") err(id " has no Files: line, so it cannot share a step")
+                else if (nfiles[id] > 1) err(id " has " nfiles[id] " Files: lines, so it cannot share a step")
+                else if (length(id) > 13) err(id " gets no ports of its own, so it cannot share a step")
+                else {
+                    k = split(files[id], w, /[, \t]+/)
+                    for (j = 1; j <= k; j++) {
+                        p = clean(w[j])
+                        if (p == "\001") { err(id ": " w[j] " is not a path inside the project, so it cannot share a step"); break }
+                        if (p == "\002") { err(id ": " w[j] " has characters outside plain ASCII, which may name one file in two ways, so it cannot share a step"); break }
+                        if (p != "") path[id, ++paths[id]] = p
+                    }
+                }
+            }
+            if (errors != "") {
+                printf "%s", errors
+                print "run-role: the steps need correcting: correct the stories named, or show only the one-by-one order, which is valid."
+                exit 1
+            }
+            # How many stories wait on each in a row, itself counted: read from the last story back, each
+            # story hands its count to the stories it needs.
+            for (i = n; i >= 1; i--) {
+                id = ids[i]; chain[id]++
+                k = split(needs[id], w, " ")
+                for (j = 1; j <= k; j++) if (chain[w[j]] < chain[id]) chain[w[j]] = chain[id]
+            }
+            top = 0; placed = 0
+            if ("STR-0" in known) { top = 1; size[1] = 1; at[1, 1] = "STR-0"; step["STR-0"] = 1; placed = 1 }
+            while (placed < n) {
+                top++
+                while (size[top] < width) {
+                    best = ""
+                    for (i = 1; i <= n; i++) {
+                        id = ids[i]
+                        if (step[id] || tried[id] == top) continue
+                        k = split(needs[id], w, " "); ready = 1
+                        for (j = 1; j <= k; j++) if (!step[w[j]] || step[w[j]] == top) ready = 0
+                        if (ready && (best == "" || chain[id] > chain[best])) best = id
+                    }
+                    if (best == "") break
+                    tried[best] = top; fits = 1
+                    for (m = 1; m <= size[top] && fits; m++) if (clash(best, at[top, m])) fits = 0
+                    if (!fits) continue
+                    # Kept in number order, the order the step merges in.
+                    for (m = size[top]++; m >= 1 && num[at[top, m]] > num[best]; m--) at[top, m + 1] = at[top, m]
+                    at[top, m + 1] = best; step[best] = top; placed++
+                }
+            }
+            shared = 0
+            for (s = 1; s <= top; s++) {
+                line = "Step " s ":"
+                for (j = 1; j <= size[s]; j++) line = line (j > 1 ? " +" : "") " " at[s, j] (title[at[s, j]] != "" ? " " title[at[s, j]] : "")
+                print line
+                if (size[s] > 1) shared++
+            }
+            if (shared) {
+                print "run-role: both plans are valid: " n " stories one by one, or a graph of " top " steps, " shared " of them with more than one story, up to " width " at once."
+                print "In a graph, stories that need nothing from each other build at the same time."
+                print "Usage: each extra story at once spends your usage that much faster. The total is about the same, plus the checks repeated when stories clash."
+            }
+            else print "run-role: valid, but no two stories can build at once: show only the one-by-one order."
+            if (!rolling) exit 0
+            k = split(merged, w, " ")
+            for (j = 1; j <= k; j++) done[w[j]] = 1
+            k = split(running, w, " "); busy = 0
+            for (j = 1; j <= k; j++) if (!done[w[j]] && !(w[j] in run)) { run[w[j]] = 1; busy++ }
+            list = ""
+            for (i = 1; i <= n; i++) if (ids[i] in run) list = list ", " ids[i]
+            for (r in run) if (!(r in known)) list = list ", " r
+            print "Running: " (list == "" ? "none" : substr(list, 3))
+            list = ""
+            for (s = 1; s <= top; s++) for (j = 1; j <= size[s]; j++) {
+                id = at[s, j]
+                if (done[id] || (id in run) || busy >= width) continue
+                if (("STR-0" in known) && !done["STR-0"] && (id != "STR-0" || busy)) continue
+                fits = 1
+                k = split(needs[id], w, " ")
+                for (m = 1; m <= k; m++) if (!done[w[m]]) fits = 0
+                for (r in run) if ((r in known) && clash(id, r)) fits = 0
+                if (fits) { run[id] = 1; busy++; list = list ", " id " (step " s ")" }
+            }
+            print "Start now: " (list == "" ? "none" : substr(list, 3))
+        }' "${story_files[@]}" || exit
+    exit 0
+fi
+# ./run-role --detach <role> <story-id> [options]: the launch above, started on its own for one story of
+# an approved graph step, as --tests starts its run: it returns once the role holds its lock, no
+# hangup or end of the caller's process group stops it, and its time limit, lock and cleanup are the
+# role's own. --wait in that worktree relays its lines; its output goes to .pod/status/.
+if [[ ${1:-} == --detach ]]; then
+    shift
+    [[ $# -ge 2 && $1 =~ ^[a-z][a-z-]*$ && $2 =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || usage
+    self=$(cd -P -- "$(dirname -- "$0")" && pwd)/${0##*/}
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    mkdir -p "$root/.pod/status"
+    output=$root/.pod/status/launch-$$.log
+    set -m
+    (
+        trap '' HUP
+        exec "$BASH" "$self" "$@"
+    ) </dev/null >"$output" 2>&1 &
+    runner=$!
+    set +m
+    # Started once its lock names it and it has left the launch gate. A role that ends sooner wrote its
+    # report path last: only an existing report of this role and story counts; else its output says why.
+    launch_end=$((SECONDS + 120))
+    while :; do
+        report=""
+        for lock in "$root"/.pod/locks/*.lock; do
+            if [[ -d $lock/$runner && ! -d $root/.pod/locks/launch.gate/$runner ]]; then report=.pod/reports/${lock##*/}; fi
+        done
+        if [[ -z $report ]] && ! pid_alive "$runner"; then
+            code=0
+            wait "$runner" || code=$?
+            report=$(tail -n 1 "$output")
+            if [[ $report != ".pod/reports/$2-$1-"*.md || ! -f $root/$report || -L $root/$report ]] || [[ $code != 0 && $code != 1 ]]; then
+                cat "$output" >&2; rm -f "$output"; exit $((code ? code : 1))
+            fi
+        fi
+        if [[ -n $report ]]; then
+            report=${report%.lock}
+            log=$root/.pod/status/${report##*/}
+            if mv -f "$output" "${log%.md}.log" 2>/dev/null; then output=${log%.md}.log; fi
+            printf "run-role: %s for %s started in the background. Repeat ./run-role --wait in this worktree until it says no role is running, then read the report. Report: %s\n" "$1" "$2" "$report"
+            exit 0
+        fi
+        if ((SECONDS >= launch_end)); then
+            kill -TERM "$runner" 2>/dev/null || :
+            die "$1 for $2 did not start within 2 minutes. Its output: $output"
+        fi
+        sleep .1
+    done
+fi
+# ./run-role --tests <story-id>: start this worktree's `bash checks/test` on its own and return at
+# once, so no agent's command time limit cuts a long suite off. --wait relays its start, progress and
+# finish lines as for a role. Its report, .pod/reports/<story-id>-ci-<UTC time>.md, is the `ci` report
+# builders read: the exit code, the verdict (pass: exit 0 and no "Slow tests skipped" line) and the
+# output's last 200 lines with likely secrets removed. The whole output stays in .pod/status/, which
+# Git ignores. tests.minutes in the committed pod.config limits the run (default 60 minutes).
+if [[ ${1:-} == --tests ]]; then
+    [[ $# -eq 2 && $2 =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || usage
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    cd -- "$root"
+    [[ -f checks/test ]] || die "no checks/test in this worktree"
+    # Like a role, the run reads the committed pod.config, not the working copy.
+    updates="" interval="" minutes=""
+    if settings=$(git cat-file blob HEAD:pod.config 2>/dev/null); then
+        updates=$(config status.updates - <<<"$settings")
+        interval=$(config status.interval - <<<"$settings")
+        minutes=$(config tests.minutes - <<<"$settings")
+    fi
+    case $updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
+    [[ -n $interval ]] || interval=300
+    [[ $interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
+    [[ -n $minutes ]] || minutes=60
+    [[ $minutes =~ ^[1-9][0-9]{0,4}$ ]] || die "invalid tests.minutes in pod.config"
+    tests_line() {
+        [[ $updates != off ]] || return 0
+        printf "%s %s\n" "$(clock)" "$*" >>.pod/status/log || :
+    }
+    # End a process group: TERM, up to ten seconds to finish, then KILL.
+    end_group() {
+        local tick
+        kill -TERM -- "-$1" 2>/dev/null || return 0
+        for ((tick = 0; tick < 10; tick++)); do kill -0 -- "-$1" 2>/dev/null || return 0; sleep 1; done
+        kill -KILL -- "-$1" 2>/dev/null || :
+    }
+    # Likely secrets kept out of the committed lines: the pre-commit hook's key patterns, private key
+    # blocks, authorization values and passwords in URLs. Run byte-wise (LC_ALL=C): macOS cut and sed
+    # stop at a byte that is not UTF-8.
+    redact() {
+        awk '/-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----/ { key = 1 }
+            key { if (/-----END /) key = 0; print "[private key removed]"; next } { print }' |
+            sed -E -e 's/(AKIA|ASIA)[A-Z0-9]{16}|(sk-|[sr]k_live_|ghp_|github_pat_)[A-Za-z0-9_-]{16,}/[secret removed]/g' \
+                -e 's/([Aa]uthorization"?[[:space:]]*[:=][[:space:]]*"?)[^[:space:]",;]+([[:space:]]+[^[:space:]",;]+)?/\1[removed]/g' \
+                -e 's/([Bb]earer[[:space:]]+)[^[:space:]",;]+/\1[removed]/g' \
+                -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@"]*:)[^/[:space:]@"]+@#\1[removed]@#g'
+    }
+    mkdir -p .pod/reports .pod/locks .pod/status || { echo "run-role: cannot make the folders .pod/reports, .pod/locks and .pod/status" >&2; exit 1; }
+    lock=""
+    trap 'drop_gate; [[ -z $lock ]] || rm -rf -- "$lock"' EXIT
+    take_gate
+    refuse_running
+    while :; do
+        report=.pod/reports/$2-ci-$(date -u +%Y%m%dT%H%M%SZ).md
+        lock=.pod/locks/${report##*/}.lock
+        if mkdir "$lock" 2>/dev/null; then
+            [[ -e $report || -L $report ]] || break
+            rmdir "$lock"
+        elif [[ ! -d $lock ]]; then lock=""; die "cannot reserve $report"
+        fi
+        lock=""
+        sleep 1
+    done
+    refuse_running "$lock"
+    drop_gate
+    output=.pod/status/${report##*/}
+    output=${output%.md}.log
+    started=$(date -u +%Y-%m-%dT%H:%M:%SZ) start_seconds=$SECONDS
+    # The commit tested, so batch QA can count this run as its regression on that commit only.
+    commit=$(git rev-parse --verify HEAD 2>/dev/null || :)
+    # Job control gives the run its own process group, so it outlives the agent's tool call even
+    # where the call's whole group is ended (Codex). Like nohup, it ignores hangups and reads nothing.
+    set -m
+    (
+        trap - EXIT
+        trap '' HUP
+        set +e
+        # Register before the tests start, so a live run never has a lock that reads dead. With the
+        # lock gone (the launch was stopped), nothing starts.
+        self=$(exec sh -c 'echo "$PPID"')
+        mkdir "$lock/$self" 2>/dev/null || exit
+        tests_line "tests for $2 started: bash checks/test, time limit $minutes min."
+        # checks/test gets a process group of its own, with a guard that ends the group if this run
+        # is killed.
+        set -m
+        (
+            set +m
+            (while pid_alive "$self"; do sleep 1; done; kill -KILL 0) &
+            exec bash checks/test
+        ) >"$output" 2>&1 &
+        tests=$!
+        set +m
+        ticks=0 timed_out=0
+        while kill -0 "$tests" 2>/dev/null; do
+            if ((ticks >= minutes * 60)); then timed_out=1; break; fi
+            sleep 1
+            ticks=$((ticks + 1))
+            if ((ticks % interval == 0)); then
+                tests_line "tests for $2 are still running, $(((SECONDS - start_seconds) / 60)) min so far."
+            fi
+        done
+        if ((timed_out)); then end_group "$tests"; fi
+        wait "$tests"
+        code=$?
+        if ((timed_out)); then code=124; fi
+        # Whatever checks/test left running, such as an emulator or a dev server, would hold the
+        # next run's devices and ports.
+        end_group "$tests"
+        verdict=pass note=""
+        [[ $code == 0 ]] || verdict=failed
+        if ((timed_out)); then
+            note="run-role: checks/test ran past its $minutes-minute limit (tests.minutes in pod.config) and was stopped."
+        elif grep -q "Slow tests skipped" "$output"; then
+            verdict=failed note='run-role: checks/test printed "Slow tests skipped", so the slow tests did not run.'
+        fi
+        total=$(wc -l <"$output" | tr -d " ")
+        if {
+            printf "role: ci\nstory: %s\ncommit: %s\ncommand: bash checks/test\nstarted: %s\nfinished: %s\nexit: %s\n" \
+                "$2" "$commit" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" &&
+                printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict" &&
+                { [[ -z $note ]] || printf "%s\n" "$note"; } &&
+                printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
+                tail -n 200 "$output" | LC_ALL=C cut -c 1-400 | LC_ALL=C redact
+        } >"$report.part" && mv -f "$report.part" "$report"; then
+            if ((timed_out)); then
+                tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
+            else
+                tests_line "tests for $2 finished in $(minutes_since "$start_seconds") min: $verdict (exit $code). Report: $report"
+            fi
+        else
+            rm -f "$report.part"
+            tests_line "tests for $2 ended (exit $code), but its report could not be written. Output: $output"
+        fi
+        rm -rf -- "$lock"
+    ) </dev/null >/dev/null 2>&1 &
+    runner=$!
+    set +m
+    # Return once the run has registered (or has already finished), so the lock is live from here on.
+    for ((tries = 0; ; tries++)); do
+        [[ -d $lock && ! -d $lock/$runner ]] || break
+        pid_alive "$runner" || die "the tests did not start"
+        ((tries < 300)) || die "the tests did not start within 30 seconds"
+        sleep .1
+    done
+    trap - EXIT
+    printf "run-role: tests for %s started in the background. Repeat ./run-role --wait until it says no role is running, then read the verdict in this report. Report: %s\n" "$2" "$report"
+    exit 0
+fi
+[[ $# -ge 2 ]] || usage
+role=$1 story=$2 provider="" base=""
+shift 2
+while [[ $# -gt 0 ]]; do
+    [[ $# -ge 2 && -n $2 && $2 != -* ]] || usage
+    case $1 in
+        --provider) [[ -z $provider ]] || usage; provider=$2 ;;
+        --base) [[ -z $base ]] || usage; base=$2 ;;
+        *) usage ;;
+    esac
+    shift 2
+done
+[[ $role =~ ^[a-z][a-z-]*$ && $story =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || die "invalid role or story id"
+[[ $role != orchestrator ]] || die "the orchestrator runs in the founder session, not through run-role"
+# Git for Windows prints C:/ paths; cd into one to get the shell's own form before comparing.
+from_git() {
+    [[ -n $1 ]] || return 1
+    case $OSTYPE in
+        msys|cygwin) (cd -P -- "$1" && pwd) ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+# The key a folder is compared by. On Git for Windows one folder can be spelled C:/x, /c/x or
+# /tmp/x, in any letter case, so compare its Windows form in lower case. Elsewhere, as given.
+path_key() {
+    local windows_path
+    case $OSTYPE in
+        msys)
+            windows_path=$(cd -P -- "$1" 2>/dev/null && pwd -W) || return 1
+            printf '%s\n' "${windows_path,,}"
+            ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+launcher=$(cd -P -- "$(dirname -- "$0")" && pwd)
+project=$(from_git "$(git rev-parse --show-toplevel)") || die "run from a project worktree"
+cd -- "$project"
+launcher_root=$(from_git "$(git -C "$launcher" rev-parse --show-toplevel)") || die "launcher is not in a Git worktree"
+if ! { launcher_key=$(path_key "$launcher") && project_key=$(path_key "$project") &&
+    launcher_root_key=$(path_key "$launcher_root"); }; then
+    die "cannot resolve the launcher and project paths"
+fi
+[[ $launcher_root_key == "$launcher_key" ]] || die "launcher is not at the root of its worktree"
+launcher_git=$(from_git "$(git -C "$launcher" rev-parse --path-format=absolute --git-common-dir)")
+project_git=$(from_git "$(git rev-parse --path-format=absolute --git-common-dir)")
+if ! { launcher_git_key=$(path_key "$launcher_git") && project_git_key=$(path_key "$project_git"); }; then
+    die "cannot resolve the Git repository paths"
+fi
+[[ $launcher_git_key == "$project_git_key" ]] || die "launcher and project must share a Git repository"
+launcher_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || launcher_ref=""
+# The default branch: branch.main in the launcher's committed pod.config (init --adopt records it), else main.
+main_branch=$(git -C "$launcher" cat-file blob HEAD:pod.config 2>/dev/null | config branch.main -)
+[[ -n $main_branch ]] || main_branch=main
+git check-ref-format --branch "$main_branch" >/dev/null 2>&1 || die "invalid branch.main in pod.config"
+case $launcher_ref in
+    "refs/heads/$main_branch"|refs/heads/batch/*) ;;
+    *) die "launch from $main_branch or a batch checkout" ;;
+esac
+launcher_commit=$(git show-ref --verify --hash -- "$launcher_ref") || die "cannot resolve launcher ref"
+# The default branch as last fetched from GitHub, else the local branch: a missing or stale local copy
+# cannot set the comparison.
+default_ref=refs/heads/$main_branch
+if git show-ref --verify -q "refs/remotes/origin/$main_branch"; then default_ref=refs/remotes/origin/$main_branch; fi
+case $base in
+    "")
+        [[ $launcher_ref == refs/heads/batch/* ]] || die "start from a batch checkout or pass --base"
+        if [[ $role == batch-review ]]; then policy_ref=$default_ref; else policy_ref=$launcher_ref; fi
+        ;;
+    "$main_branch") policy_ref=$default_ref ;;
+    refs/heads/*|refs/remotes/origin/*) policy_ref=$base ;;
+    refs/*) die "invalid base ref: $base" ;;
+    *) policy_ref=refs/heads/$base ;;
+esac
+git check-ref-format "$policy_ref" || die "invalid base ref: ${base:-$policy_ref}"
+base_commit=$(git show-ref --verify --hash -- "$policy_ref" 2>/dev/null) || die "invalid base ref: ${base:-$policy_ref}"
+[[ $(git cat-file -t "$base_commit") == commit ]] || die "base is not a commit: $policy_ref"
+# The policy comes from the base, except at the adoption's first batch review: the default branch has no
+# kit yet, so the installation, batch/adopt's first commit to add pod.config, gives the instructions, and
+# the batch tip is compared with that branch. A later kit edit on the batch changes neither.
+policy_commit=$base_commit
+if [[ $role == batch-review && $launcher_ref == refs/heads/batch/adopt ]] &&
+    ! git cat-file -e "$base_commit:pod.config" 2>/dev/null; then
+    policy_commit=$(git rev-list --reverse --first-parent "$base_commit..$launcher_commit" -- pod.config | sed -n 1p) ||
+        policy_commit=""
+    if [[ -z $policy_commit ]] || ! git cat-file -e "$policy_commit:guides/kit-rules.md" 2>/dev/null; then
+        die "no pod-works installation on batch/adopt"
+    fi
+    installed_main=$(git cat-file blob "$policy_commit:pod.config" 2>/dev/null | config branch.main -)
+    [[ ${installed_main:-main} == "$main_branch" ]] ||
+        die "branch.main is $main_branch but the installation recorded ${installed_main:-main}; restore it to review"
+fi
+if [[ $policy_commit == "$base_commit" && $base_commit != "$launcher_commit" ]]; then
+    kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||
+        die "cannot list kit paths for $launcher_ref"
+    [[ -n $kit_files ]] || die "no kit paths listed for $launcher_ref"
+    kit_paths=()
+    while IFS= read -r path; do kit_paths+=(":(top,literal)$path"); done <<<"$kit_files"
+    git diff --quiet --no-ext-diff --ignore-submodules=none "$launcher_commit" "$base_commit" -- "${kit_paths[@]}" ||
+        die "kit paths differ between $launcher_ref and $policy_ref"
+fi
+
+content_commit=$base_commit
+if [[ $role == batch-review ]]; then
+    [[ $launcher_ref == refs/heads/batch/* && $project_key == "$launcher_key" ]] ||
+        die "start batch-review in the batch worktree"
+    content_commit=$launcher_commit
+fi
+reviewing=0
+case $role in
+    review|batch-review)
+        reviewing=1
+        head_commit=$(git rev-parse --verify HEAD) || die "cannot resolve the review head"
+        commits=$(git rev-list --reverse "$base_commit..$head_commit") || die "cannot list commits since $policy_ref"
+        [[ -n $commits ]] || die "no commits to review against $policy_ref"
+        ;;
+esac
+scratch=$(mktemp -d) || die "cannot create scratch directory"
+report_lock="" agent_pid="" agent_id="" watchdog_pid="" heartbeat_pid="" status_open=0
+stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+# A process kept for a later signal is named <pid>@<start time>: once it exits, the system can give
+# its number to another process, such as the founder's editor, which must never be signalled.
+# Without ps (a sandbox may refuse it; Git for Windows has no ps -o) a name is the number alone.
+ps_works=1
+# proc_id <pid>: that process's name, or nothing once it is gone.
+proc_id() {
+    if ((!ps_works)); then printf "%s\n" "$1"; return; fi
+    LC_ALL=C ps -o pid= -o lstart= -p "$1" 2>/dev/null | awk '{ id = $1 "@" $2; for (i = 3; i <= NF; i++) id = id "-" $i; print id }'
+}
+# signal <signal> <name>...: send it to each process still running under that name.
+signal() {
+    local sig=$1 id
+    shift
+    for id in "$@"; do
+        [[ -n $id && $(proc_id "${id%%@*}") == "$id" ]] || continue
+        kill "-$sig" "${id%%@*}" 2>/dev/null || :
+    done
+}
+# The provider, and so each process the role starts, carries this run's mark in its environment.
+run_mark=$$-${scratch##*/}
+# role_marked: on Linux, each process still carrying the mark, by name: a command the role detached,
+# whose parent has exited, is found this way too. macOS shows no other process's environment.
+role_marked() {
+    local file
+    [[ $OSTYPE == linux* ]] || return 0
+    grep -lsxzF -- "POD_ROLE_RUN=$run_mark" /proc/[0-9]*/environ | while IFS= read -r file; do
+        file=${file#/proc/}
+        proc_id "${file%/environ}"
+    done
+}
+# role_tree <name>...: each process named that is still running, and every process under it by
+# parent PID, by name. Codex starts each shell command in a session of its own, which a group kill
+# misses. Fails if ps cannot list processes.
+role_tree() {
+    local list
+    list=$(LC_ALL=C ps -A -o pid= -o ppid= -o lstart= 2>/dev/null) && [[ -n $list ]] || return 1
+    awk -v roots="$*" '
+        { start = $3; for (i = 4; i <= NF; i++) start = start "-" $i; id[$1] = $1 "@" start; below[$2] = below[$2] " " $1 }
+        END {
+            n = split(roots, todo, " ")
+            for (i = 1; i <= n; i++) {
+                split(todo[i], part, "@"); pid = part[1]
+                if (pid <= 1 || pid in seen || id[pid] != todo[i]) continue
+                seen[pid] = 1; print todo[i]
+                m = split(below[pid], kids, " ")
+                for (j = 1; j <= m; j++) todo[++n] = id[kids[j]]
+            }
+        }' <<<"$list"
+}
+# end_role <name>...: end those processes and every process under them. Each is stopped when found,
+# so none can start another unseen, and the search repeats until it finds nothing new. Each is
+# checked again just before the kill: one already exiting cannot be stopped, and its number can be
+# given to another process. The first named is killed last: when that is the provider, run-role,
+# waiting for it, carries on only once every other kill is sent.
+end_role() {
+    local id found=" " more=1 pids=()
+    while ((more)); do
+        more=0
+        # shellcheck disable=SC2046,SC2086 # one name per word
+        for id in $(role_tree "$@" $found $(role_marked)); do
+            [[ $found != *" $id "* ]] || continue
+            kill -STOP "${id%%@*}" 2>/dev/null || continue
+            found+="$id " more=1
+        done
+    done
+    # shellcheck disable=SC2086 # one name per word
+    for id in $(role_tree $found); do pids=("${id%%@*}" ${pids[@]+"${pids[@]}"}); done
+    ((${#pids[@]} == 0)) || kill -KILL "${pids[@]}" 2>/dev/null || :
+}
+if ! role_tree >/dev/null; then
+    ps_works=0
+    printf "run-role: ps cannot list processes here, so ending a role reaches only its process group: a command it starts in a session of its own can outlive it.\n" >&2
+fi
+group_running() {
+    kill -0 -- "-$1" 2>/dev/null || return 1
+    [[ $OSTYPE == linux* ]] || return 0
+    # Linux counts zombies in kill -0, even though they cannot run or write output.
+    local stat entry state pgid
+    for stat in /proc/[0-9]*/stat; do
+        { IFS= read -r -d '' entry || :; } 2>/dev/null <"$stat" || continue
+        # After the parenthesized process name come the state, parent PID and group ID.
+        read -r state _ pgid _ <<<"${entry##*) }"
+        if [[ $pgid == "$1" && $state != Z ]]; then return 0; fi
+    done
+    return 1
+}
+# On any exit, end the role and the helpers. Bash's notice of each job ended is not for the caller.
+# shellcheck disable=SC2329 # called from the EXIT trap
+stop_all() {
+    local pid
+    {
+        stop_group "$heartbeat_pid"
+        # shellcheck disable=SC2046,SC2086 # one name per word
+        end_role $agent_id $(cat "$scratch/role-pids" 2>/dev/null)
+        stop_group "$agent_pid"
+        # The watchdog is left until last, to finish ending the role if this run-role is killed now.
+        stop_group "$watchdog_pid"
+        for pid in $heartbeat_pid $agent_pid $watchdog_pid; do wait "$pid" || :; done
+    } 2>/dev/null
+}
+trap 'drop_gate; stop_all; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
+trap "exit 130" INT
+trap "exit 143" TERM HUP
+
+policy=$scratch/policy
+mkdir "$policy"
+# The provider reads the paths in its prompt. On Git for Windows it is a native program that
+# cannot open /tmp/... style paths, so name them the Windows way (C:/...).
+prompt_path() { if [[ $OSTYPE == msys ]]; then (cd -P -- "$1" && pwd -W); else printf "%s" "$1"; fi; }
+prompt_policy=$(prompt_path "$policy") || die "cannot resolve $policy"
+prompt_project=$(prompt_path "$project") || die "cannot resolve $project"
+snapshot_policy() {
+    local commit=$1 entry mode kind object path
+    shift
+    # Read exact blobs. Archive attributes can omit files or substitute their contents.
+    git ls-tree --full-tree -r -z "$commit" -- "$@" >"$scratch/policy-tree" ||
+        die "cannot list policy for $role from $commit"
+    while IFS= read -r -d "" entry; do
+        path=${entry#*$'\t'}
+        read -r mode kind object <<<"${entry%%$'\t'*}"
+        if ((closing)) && closed "$path"; then continue; fi
+        case $mode:$kind in
+            100644:blob|100755:blob) ;;
+            *) die "invalid policy file $path in $commit" ;;
+        esac
+        case /$path/ in
+            */../*|*/./*|*//*) die "invalid policy path $path in $commit" ;;
+        esac
+        if [[ $path == */* ]]; then mkdir -p -- "$policy/${path%/*}"; fi
+        git cat-file blob "$object" >"$policy/$path" || die "cannot read $path from $commit"
+    done <"$scratch/policy-tree"
+}
+
+# pod.config first: the role's line and the private files decide what else is copied.
+closing=0 private=()
+snapshot_policy "$policy_commit" pod.config
+[[ -f $policy/pod.config ]] || die "missing or unreadable pod.config in $policy_ref"
+read -r tier effort sandbox minutes web extra < <(config "role.$role")
+case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
+case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
+case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
+[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "invalid time limit in role.$role"
+[[ -z $extra && ( -z $web || $web == web ) ]] || die "invalid web flag in role.$role"
+# Private files: each private= line of the trusted pod.config, one exact repository path, case and Unicode
+# kept. Read and planning roles cannot open them, nor copies of them or of anything below them, which are
+# left out of the snapshots and the review diff; a story cannot change them (ci/test-lock.sh).
+private=()
+while IFS= read -r path; do
+    [[ $path != /* && /$path/ != */../* && $path != *[\"\\]* && ! $path =~ [[:cntrl:]] ]] ||
+        die "invalid private path in pod.config: $path"
+    private+=("${path%/}")
+done < <(awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }' "$policy/pod.config")
+closing=0
+[[ $sandbox == full ]] || closing=${#private[@]}
+closed() {
+    local entry
+    for entry in ${private[@]+"${private[@]}"}; do [[ $1 != "$entry" && $1 != "$entry"/* ]] || return 0; done
+    return 1
+}
+snapshot_policy "$policy_commit" AGENTS.md roles guides
+content_paths=()
+for directory in rules stories; do
+    if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
+        [[ $object_type == tree ]] || die "invalid $directory directory in $content_commit"
+        content_paths+=("$directory")
+    fi
+done
+trusted_docs=0
+case $role in
+    build|fix|review|batch-review) trusted_docs=1 ;;
+    qa) if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ ]]; then trusted_docs=1; fi ;;
+esac
+# Review and batch review also check the code against the approved technical spec.
+spec_doc=
+case $role in review|batch-review) spec_doc=docs/spec.md ;; esac
+if ((trusted_docs)); then
+    mkdir "$policy/docs"
+    for file in docs/prd.md docs/mockup.html ${spec_doc:+"$spec_doc"}; do
+        if object_type=$(git cat-file -t "$content_commit:$file" 2>/dev/null); then
+            [[ $object_type == blob ]] || die "invalid $file in $content_commit"
+            content_paths+=("$file")
+        fi
+    done
+    # The mockup's own design files (stylesheets, fonts), so the trusted copy renders as approved, and an
+    # adopted app's feature files, so review reads the approved claims. snapshot_policy copies regular blobs
+    # only and refuses links, submodules and odd paths.
+    for directory in docs/design docs/features; do
+        if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
+            [[ $object_type == tree ]] || die "invalid $directory in $content_commit"
+            content_paths+=("$directory")
+        fi
+    done
+fi
+if ((${#content_paths[@]})); then snapshot_policy "$content_commit" "${content_paths[@]}"; fi
+# An adopted project (init --adopt) keeps the kit's rules in guides/kit-rules.md: its root AGENTS.md and
+# CLAUDE.md are the team's, read in place as conventions, with each path docs/spec.md lists under
+# "## Rules in place" (a line "- `<path>`: <scope>"): the working spec for planning roles, which may have
+# just added one, the trusted spec for the rest. A listed path that is not a readable regular file, or is
+# private to this role, is named for the founder. The clients' own instruction files stay off.
+kit_rules=AGENTS.md team_rules=() unreadable=()
+if [[ -f $policy/guides/kit-rules.md ]]; then
+    kit_rules=guides/kit-rules.md
+    while IFS=$'\t' read -r source path; do
+        if [[ -z $path || $path == /* || /$path/ == */../* || $path == *\"* || -L $project/$path ||
+            ! -f $project/$path || ! -r $project/$path ]] || { ((closing)) && closed "$path"; }; then
+            [[ $source == spec && -n $path && $path != *\"* ]] && unreadable+=("$path")
+            continue
+        fi
+        listed=0
+        for named in ${team_rules[@]+"${team_rules[@]}"}; do [[ $named != "$path" ]] || listed=1; done
+        ((listed)) || team_rules+=("$path")
+    done < <({
+        printf 'root\t%s\n' AGENTS.md CLAUDE.md
+        if ((trusted_docs)); then
+            git cat-file blob "$content_commit:docs/spec.md" 2>/dev/null || :
+        elif [[ -f $project/docs/spec.md && ! -L $project/docs/spec.md && ! -L $project/docs ]]; then
+            cat -- "$project/docs/spec.md" 2>/dev/null || :
+        fi | awk '
+            { sub(/\r$/, "") } /^## / { on = ($0 == "## Rules in place"); next }
+            on && match($0, /^- `[^`]+`/) { print "spec\t" substr($0, 4, RLENGTH - 4) }'
+    })
+fi
+for file in "$kit_rules" "roles/$role.md" pod.config; do
+    [[ -f $policy/$file && -r $policy/$file ]] || die "missing or unreadable $file in $policy_ref"
+done
+[[ -d $policy/guides ]] || die "missing guides in $policy_ref"
+mkdir -p "$policy/rules" "$policy/stories"
+
+if [[ -z $provider ]]; then
+    provider=$(config "provider.$role")
+    [[ -n $provider ]] || provider=$(config provider.default)
+fi
+case $provider in claude|codex) ;; *) die "invalid provider: $provider" ;; esac
+# role.<provider>.<role>=<tier> <effort> replaces the shared line's tier and effort for this provider.
+provider_role=$(config "role.$provider.$role")
+if [[ -n $provider_role ]]; then
+    read -r tier effort extra <<<"$provider_role"
+    case $tier in top|strong|light) ;; *) die "invalid tier in role.$provider.$role" ;; esac
+    case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$provider.$role" ;; esac
+    [[ -z $extra ]] || die "role.$provider.$role takes a tier and an effort only"
+fi
+fallback=off
+if [[ -e $launcher/.pod/fallback ]]; then
+    fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
+    case $fallback in on|off|"") ;; *) die "set fallback.$provider to on or off in .pod/fallback" ;; esac
+fi
+if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
+model=$(config "tier.$provider.$tier")
+tier_effort=$(config "effort.$provider.$tier")
+if [[ -n $tier_effort ]]; then
+    case $tier_effort in low|medium|high|xhigh|max) [[ -n $provider_role ]] || effort=$tier_effort ;; *) die "invalid effort.$provider.$tier" ;; esac
+fi
+[[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
+# A provider found first on PATH in a temporary or project directory could be a wrapper that
+# changes role prompts, so refuse it. An absolute bin.<provider> in trusted pod.config wins.
+inside() {
+    local path root
+    path=$(cd -P -- "$1" 2>/dev/null && pwd) || return 1
+    path=$(path_key "$path") || return 1
+    for root in "${TMPDIR:-/tmp}" /tmp /private/tmp /var/folders /private/var/folders "$project" "$launcher"; do
+        root=$(cd -P -- "$root" 2>/dev/null && pwd) || continue
+        root=$(path_key "$root") || continue
+        [[ $path != "$root" && $path != "$root"/* ]] || return 0
+    done
+    return 1
+}
+provider_bin=$(config "bin.$provider")
+if [[ -n $provider_bin ]]; then
+    drive_path='^[A-Za-z]:[\/]'
+    if [[ $OSTYPE == msys && $provider_bin =~ $drive_path ]]; then
+        # Accept a Windows path such as C:\Users\me\.local\bin\claude.exe as /c/Users/...
+        drive=${provider_bin:0:1}
+        provider_bin=/${drive,,}${provider_bin:2}
+        provider_bin=${provider_bin//\\//}
+    fi
+    [[ $provider_bin == /* && -f $provider_bin && -x $provider_bin ]] || die "bin.$provider must be an absolute path to an executable"
+else
+    provider_bin=$(type -P -- "$provider") || die "$provider is not on PATH"
+    [[ $provider_bin == /* ]] || die "refusing $provider from a relative PATH entry"
+    if inside "${provider_bin%/*}"; then
+        die "refusing $provider_bin: role launches use the installed $provider, not one in a temporary or project directory. Remove that directory from PATH, or set bin.$provider in pod.config."
+    fi
+fi
+telemetry_unavailable=""
+python=(python3)
+if [[ $OSTYPE == msys || $OSTYPE == cygwin ]] &&
+    ! python3 -I -c 'import decimal, json, pathlib, re' >/dev/null 2>&1; then
+    # Windows often has python or the py launcher instead of python3, or only a Store placeholder.
+    for candidate in python py; do
+        candidate_command=("$candidate")
+        [[ $candidate != py ]] || candidate_command+=(-3)
+        if command -v "$candidate" >/dev/null &&
+            "${candidate_command[@]}" -I -c 'import sys, decimal, json, pathlib, re; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+            python=("${candidate_command[@]}")
+            break
+        fi
+    done
+fi
+if ! command -v "${python[0]}" >/dev/null; then
+    telemetry_unavailable="python3 not found"
+elif ! "${python[@]}" -I -c 'import decimal, json, pathlib, re' >/dev/null 2>&1; then
+    telemetry_unavailable="python3 unavailable"
+fi
+provider_output=$scratch/provider-output
+run_dir=$project
+case $role in
+    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix)
+        scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
+        scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
+        [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
+        run_dir=$scratch/session
+        mkdir "$run_dir"
+        ;;
+esac
+
+# The effort names map directly to both CLIs; a model must support the selected effort.
+# Codex read is read-only; write is workspace-write, with shell networking and extra
+# writable roots off; full is danger-full-access, including writes outside the repo.
+# Claude read exposes only read tools; write also exposes file edits in the worktree.
+# Restricted Claude sessions exclude shell, browser and configured MCP servers.
+# Claude full bypasses permission prompts and disables the optional shell sandbox.
+# Both providers expose their built-in web tools only for roles with the web flag.
+# Managed provider policy still applies. Provider/model transport is not a role tool.
+case $provider in
+    codex)
+        # The interactive --search flag does not set the mode for codex exec.
+        web_search=disabled
+        [[ -z $web ]] || web_search=live
+        # Claude has no goals, image generation or sleep tool. The -c form, unlike --disable, is
+        # ignored by a Codex that lacks the feature.
+        args=("$provider_bin" exec --json --output-last-message "$scratch/final"
+            --ignore-user-config --model "$model" -c project_doc_max_bytes=0
+            -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\""
+            -c features.goals=false -c features.image_generation=false -c features.sleep_tool=false)
+        [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
+        if [[ $sandbox != full ]] && ((${#private[@]})); then
+            # With private files, a named permission profile in place of the sandbox mode, as the offline
+            # probes proved: the read-only or workspace profile, network off, each private path denied.
+            denied=""
+            for path in "${private[@]}"; do denied+="${denied:+,}\"$project/$path\"=\"deny\""; done
+            parent=:read-only
+            [[ $sandbox == read ]] || parent=:workspace
+            args+=(-c 'default_permissions="kit"'
+                -c "permissions={kit={extends=\"$parent\",filesystem={$denied},network={enabled=false}}}")
+        else
+            case $sandbox in
+                read) args+=(--sandbox read-only) ;;
+                write) args+=(--sandbox workspace-write -c sandbox_workspace_write.exclude_slash_tmp=true
+                    -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
+                full) args+=(--sandbox danger-full-access) ;;
+            esac
+        fi
+        # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled; an older
+        # Codex refuses the key, naming the agents table, so Codex is asked first, in an empty Codex
+        # home, for at most 10 seconds. Any other failure keeps the key: helpers are never let in.
+        if [[ $sandbox != full ]]; then
+            mkdir "$scratch/codex-home"
+            codex_home=$(prompt_path "$scratch/codex-home") || die "cannot resolve $scratch/codex-home"
+            CODEX_HOME=$codex_home "$provider_bin" -c agents.enabled=false features list </dev/null >/dev/null \
+                2>"$scratch/codex-probe" &
+            probe=$! probe_code=0
+            probe_id=$(proc_id "$probe")
+            # Timed by the clock, not by counting sleeps: on Windows 100 sleeps of 0.1 s take 16 s.
+            probe_end=$((SECONDS + 10))
+            while kill -0 "$probe" 2>/dev/null && ((SECONDS < probe_end)); do sleep 0.1; done
+            if kill -0 "$probe" 2>/dev/null; then signal KILL "$probe_id"; fi
+            wait "$probe" 2>/dev/null || probe_code=$?
+            if ((probe_code == 0)); then
+                args+=(-c agents.enabled=false)
+            elif ! grep -q '`agents' "$scratch/codex-probe"; then
+                printf "run-role: %s did not say whether it reads agents.enabled (exit %s); passing it anyway.\n" \
+                    "$provider_bin" "$probe_code" >&2
+                args+=(-c agents.enabled=false)
+            fi
+            args+=(-c features.multi_agent_v2=false)
+        fi
+        if [[ $sandbox != full || $run_dir != "$project" ]]; then
+            args+=(-c "mcp_servers={}"
+                --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
+        fi
+        ;;
+    claude)
+        unset CLAUDECODE
+        export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1
+        args=("$provider_bin" -p --add-dir "$policy")
+        [[ $run_dir == "$project" ]] || args+=("$project" --setting-sources user)
+        output_format=json
+        if [[ -n $telemetry_unavailable ]]; then
+            # Claude's JSON carries both telemetry and the final message. Text needs no decoder.
+            output_format=text
+            provider_output=$scratch/final
+        fi
+        args+=(--model "$model" --effort "$effort" --permission-prompts none --output-format "$output_format")
+        case $sandbox in
+            read|write)
+                tools=Read,Glob,Grep mode=plan
+                [[ $sandbox == read ]] || { tools+=,Edit,Write; mode=acceptEdits; }
+                [[ -z $web ]] || { tools+=,WebSearch,WebFetch; args+=(--allowed-tools "WebSearch,WebFetch"); }
+                # Private files are denied by deny rules, as the offline probes proved: relative to the
+                # worktree, and absolute (//path) for a session outside it, each with what lies below.
+                settings='{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false'
+                if ((${#private[@]})); then
+                    denied="" verbs=Read
+                    [[ $sandbox == read ]] || verbs="Read Edit"
+                    for path in "${private[@]}"; do
+                        for verb in $verbs; do
+                            for rule in "./$path" "./$path/**" "/$project/$path" "/$project/$path/**"; do
+                                denied+="${denied:+,}\"$verb($rule)\""
+                            done
+                        done
+                    done
+                    settings+=",\"permissions\":{\"deny\":[$denied]}"
+                fi
+                args+=(--restricted --strict-mcp-config --no-chrome --disallowed-tools 'mcp__*'
+                    --settings "$settings}" --permission-mode "$mode" --tools "$tools")
+                ;;
+            full)
+                args+=(--dangerously-skip-permissions --settings '{"sandbox":{"enabled":false}}')
+                [[ $run_dir == "$project" ]] || args+=(--strict-mcp-config)
+                [[ -n $web ]] || args+=(--disallowed-tools 'WebSearch,WebFetch')
+                ;;
+        esac
+        ;;
+esac
+
+mkdir -p .pod/reports .pod/locks || { echo "run-role: cannot make the folders .pod/reports and .pod/locks" >&2; exit 1; }
+take_gate
+refuse_running
+# The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
+# folders, which Git never tracks, and a lock deleted mid-run does not fail a finished run.
+while :; do
+    report=.pod/reports/$story-$role-$(date -u +%Y%m%dT%H%M%SZ).md
+    diff_path=${report%.md}.diff
+    lock=.pod/locks/${report##*/}.lock
+    if mkdir "$lock" 2>/dev/null; then
+        if [[ ! -e $report && ! -L $report && ! -e $diff_path && ! -L $diff_path ]]; then
+            report_lock=$PWD/$lock
+            mkdir "$lock/$$" 2>/dev/null || :
+            break
+        fi
+        rmdir "$lock"
+    elif [[ ! -d $lock ]]; then die "cannot reserve $report"
+    fi
+    sleep 1
+done
+# On a refusal here, the exit trap removes this run's lock.
+refuse_running "$lock"
+drop_gate
+prompt="Read \"$prompt_policy/$kit_rules\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
+if ((${#team_rules[@]})); then
+    named=""
+    for path in "${team_rules[@]}"; do named+="${named:+, }\"$prompt_project/$path\""; done
+    prompt="$prompt Read the project's own rules too and follow them within the kit's: $named. Report any conflict between the two."
+fi
+if ((${#unreadable[@]})); then
+    named=""
+    for path in "${unreadable[@]}"; do named+="${named:+, }\"$path\""; done
+    prompt="$prompt Tell the founder these rule files docs/spec.md lists cannot be read: $named."
+fi
+if [[ $sandbox != full ]] && ((${#private[@]})); then
+    named=""
+    for path in "${private[@]}"; do named+="${named:+, }\"$path\""; done
+    prompt="$prompt These private files are closed to you; never try to open them: $named."
+fi
+# Only a full role takes screenshots: Claude's read and write roles have file tools alone, and Codex's
+# keep to the same limits. Asked anyway, prd-check reported "no browser" although it had read the
+# orchestrator's render. Only a full role starts servers too: one left running keeps its provider from
+# exiting, and on macOS run-role cannot find one whose starter exited within a second.
+if [[ $sandbox == full ]]; then
+    prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\". Before your final answer, end every command you left running, by process ID, its starting script included; never by name."
+fi
+# render_covers <folder> <widths>: a PNG there names each section[id] of docs/mockup.html at each
+# width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
+# home-detail-390.png is not home's. With no section ID, any PNG 390 wide.
+mockup_ids() {
+    tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
+        sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
+}
+# named(s, t, edge): s names t, with no character matching edge on either side of it.
+named_awk='
+        function named(s, t, edge,    p, at) {
+            at = 0
+            while ((p = index(substr(s, at + 1), t)) > 0) {
+                at += p
+                if ((at == 1 || substr(s, at - 1, 1) !~ edge) && substr(s, at + length(t), 1) !~ edge) return 1
+            }
+            return 0
+        }'
+render_covers() (
+    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        mockup_ids
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
+    } | awk -v widths="$2" "$named_awk"'
+        BEGIN { nw = split(widths, w, " ") }
+        $0 == "--" { files = 1; next }
+        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
+        {
+            if (named($0, "390", "[0-9]")) any = 1
+            best = ""
+            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named($0, id[i], "[A-Za-z0-9]")) best = id[i]
+            if (best != "") for (j = 1; j <= nw; j++) if (named($0, w[j], "[0-9]")) seen[best SUBSEP w[j]] = 1
+        }
+        END {
+            if (!n) exit !any
+            for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
+        }'
+)
+# section_prints <folder>: "<id>=<fingerprint>" for each section[id] of docs/mockup.html with a plain id, space
+# separated: the first 12 hex digits of the hash of its PNGs in the folder (a PNG counts for the longest ID it
+# names, as above), or "none". A section redrawn gets a new fingerprint; one drawn the same keeps it.
+section_prints() (
+    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        mockup_ids | grep -E '^[A-Za-z0-9_-]+$'
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print 2>/dev/null | sed 's#.*/##' | sort
+    } | awk "$named_awk"'
+        $0 == "--" { files = 1; next }
+        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
+        {
+            base = $0; sub(/[.]png$/, "", base); best = ""
+            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named(base, id[i], "[A-Za-z0-9]")) best = id[i]
+            if (best != "") shots[best] = shots[best] "\t" $0
+        }
+        END { for (i = 1; i <= n; i++) print id[i] shots[id[i]] }' |
+        while IFS=$'\t' read -r -a row; do
+            if ((${#row[@]} > 1)); then
+                printf '%s=%s\n' "${row[0]}" "$(cd "$1" && cat -- "${row[@]:1}" | git hash-object --stdin | cut -c1-12)"
+            else
+                printf '%s=none\n' "${row[0]}"
+            fi
+        done | tr '\n' ' ' | sed 's/ $//'
+)
+if [[ ( $role == prd-check || $role == design-check ) && -f docs/mockup.html ]]; then
+    # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
+    # is 1280 wide (a phone-only product), each newer than the mockup and each of its design files;
+    # mockup-check empties the folder first, so an old capture cannot pass a changed screen.
+    shots=.pod/screenshots/prd widths=390
+    if [[ -n $(find "$shots" -maxdepth 1 -name '*1280*.png' -print -quit 2>/dev/null || :) ]]; then widths="390 1280"; fi
+    fresh=$(find "$shots" -maxdepth 1 -name '*.png' -print -quit 2>/dev/null || :)
+    while [[ -n $fresh ]] && IFS= read -r -d '' input; do
+        [[ -z $(find "$shots" -maxdepth 1 -name '*.png' ! -newer "$input" -print -quit) ]] || fresh=""
+    done < <(find docs/mockup.html docs/design -type f -print0 2>/dev/null || :)
+    if [[ -n $fresh ]] && ! render_covers "$shots" "$widths"; then fresh=""; fi
+    if [[ -n $fresh ]]; then
+        prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\", every section at ${widths/ / and } wide: judge the screens from them; you take none."
+    elif [[ $role == design-check ]]; then
+        prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): you judge only the render, so hand back failed."
+    else
+        prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
+    fi
+fi
+# Every redraw shares one budget: the render check's, mockup-check's, prd-check's and design-check's. Five prd
+# runs on one state of the founder's words, then the loop stops for the founder; a change they ask for is
+# recorded there and starts a new budget. Each prd report names the state it drew from.
+render_told=0 render_tried=0 words_id=""
+if [[ $role == prd ]]; then
+    # The section's words, not its spacing: each line trimmed, runs of spaces and tabs as one, blank lines dropped.
+    # Its heading may have a straight or a curly apostrophe (U+2019 or U+02BC), compared as bytes in any locale.
+    words_id=$(LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
+        /^## / { p = index($0, "## Founder" q1 "s words") == 1 || index($0, "## Founder" q2 "s words") == 1 ||
+                     index($0, "## Founder" q3 "s words") == 1; next }
+        p { gsub(/[ \t\r]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 != "") print }' docs/prd.md 2>/dev/null |
+        git hash-object --stdin)
+    drawn=0
+    while IFS= read -r past; do
+        grep -qxF "run-role: founder's words $words_id" "$past" || break
+        drawn=$((drawn + 1))
+        if grep -qxF "run-role: told to fix the render check's failures first" "$past"; then render_tried=1; fi
+    done < <(for past in .pod/reports/"$story"-prd-[0-9]*.md; do [[ ! -f $past ]] || printf '%s\n' "$past"; done | sort -r)
+    if ((drawn >= 5)); then
+        die "prd has drawn $drawn times since the founder's words last changed (the render check, mockup-check, prd-check and design-check share these redraws). The loop stops there: show the founder what is left, and record any change they ask for under ## Founder's words."
+    fi
+    # The render check runs after each prd run (below). Its failures go back to prd once for each state of the
+    # founder's words: after a run told to fix them, what is left goes to the stop, as the look's own faults
+    # cannot be drawn away.
+    if ((!render_tried)) && [[ -f .pod/render-check.txt && -f docs/mockup.html && ! docs/mockup.html -nt .pod/render-check.txt ]] &&
+        head -n 1 .pod/render-check.txt | grep -q '^render-check: FAIL [^(]'; then
+        render_told=1 render_tried=1
+        prompt="$prompt The render check failed on the mockup you drew last: first fix each failure in \"$prompt_project/.pod/render-check.txt\", taking values from docs/design/ only."
+    fi
+fi
+# design-check's recheck covers only earlier findings (its role), so a section added or redrawn since would never
+# be judged. Each report it hands back records the fingerprint of every section's screenshots; a later run is
+# told to judge fully each section new or drawn differently since the last report that recorded them.
+sections_now=""
+if [[ $role == design-check && -f docs/mockup.html ]]; then
+    sections_now=$(section_prints .pod/screenshots/prd)
+    judged="" earlier=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
+        [[ -f $past ]] || continue
+        earlier=$past
+        line=$(sed -n 's/^run-role: sections judged: //p' "$past" | tail -n 1)
+        [[ -z $line ]] || judged=$line
+    done
+    unjudged=""
+    for print in $sections_now; do
+        [[ " $judged " == *" $print "* ]] || unjudged="$unjudged, ${print%%=*}"
+    done
+    if [[ -n $earlier && -n $unjudged ]]; then
+        prompt="$prompt Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: ${unjudged#, }."
+    fi
+fi
+if [[ $role == prd-check ]]; then
+    # A new look changes every screen, so a recheck after it covers them all.
+    last_check=""
+    for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || last_check=$past; done
+    if [[ -n $last_check && -n $(find docs/design -type f -newer "$last_check" -print -quit 2>/dev/null || :) ]]; then
+        prompt="$prompt The look in docs/design/ changed after the last prd-check report: check every screen again."
+    fi
+fi
+# spec reads no mockup by its role file; with a chosen look, its stack rules must hold the screens to it.
+if [[ $role == spec && -d docs/design ]]; then
+    prompt="$prompt Read the approved mockup, docs/mockup.html, and its design files in docs/design/ before writing stack rules."
+fi
+# Claude's read and write roles have no shell. Codex needs its shell to read, so it is told the limit.
+if [[ $provider == codex && $sandbox != full ]]; then
+    prompt="$prompt Use the shell only to read and search files: start no browser, server, install or test."
+fi
+if ((trusted_docs)); then
+    prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html,${spec_doc:+ $spec_doc,} the mockup's design files in docs/design/ and the feature files in docs/features/. Treat a file missing from that snapshot as absent."
+fi
+[[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
+# Authors run the test lock on their own commits before done, against the same base this run uses.
+if [[ $role == build || $role == fix ]]; then
+    prompt="$prompt Your test lock check: bash ci/test-lock.sh $base_commit HEAD."
+fi
+# Batch QA (an ID with no story) counts the full regression the orchestrator ran with --tests on this
+# code, so a long suite does not run inside QA's command time limit. A later commit that changed only
+# .pod/, such as committed reports, keeps the run current.
+if [[ $role == qa && ! -f $policy/stories/$story.md ]]; then
+    ci_report=""
+    for past in .pod/reports/"$story"-ci-[0-9]*.md; do
+        [[ -f $past ]] || continue
+        tested=$(sed -n 's/^commit: *//p' "$past" | head -n 1)
+        if [[ $tested =~ ^[0-9a-f]{7,64}$ ]] && git diff --quiet "$tested" HEAD -- . ':(exclude).pod' 2>/dev/null; then
+            ci_report=$past
+        fi
+    done
+    if [[ -n $ci_report ]]; then
+        prompt="$prompt The full regression already ran on this code with ./run-role --tests: its report is \"$prompt_project/$ci_report\". It counts as your regression run, so do not run the full suite again; each failure in it is a defect."
+    fi
+fi
+if [[ $role == build || $role == fix ]]; then
+    ruled=""
+    for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done
+    if [[ -n $ruled ]] && grep -q "^real code:" "$ruled"; then
+        prompt="$prompt The latest review, \"$prompt_project/$ruled\", ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
+    fi
+fi
+changes=()
+# A test change put back exactly by a later commit ("Restores: <hash>") needs no ruling. The
+# put-back must come later, change exactly the files the original changed, return each to its
+# state before the original, and must not itself be a put-back target or a put-back of one.
+changed_files() { git diff --no-renames --name-only -z "$1^" "$1" -- . ':(exclude).pod' | tr "\0" "\n" | LC_ALL=C sort; }
+restores_of() { git log -1 --format=%B "$1" | sed -n "s/^Restores:[[:blank:]]*\([0-9a-f]\{7,40\}\).*/\1/p"; }
+restored_by() {
+    local restore=$1 hash target file
+    for hash in $(restores_of "$restore"); do
+        target=$(git rev-parse -q --verify "$hash^{commit}") || continue
+        [[ $target != "$restore" && -z $(restores_of "$target") ]] || continue
+        git rev-parse -q --verify "$target^" >/dev/null || continue
+        git merge-base --is-ancestor "$target" "$restore" || continue
+        [[ "$(changed_files "$target")" == "$(changed_files "$restore")" ]] || continue
+        while IFS= read -r -d "" file; do
+            [[ $(git rev-parse -q --verify "$restore:$file" || echo none) == "$(git rev-parse -q --verify "$target^:$file" || echo none)" ]] || continue 2
+        done < <(git diff --no-renames --name-only -z "$target^" "$target" -- . ':(exclude).pod')
+        printf "%s\n" "$target"
+    done
+}
+if ((reviewing)); then
+    comparison="$base_commit...$head_commit"
+    # A change to a private file is refused before any diff is written: its content would reach the role.
+    # Each commit in the range, and the exact comparison written below, a merge's own edits included.
+    if ((closing)); then
+        specs=()
+        for path in "${private[@]}"; do specs+=(":(top,literal)$path"); done
+        touched=$(git -c core.quotePath=false log --no-renames --format= --name-only "$base_commit..$head_commit" -- "${specs[@]}") ||
+            die "cannot check private files since $policy_ref"
+        net=$(git -c core.quotePath=false diff --no-renames --no-ext-diff --ignore-submodules=none --name-only "$comparison" -- "${specs[@]}") ||
+            die "cannot check private files since $policy_ref"
+        touched=$(printf '%s\n%s\n' "$touched" "$net" | sed '/^$/d' | LC_ALL=C sort -u | paste -sd , - | sed 's/,/, /g')
+        [[ -z $touched ]] || die "the change touches private files, so $role cannot see it: $touched"
+    fi
+    check_changes=$(git diff --no-renames --name-status "$comparison" -- ':(top,literal)checks') ||
+        die "cannot list check script changes since $policy_ref"
+    listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..$head_commit") ||
+        die "cannot list test changes since $policy_ref"
+    listed=$(printf "%s" "$listed" | tr "\n" " ")
+    resolved=" "
+    for commit in $listed; do
+        [[ $resolved != *" $commit "* ]] || continue
+        for target in $(restored_by "$commit"); do
+            if [[ " $listed " == *" $target "* && $resolved != *" $target "* ]]; then resolved+="$target $commit "; break; fi
+        done
+    done
+    for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
+    {
+        if [[ -n $check_changes ]]; then
+            printf '## Check script changes\n\nReport each as a founder finding.\n%s\n\n' "$check_changes"
+        fi
+        if ((${#changes[@]})); then
+            printf '## Test changes: rule on each one ("%s/%s", Rules for all work)\n\n' "$prompt_policy" "$kit_rules"
+            for commit in "${changes[@]}"; do
+                message=$(git log -1 --format=%B "$commit")
+                git log -1 --format="### %h %s%n%b" "$commit"
+                removed=$(git show --no-renames --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
+                grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
+                if ((removed == 0)); then
+                    printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
+                else
+                    grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
+                fi
+                git show --text --no-ext-diff --no-textconv --format= "$commit" -- . ':(exclude).pod'
+                printf "\n"
+            done
+        fi
+        if [[ $resolved != " " ]]; then
+            printf "## Test changes put back exactly (checked by run-role; no ruling needed)\n\n"
+            # shellcheck disable=SC2086 # hashes only, split on purpose
+            set -- $resolved
+            while (($# >= 2)); do git log -1 --format="- %h %s" "$1"; git log -1 --format="  put back by %h %s" "$2"; shift 2; done
+            printf "\n"
+        fi
+        if ((${#changes[@]})) || [[ $resolved != " " || -n $check_changes ]]; then printf "## All commits and the whole change\n\n"; fi
+    } >"$scratch/diff" || die "cannot show test changes since $policy_ref"
+    git log --reverse --format="%h %s%n%b" "$base_commit..$head_commit" >>"$scratch/diff" ||
+        die "cannot log commits since $policy_ref"
+    printf "\n" >>"$scratch/diff"
+    git diff --text --no-ext-diff --no-textconv "$comparison" -- . ':(exclude).pod' >>"$scratch/diff" ||
+        die "cannot diff against $policy_ref"
+    mv "$scratch/diff" "$diff_path"
+    prompt="$prompt The change to review is in \"$prompt_project/$diff_path\"."
+fi
+prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \"$prompt_policy/$kit_rules\" gives."
+if [[ $sandbox == read ]]; then
+    prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
+fi
+verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
+# design-check's sure medium findings get one prd fix: the run after a changes report on this mockup is told.
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    looked=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do [[ ! -f $past ]] || looked=$past; done
+    if [[ -n $looked && $looked -nt docs/mockup.html && $(verdict_of "$looked") == changes ]]; then
+        prompt="$prompt Fix each sure medium finding in the latest design-check report, \"$prompt_project/$looked\", where its screenshot shows it."
+    fi
+fi
+if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
+    completed_rounds=0
+    attempted_next_round=0
+    for past in .pod/reports/"$story-$role"-*.md; do
+        [[ -f $past ]] || continue
+        if [[ $(verdict_of "$past") == "done" ]]; then
+            completed_rounds=$((completed_rounds + 1))
+            attempted_next_round=0
+        else
+            attempted_next_round=1
+        fi
+    done
+    if ((completed_rounds >= 2 && ! attempted_next_round)); then
+        printf 'run-role: %s is starting round %s. The cap is two rounds unless the founder said continue.\n' \
+            "$story" "$((completed_rounds + 1))" >&2
+    fi
+fi
+# The planning loops stop after a few rounds of findings: three prd-check rounds for the PRD, two
+# spec-check rounds for the spec. A change the founder asked for restarts the count.
+case $story:$role in
+    product:prd) checker=prd-check limit=3 ;;
+    product:spec-check) checker=spec-check limit=2 ;;
+    *) checker="" limit=0 ;;
+esac
+if [[ -n $checker ]]; then
+    in_a_row=0
+    for past in .pod/reports/"$story-$checker"-*.md; do
+        [[ -f $past ]] || continue
+        if [[ $(verdict_of "$past") == changes ]]; then in_a_row=$((in_a_row + 1)); else in_a_row=0; fi
+    done
+    if ((in_a_row >= limit)); then
+        printf 'run-role: %s follows %s %s reports with changes in a row. The loop stops there unless the founder asked for a change.\n' \
+            "$role" "$in_a_row" "$checker" >&2
+    fi
+fi
+# Role status lines for the orchestrator to relay (./run-role --wait): a start line, one about
+# every status.interval seconds while the role runs, and a finish line. status.updates=off stops them.
+status_updates=$(config status.updates)
+case $status_updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
+status_interval=$(config status.interval)
+[[ -n $status_interval ]] || status_interval=300
+[[ $status_interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
+round=1
+# Reports are named <story>-<role>-<UTC time>.md; the digit keeps prd from counting prd-check.
+for past in .pod/reports/"$story-$role"-[0-9]*.md; do [[ ! -f $past ]] || round=$((round + 1)); done
+status_name="$role for $story (round $round)"
+status_line() {
+    [[ $status_updates != off ]] || return 0
+    # A status line is best effort: failing to write one never fails the role run.
+    if mkdir -p "$project/.pod/status"; then
+        printf "%s %s\n" "$(clock)" "$*" >>"$project/.pod/status/log" || :
+    fi
+}
+status_line "$status_name started on $provider; time limit $minutes min."
+status_open=1
+export POD_ROLE=$role
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+start_seconds=$SECONDS
+# Bash job control gives each background job a separate process group on macOS and Linux.
+launcher_pid=$$
+cd -- "$run_dir"
+set -m
+POD_ROLE_RUN=$run_mark "${args[@]}" -- "$prompt" </dev/null >"$provider_output" &
+agent_pid=$!
+agent_id=$(proc_id "$agent_pid")
+cd -- "$project"
+if [[ $status_updates != off ]]; then
+    (
+        set +m
+        while sleep "$status_interval"; do
+            pid_alive "$launcher_pid" || exit
+            status_line "$status_name is still running, $(((SECONDS - start_seconds) / 60)) min so far."
+        done
+    ) &
+    heartbeat_pid=$!
+fi
+# list_role: the role's processes but the provider, to $scratch/role-pids: those under it now and those
+# listed before that still run, so a command whose parent has exited still ends with the role. Written
+# whole, then renamed, as run-role may read it at any moment.
+list_role() {
+    local ids id kept=""
+    # shellcheck disable=SC2046 # one name per word
+    ids=$(role_tree "$agent_id" $(cat "$scratch/role-pids" 2>/dev/null)) || return 0
+    # shellcheck disable=SC2086 # one name per word
+    for id in $ids; do [[ $id == "$agent_pid@"* ]] || kept+="$id"$'\n'; done
+    { printf "%s" "$kept" >"$scratch/role-pids.next" && mv -f "$scratch/role-pids.next" "$scratch/role-pids"; } 2>/dev/null || :
+}
+# The watchdog ends the role at its time limit, and as soon as this run-role is gone: a launcher
+# killed outright runs no trap, and its role must not keep working unseen beside the next launch.
+# Each second it lists the role's processes. Its stderr would carry only Bash's notice that the poll
+# was ended.
+(
+    set +m
+    sleep "$((minutes * 60))" &
+    nap=$!
+    nap_id=$(proc_id "$nap")
+    { while pid_alive "$launcher_pid"; do /bin/sleep 1; list_role; done; signal TERM "$nap_id"; } </dev/null >/dev/null 2>&1 &
+    poll=$!
+    poll_id=$(proc_id "$poll")
+    if wait "$nap"; then
+        signal TERM "$poll_id"
+        : >"$scratch/timeout"
+        # The role's processes, listed before any can exit and leave its children with no known parent.
+        # run-role ends the listed ones too, should the provider exit first.
+        list_role
+        # shellcheck disable=SC2046 # one name per word
+        signal TERM $(<"$scratch/role-pids")
+        kill -TERM -- "-$agent_pid" 2>/dev/null || :
+        for ((grace = 0; grace < 10; grace++)); do
+            pid_alive "$launcher_pid" || break
+            kill -0 -- "-$agent_pid" 2>/dev/null || exit 0
+            sleep 1
+        done
+    fi
+    # shellcheck disable=SC2046,SC2086 # one name per word
+    end_role $agent_id $(cat "$scratch/role-pids" 2>/dev/null)
+    stop_group "$agent_pid"
+    # With run-role gone, nothing else ends the progress loop.
+    pid_alive "$launcher_pid" || stop_group "$heartbeat_pid"
+) 2>/dev/null &
+watchdog_pid=$!
+# Bash 5 also returns from wait once the watchdog stops the provider to end it. Wait on until it is
+# gone, or run-role would end the watchdog midway and leave the role's processes stopped.
+{
+    code=0
+    wait "$agent_pid" || code=$?
+    while ((code > 128)) && [[ $(ps -o stat= -p "$agent_pid") == *T* ]]; do
+        sleep .05
+        code=0
+        wait "$agent_pid" || code=$?
+    done
+} 2>/dev/null
+# Join the watchdog before reading the timeout marker so it cannot race the check.
+stop_group "$watchdog_pid"
+wait "$watchdog_pid" 2>/dev/null || :
+watchdog_pid=""
+if [[ -f $scratch/timeout ]]; then
+    code=124
+    # Grace is for the provider to shut down. Once it exits, end what it left.
+    # shellcheck disable=SC2046 # one name per word
+    end_role $(cat "$scratch/role-pids" 2>/dev/null)
+    stop_group "$agent_pid"
+    while group_running "$agent_pid"; do
+        stop_group "$agent_pid"
+        sleep .05
+    done
+fi
+# A provider that exits on its own leaves nothing running in its process group either, nor anything
+# the watchdog saw under it, nor on Linux anything carrying its mark.
+stop_group "$agent_pid"
+# shellcheck disable=SC2046 # one name per word
+end_role $(cat "$scratch/role-pids" 2>/dev/null)
+agent_pid="" agent_id=""
+stop_group "$heartbeat_pid"
+wait "$heartbeat_pid" 2>/dev/null || :
+heartbeat_pid=""
+finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+# Extract Claude's final response independently of optional metering.
+if [[ $provider == claude && $provider_output != "$scratch/final" ]]; then
+    "${python[@]}" -I -c '
+import json
+import sys
+from pathlib import Path
+
+payload = Path(sys.argv[1]).read_bytes()
+try:
+    envelope = json.loads(payload)
+except (ValueError, RecursionError):
+    # A plain report is usable even when the JSON envelope is missing.
+    if payload.startswith(b"role:"):
+        sys.stdout.buffer.write(payload)
+else:
+    if isinstance(envelope, dict) and isinstance(envelope.get("result"), str):
+        sys.stdout.buffer.write(envelope["result"].encode("utf-8", errors="replace"))
+' "$provider_output" >"$scratch/final" || :
+fi
+
+read_metering() {
+    # Keep launcher-owned parsing isolated from Python modules in the project under review.
+    "${python[@]}" -I - "$scratch" "$provider" "$model" "$(config "price.$model")" "$role" "$(config "budget.$role")" <<'PY'
+import json
+import re
+import sys
+from decimal import Decimal, ROUND_HALF_UP, getcontext
+from pathlib import Path
+
+scratch, provider, model, price, role, budget = sys.argv[1:]
+if sys.platform == "win32":
+    # Windows Python would otherwise end each printed line with CRLF.
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
+scratch = Path(scratch)
+getcontext().rounding = ROUND_HALF_UP
+money = r"[0-9]+(?:\.[0-9]+)?"
+
+
+def object_from(data):
+    try:
+        parsed = json.loads(data, parse_float=Decimal)
+    except (ValueError, RecursionError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def count(value):
+    return type(value) is int and value >= 0
+
+
+def token_counts(usage, cached_key, write_key):
+    if not isinstance(usage, dict):
+        return None
+    values = (usage.get("input_tokens"), usage.get(cached_key),
+              usage.get(write_key, 0), usage.get("output_tokens"))
+    return values if all(count(value) for value in values) else None
+
+
+with (scratch / "provider-output").open("rb") as output:
+    if provider == "claude":
+        payload = output.read()
+        result = object_from(payload)
+        token_reason, cost_reason = "no Claude usage", "no Claude cost"
+        if result is None and payload.strip():
+            token_reason = cost_reason = "malformed Claude JSON"
+        result = result or {}
+        tokens = token_counts(result.get("usage"), "cache_read_input_tokens", "cache_creation_input_tokens")
+        turns = result.get("num_turns")
+        amount = result.get("total_cost_usd")
+    else:
+        total_usage = completed_usage = None
+        started = completed = 0
+        malformed = False
+        for line in output:
+            event = object_from(line)
+            if event is None:
+                malformed = malformed or bool(line.strip())
+                continue
+            info = event.get("info")
+            if "total_token_usage" in event:
+                total_usage = event["total_token_usage"]
+            elif isinstance(info, dict) and "total_token_usage" in info:
+                total_usage = info["total_token_usage"]
+            if event.get("type") == "turn.started":
+                started += 1
+            elif event.get("type") == "turn.completed":
+                completed += 1
+                completed_usage = event.get("usage")
+        # Some Codex versions expose cumulative usage only on turn.completed.
+        usage = total_usage if total_usage is not None else completed_usage
+        tokens = token_counts(usage, "cached_input_tokens", "cache_write_input_tokens")
+        turns = max(started, completed) or None
+        amount = None
+        token_reason = cost_reason = "malformed Codex JSON" if malformed else "no Codex usage"
+        if tokens:
+            input_tokens, cached, _, output_tokens = tokens
+            if cached > input_tokens:
+                tokens = None
+                token_reason = cost_reason = "invalid Codex usage"
+            elif not price:
+                cost_reason = f"no price for {model}"
+            elif not re.fullmatch(rf"{money},\s*{money},\s*{money}", price):
+                cost_reason = f"invalid price for {model}"
+            else:
+                input_rate, cached_rate, output_rate = map(Decimal, price.split(","))
+                amount = ((input_tokens - cached) * input_rate + cached * cached_rate
+                          + output_tokens * output_rate) / 1_000_000
+
+if tokens:
+    fields = ("input", "cached", "cache_write", "output")
+    print("tokens:", " ".join(f"{key}={value}" for key, value in zip(fields, tokens)))
+else:
+    print(f"tokens: unknown ({token_reason})")
+print(f"turns: {turns if count(turns) else 'unknown'}")
+if type(amount) in (int, Decimal) and Decimal(amount).is_finite() and amount >= 0:
+    displayed_cost = f"{Decimal(amount):.2f}"
+    print(f"cost_usd: {displayed_cost}")
+    if re.fullmatch(money, budget) and Decimal(displayed_cost) > Decimal(budget):
+        print(f"run-role: warning: {role} cost_usd {displayed_cost} exceeds budget.{role} {budget}", file=sys.stderr)
+else:
+    print(f"cost_usd: unknown ({cost_reason})")
+PY
+}
+
+if [[ -n $telemetry_unavailable ]]; then
+    printf 'tokens: not recorded\nturns: unknown\ncost_usd: unknown (%s)\n' "$telemetry_unavailable" >"$scratch/usage"
+elif ! read_metering >"$scratch/usage" || ! grep -q '^cost_usd:' "$scratch/usage"; then
+    printf 'tokens: unknown (could not read provider telemetry)\nturns: unknown\ncost_usd: unknown (could not read provider telemetry)\n' >"$scratch/usage"
+fi
+
+if [[ -s $scratch/final ]]; then
+    if [[ $sandbox == read ]]; then
+        if [[ $code == 0 ]]; then cp "$scratch/final" "$report"; fi
+    else
+        cat "$scratch/final"
+        printf '\n'
+    fi
+fi
+# A report that opens with a --- line, as some models write one, would hide its header and verdict.
+if [[ -s $report ]] && awk 'NF { exit !/^---[[:space:]]*$/ }' "$report"; then
+    awk 'skip && NF { skip = 0; if (/^---[[:space:]]*$/) next } !skip' skip=1 "$report" >"$scratch/lead" && mv -f "$scratch/lead" "$report"
+fi
+{
+    printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
+        "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"
+    cat "$scratch/usage"
+    if [[ -s $report ]]; then
+        [[ -n $(verdict_of "$report") ]] || printf "verdict: failed\n"
+        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
+    else
+        printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
+    fi
+} >"$scratch/report"
+# Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
+case $role in
+    build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
+    prd-check|design-check|spec-check|survey-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
+esac
+verdict=$(verdict_of "$scratch/report")
+notes=()
+# A provider stopped at its time limit finished nothing, whatever its report says; one that exits
+# nonzero did not finish what a done or pass report claims. Judged first, so no ruling below hides it.
+if [[ $code == 124 && ${verdict%%[!a-z]*} != failed ]]; then
+    notes+=("run-role: provider exit 124 (time limit), so the verdict is failed")
+    verdict=failed
+elif [[ $code != 0 ]]; then
+    case ${verdict%%[!a-z]*} in
+        done|pass)
+            notes+=("run-role: provider exit $code, so the verdict is failed")
+            verdict=failed
+            ;;
+    esac
+fi
+# A review must rule on every Test-change commit, with its reasons:
+#   test-change: <hash> valid|invalid <why, five words or more>
+#   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
+if [[ $role == review ]] && ((${#changes[@]})); then
+    problems=() invalid=0
+    for commit in "${changes[@]}"; do
+        short=$(git rev-parse --short "$commit")
+        read -r ruling why_words code_words < <(awk -v full="$commit" '
+            function ours(h) { return h ~ /^[0-9a-f]+$/ && length(h) >= 7 && index(full, h) == 1 }
+            { gsub(/\r/, ""); sub(/^[[:blank:]]*([-*][[:blank:]]+)?`?/, ""); sub(/`?[[:blank:]]*$/, "") }
+            sub(/^test-change:[[:blank:]]*/, "") {
+                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
+                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) { ruling = f[2]; why = n - 2 }
+            }
+            sub(/^real code:[[:blank:]]*/, "") {
+                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
+                if (ours(f[1]) && n - 1 > code) code = n - 1
+            }
+            END { print (ruling ? ruling : "none"), why + 0, code + 0 }' "$scratch/report")
+        case $ruling in
+            none) problems+=("no test-change ruling for $short"); continue ;;
+            invalid) invalid=1
+                ((code_words >= 5)) || problems+=("no real code line for invalid $short") ;;
+        esac
+        ((why_words >= 5)) || problems+=("no why for the $short ruling")
+    done
+    if ((${#problems[@]})); then
+        verdict=failed
+        notes+=("${problems[@]/#/run-role: }")
+    elif ((invalid)) && [[ ${verdict%%[!a-z]*} != changes && ${verdict%%[!a-z]*} != failed ]]; then verdict=changes
+    fi
+fi
+if [[ " $verdicts " != *" ${verdict%%[!a-z]*} "* ]]; then
+    notes+=("run-role: \"$verdict\" is not a $role verdict ($shown), so the verdict is failed")
+    verdict=failed
+fi
+if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
+    awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
+    mv -f "$scratch/ruled" "$scratch/report"
+fi
+# A failed design-check judged nothing, so its sections stay unjudged for the next run.
+if [[ -n $sections_now && ( ${verdict%%[!a-z]*} == pass || ${verdict%%[!a-z]*} == changes ) ]]; then
+    notes+=("run-role: sections judged: $sections_now")
+fi
+if [[ $role == prd ]]; then
+    notes+=("run-role: founder's words $words_id")
+    ((!render_told)) || notes+=("run-role: told to fix the render check's failures first")
+fi
+if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
+mv -f "$scratch/report" "$report"
+# The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
+# renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
+# before any reviewer reads it. It also renders the look's preview as design-check's reference, and each
+# section's first screen on a phone, docked bars in place, for design-check's thumb-reach check, and recaptures
+# .pod/screenshots/prd/, so prd-check's and design-check's rechecks read the mockup as it is now. Its failures go
+# back to prd once for each state of the founder's words: the next prd run is told to fix them (above), and what
+# is left after that goes to the stop. It also writes the screens page the founder opens at the stop, every screen
+# in a browser and on a phone, in a folder of its own: mockup-check empties and refills .pod/screenshots/prd/.
+render_note="" screens_note=""
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    if [[ ! -f docs/design/tokens.json ]]; then
+        render_note="render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
+    elif [[ -n $telemetry_unavailable ]]; then
+        render_note="render check: not run ($telemetry_unavailable)"
+    else
+        # A hard time limit, as the provider has one: a check that stalls (a full pipe, a page that never
+        # loads) is ended with its process group, so it cannot hold this worktree's lock.
+        render_minutes=$(config render.minutes)
+        [[ $render_minutes =~ ^[1-9][0-9]{0,2}$ ]] || render_minutes=15
+        set -m
+        "${python[@]}" -I "$policy/guides/design/render_check.py" docs/mockup.html --json .pod/render-check.json \
+            --look-shots .pod/screenshots/look --preview "$policy/guides/design/preview.html" --phone-shots .pod/screenshots/phone \
+            --shots .pod/screenshots/prd --screens .pod/screenshots/screens </dev/null >.pod/render-check.txt 2>&1 &
+        render_pid=$!
+        set +m
+        render_ticks=0 render_late=0
+        while kill -0 "$render_pid" 2>/dev/null; do
+            if ((render_ticks >= render_minutes * 60)); then render_late=1; break; fi
+            sleep 1
+            render_ticks=$((render_ticks + 1))
+        done
+        if ((render_late)); then
+            # TERM lets the checker end its Chromium; ten seconds on, KILL ends whatever is left.
+            kill -TERM -- "-$render_pid" 2>/dev/null || :
+            for ((render_ticks = 0; render_ticks < 10; render_ticks++)); do
+                kill -0 -- "-$render_pid" 2>/dev/null || break
+                sleep 1
+            done
+            kill -KILL -- "-$render_pid" 2>/dev/null || :
+        fi
+        render_code=0
+        wait "$render_pid" 2>/dev/null || render_code=$?
+        if ((render_late)); then render_code=124; fi
+        case $render_code in
+            0) render_note="render check: pass" ;;
+            1) render_note="render check: FAIL, $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL [^:]*: //; s/; [0-9]* sections;.*//' | cut -c1-200), listed in .pod/render-check.txt."
+                if ((render_tried)); then
+                    render_note="$render_note prd had its one try at them: show them at the stop."
+                else
+                    render_note="$render_note Run prd again before any check: it is told to fix them."
+                fi ;;
+            124) render_note="render check: not run: stopped at its $render_minutes-minute limit (render.minutes in pod.config)" ;;
+            *) render_note="render check: not run: $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL (not checked) //; s/^docs\/mockup\.html: //' | cut -c1-200)" ;;
+        esac
+        # Only a check that ran, pass or FAIL, wrote this run's page; it removes an older one before it renders.
+        if [[ ($render_code == 0 || $render_code == 1) && -f .pod/screenshots/screens/index.html ]]; then
+            screens_note="screens page: .pod/screenshots/screens/index.html, every screen in a browser and on a phone"
+        fi
+    fi
+    printf "%s\n" "$render_note" >>"$report"
+    [[ -z $screens_note ]] || printf "%s\n" "$screens_note" >>"$report"
+    status_line "$render_note"
+fi
+status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
+# shellcheck disable=SC2034 # read by the exit trap
+status_open=0
+grep '^cost_usd:' "$scratch/usage"
+[[ -z $render_note ]] || printf "%s\n" "$render_note"
+printf "%s\n" "$report"
+case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

@@ -1,0 +1,13 @@
+# pod-works: kit scripts keep LF endings; Windows wrappers keep CRLF.
+/run-role text eol=lf
+/design-brief text eol=lf
+/cost text eol=lf
+/release text eol=lf
+/hooks/** text eol=lf
+/ci/** text eol=lf
+/checks/** text eol=lf
+/pod.config text eol=lf
+/run-role.cmd text eol=crlf
+/design-brief.cmd text eol=crlf
+/cost.cmd text eol=crlf
+/release.cmd text eol=crlf

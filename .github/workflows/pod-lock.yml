@@ -1,0 +1,39 @@
+name: Pod test lock
+# Runs the lock as the base branch has it, so a pull request cannot change the lock that judges it.
+# Nothing from the pull request is executed: its commits are fetched as data and read by git.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  test-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the pull request's commits as data
+        env:
+          TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        # The default branch is the base's branch.main in pod.config (init --adopt records it), else main.
+        run: |
+          main=$(sed -n 's/^branch\.main=//p' pod.config 2>/dev/null | tail -n 1)
+          main=${main:-main}
+          git check-ref-format --branch "$main" >/dev/null
+          auth=$(printf "x-access-token:%s" "$TOKEN" | base64 | tr -d "\n")
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
+            "https://github.com/$REPO" "+refs/pull/$PR/head:refs/remotes/pr/head" \
+            "+refs/heads/$main:refs/remotes/origin/$main"
+      - name: Check the tests-first lock with the base branch's script
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash ci/test-lock.sh "$BASE_SHA" "$HEAD_SHA"

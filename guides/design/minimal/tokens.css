@@ -1,0 +1,278 @@
+/*
+ * Minimal: design tokens
+ * The plain workhorse. White, flat and compact, with hairlines and one blue.
+ * Best for: Internal tools, admin screens and data-heavy apps.
+ *
+ * Fonts:
+ *   The device's own typeface: Everything. It comes with the device and is not shipped with the kit; nothing is downloaded.
+ *   No stylesheet to load.
+ *
+ * Type:
+ *   Use only these sizes: --text-xs, --text-sm, --text-md, --text-lg, --text-xl, --text-2xl, and --hero-size for one big number.
+ *   A screen may use all 7 of them. This look's scale replaces any rule that allows fewer sizes.
+ *
+ * Contrast, WCAG 2.2 AA (44 pairs checked in each mode; text needs 4.5:1, control edges and focus 3:1):
+ *   light: lowest passing text pair 4.82:1 (on-danger on danger); lowest passing control pair 4.39:1 (line-strong on surface-2)
+ *   dark: lowest passing text pair 5.74:1 (ink-muted on selected); lowest passing control pair 4.07:1 (line-strong on surface-2)
+ *   Every pair and its ratio is listed in tokens.json under meta.contrast.
+ *
+ * How to use it:
+ *   1. White ground, 1px hairlines, 4px corners. No shadows anywhere and no tinted panels.
+ *   2. The device's own typeface; nothing is downloaded. Titles stay small: 20 to 24px.
+ *   3. Blue is for the main action, links, selection and focus only. Everything else is black, white or grey.
+ *   4. Keep it dense: 14px text on a desktop and 16px on a phone, tight rows, targets still 44px.
+ *   5. On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, buttons keep their 4px corner.
+ *
+ * Dark mode follows the device. To force a mode, set data-theme="light" or data-theme="dark" on <html>.
+ * Lead mode: light. Show this look in that mode first.
+ * The colours are checked as a set. If you change one, check its pairs again (tokens.json, meta.contrast).
+ */
+:root {
+  color-scheme: light;
+  --color-ground: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F3F4F6;
+  --color-sidebar: #FAFAFA;
+  --color-elevated: #FFFFFF;
+  --color-selected: #E8F0FE;
+  --color-ink: #111827;
+  --color-ink-muted: #4B5563;
+  --color-ink-faint: #4B5563;
+  --color-line: #E5E7EB;
+  --color-line-strong: #6B7280;
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #FFFFFF;
+  --color-on-accent: #111827;
+  --color-link: #1D4ED8;
+  --color-focus: #2563EB;
+  --color-inverse: #111827;
+  --color-on-inverse: #FFFFFF;
+  --color-success-surface: #E7F6EC;
+  --color-success-ink: #14532D;
+  --color-warning-surface: #FEF3C7;
+  --color-warning-ink: #713F12;
+  --color-danger: #DC2626;
+  --color-on-danger: #FFFFFF;
+  --color-danger-surface: #FEE2E2;
+  --color-danger-ink: #991B1B;
+  --color-shadow: #111827;
+  --color-scrim: rgb(17 24 39 / 0.5);
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-3: none;
+
+  /* Font stacks */
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  /* Type scale (rem; 1rem = 16px) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  /* Line heights */
+  --leading-tight: 1.2;
+  --leading-snug: 1.3;
+  --leading-body: 1.45;
+  /* Weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 600;
+  /* Spacing, on a 4/8 scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  /* Corner radius */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-pill: 999px;
+  --radius-button-touch: 999px;
+  /* Border width */
+  --border-width: 1px;
+  /* Sizes: the fixed measurements of parts, the smallest touch target and the height of a control */
+  --size-icon: 24px;
+  --size-icon-sm: 18px;
+  --size-bar: 56px;
+  --size-chip: 28px;
+  --size-avatar: 36px;
+  --size-badge: 56px;
+  --size-switch-width: 52px;
+  --size-switch-height: 32px;
+  --size-switch-knob: 20px;
+  --size-switch-inset: 4px;
+  --size-textarea: 96px;
+  --size-toast-max: 440px;
+  --size-input-text-min: 16px;
+  --size-target: 44px;
+  --size-control: 44px;
+  /* Icon stroke */
+  --icon-stroke: 1.75;
+  /* Focus ring */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  /* Motion: how long */
+  --duration-fast: 100ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  /* Motion: how it moves */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Parts: headings */
+  --heading-font: var(--font-display);
+  --heading-weight: 600;
+  --heading-stretch: 100%;
+  --heading-tracking: 0;
+  /* Parts: labels and chips */
+  --label-font: var(--font-text);
+  --label-size: var(--text-xs);
+  --label-weight: 500;
+  --label-stretch: 100%;
+  --label-tracking: 0;
+  --label-case: none;
+  /* Parts: the big number */
+  --hero-font: var(--font-display);
+  --hero-size: clamp(4.5rem, 30cqi, 6.5rem);
+  --hero-weight: 600;
+  --hero-stretch: 100%;
+  --hero-tracking: -0.03em;
+  --hero-leading: 1;
+  /* Parts: figures */
+  --stat-font: var(--font-display);
+  /* Parts: buttons */
+  --btn-font: var(--font-text);
+  --btn-radius: var(--radius-md);
+  --btn-weight: 500;
+  --btn-stretch: 100%;
+  --btn-tracking: 0;
+  --btn-case: none;
+  --btn-outline: transparent;
+  --btn-shadow: none;
+  --btn-press: none;
+  --btn-icon-radius: var(--radius-pill);
+  /* Parts: fields */
+  --input-radius: var(--radius-md);
+  --input-border-width: var(--border-width);
+  /* Parts: cards */
+  --card-border: 1px solid var(--color-line);
+  --card-radius: var(--radius-md);
+  --card-shadow: none;
+  --card-pad: var(--space-3);
+  /* Parts: chips */
+  --chip-border: 0 solid transparent;
+  --chip-radius: var(--radius-sm);
+  /* Parts: avatars */
+  --avatar-radius: var(--radius-pill);
+  /* Parts: dividers */
+  --divider: 1px solid var(--color-line);
+  /* Parts: progress */
+  --progress-height: 4px;
+  --progress-radius: var(--radius-sm);
+  /* Parts: toasts */
+  --toast-border: 0 solid transparent;
+  --toast-radius: var(--radius-md);
+  /* Parts: the current item in navigation */
+  --nav-active-bg: var(--color-selected);
+  --nav-active-ink: var(--color-ink);
+  /* Parts: a group of rows that belong together */
+  --group-bg: transparent;
+  --group-radius: 0;
+  --group-pad: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ground: #0E0E10;
+    --color-surface: #0E0E10;
+    --color-surface-2: #1D1D20;
+    --color-sidebar: #141416;
+    --color-elevated: #1A1A1D;
+    --color-selected: #17274A;
+    --color-ink: #F4F4F5;
+    --color-ink-muted: #A1A1AA;
+    --color-ink-faint: #A1A1AA;
+    --color-line: #27272A;
+    --color-line-strong: #7C7C86;
+    --color-primary: #5B9BFF;
+    --color-primary-hover: #82B3FF;
+    --color-on-primary: #06122B;
+    --color-accent: #0E0E10;
+    --color-on-accent: #F4F4F5;
+    --color-link: #8AB8FF;
+    --color-focus: #8AB8FF;
+    --color-inverse: #F4F4F5;
+    --color-on-inverse: #0E0E10;
+    --color-success-surface: #10301D;
+    --color-success-ink: #86EFAC;
+    --color-warning-surface: #3A2A07;
+    --color-warning-ink: #FCD34D;
+    --color-danger: #F87171;
+    --color-on-danger: #2A0707;
+    --color-danger-surface: #451416;
+    --color-danger-ink: #FECACA;
+    --color-shadow: #000000;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --shadow-1: none;
+    --shadow-2: none;
+    --shadow-3: none;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ground: #0E0E10;
+  --color-surface: #0E0E10;
+  --color-surface-2: #1D1D20;
+  --color-sidebar: #141416;
+  --color-elevated: #1A1A1D;
+  --color-selected: #17274A;
+  --color-ink: #F4F4F5;
+  --color-ink-muted: #A1A1AA;
+  --color-ink-faint: #A1A1AA;
+  --color-line: #27272A;
+  --color-line-strong: #7C7C86;
+  --color-primary: #5B9BFF;
+  --color-primary-hover: #82B3FF;
+  --color-on-primary: #06122B;
+  --color-accent: #0E0E10;
+  --color-on-accent: #F4F4F5;
+  --color-link: #8AB8FF;
+  --color-focus: #8AB8FF;
+  --color-inverse: #F4F4F5;
+  --color-on-inverse: #0E0E10;
+  --color-success-surface: #10301D;
+  --color-success-ink: #86EFAC;
+  --color-warning-surface: #3A2A07;
+  --color-warning-ink: #FCD34D;
+  --color-danger: #F87171;
+  --color-on-danger: #2A0707;
+  --color-danger-surface: #451416;
+  --color-danger-ink: #FECACA;
+  --color-shadow: #000000;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-3: none;
+}
+
+/* On a phone */
+@media (max-width: 640px) {
+  :root {
+    --text-sm: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: 1.0625rem;
+    --btn-radius: var(--radius-button-touch);
+    --btn-icon-radius: var(--radius-button-touch);
+  }
+}
