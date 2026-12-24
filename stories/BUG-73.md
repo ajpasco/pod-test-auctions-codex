@@ -13,3 +13,5 @@ The [second independent STR-5 review](../.pod/reports/STR-5-review-20261224T1645
 ## Acceptance
 
 When STR-6 verifies that password recovery and account-action transitions preserve sign-out and revocation, cover the case of a pending confirmation tab. Completion after sign-out must require an explicit action before starting another session. Preserve the normal authenticated and signed-out confirmation paths.
+
+[Independent STR-5 QA](../.pod/reports/STR-5-qa-20261224T164725Z.md) reproduced this at both widths by delaying a pending confirmation tab through sign-out. The tab created a new session for the same fixture account. Normal sign-out and session revocation passed the separate test.
