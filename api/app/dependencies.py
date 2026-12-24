@@ -44,6 +44,8 @@ async def optional_session(
         session,
         request.cookies.get(SESSION_COOKIE, ""),
         allow_baseline=not settings_for(request).production,
+        lock_user=request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and not request.url.path.startswith("/api/admin/"),
     )
 
 

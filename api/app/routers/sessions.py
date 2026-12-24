@@ -136,3 +136,18 @@ async def sign_out(
         SIGN_IN_CONTEXT_COOKIE, secure=True, httponly=True, samesite="lax"
     )
     return response
+
+
+class SessionEmail(BaseModel):
+    email: str
+
+
+@router.get(
+    "/session/email",
+    operation_id="getSessionEmail",
+    responses={401: {"model": ErrorDetail}, 403: {"model": ErrorDetail}},
+)
+async def session_email(principal: CurrentUser) -> SessionEmail:
+    if not principal.email:
+        raise HTTPException(403, "Member account required")
+    return SessionEmail(email=principal.email)

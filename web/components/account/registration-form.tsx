@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { accountEntry } from "../../lib/account-entry";
 import { useActionState } from "../../lib/action-state";
-import { join, type InvitePreview } from "../../lib/api";
+import { getSessionEmail, join, type InvitePreview } from "../../lib/api";
 import { formatLocalTime } from "../../lib/format";
 import { ActionFeedback } from "../shared/action-feedback";
 import styles from "./sign-in-form.module.css";
@@ -38,7 +38,9 @@ export function RegistrationForm({ invitation, token }: { invitation: InvitePrev
 
     void run(async (signal) => {
       await accountEntry(signal, (headers) => join(payload, { signal, headers }));
-      window.location.replace("/confirm");
+      const active = await getSessionEmail({ signal }).catch(() => null);
+      const matches = active?.email.toLowerCase() === payload.email.trim().toLowerCase();
+      window.location.replace(matches ? "/confirm?reason=joined" : "/confirm?reason=changed");
     });
   }
 

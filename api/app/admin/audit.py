@@ -1,0 +1,97 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.features import (
+    admin_action_private,
+    admin_actions,
+    invites,
+    notifications,
+    users,
+)
+from app.notify.outbox import account_token, invite_event_key, token_hash
+from app.settings import Settings
+
+
+class AuditAction(BaseModel):
+    id: UUID
+    action: str
+    actor: str
+    target: str
+    occurred_at: datetime
+    reason: str | None
+
+
+async def history(session: AsyncSession, settings: Settings) -> list[AuditAction]:
+    actor = users.alias("actor")
+    target = users.alias("target")
+    private = admin_action_private.c
+    a = admin_actions.c
+    n = notifications.c
+    rows = (
+        await session.execute(
+            select(
+                admin_actions,
+                func.coalesce(actor.c.display_name, actor.c.email).label("actor"),
+                func.coalesce(target.c.display_name, target.c.email).label("target"),
+                private.reason,
+                private.actor_id,
+                n.event_key,
+                n.target_id,
+            )
+            .outerjoin(admin_action_private, private.action_id == a.id)
+            .outerjoin(actor, actor.c.id == private.actor_id)
+            .outerjoin(target, target.c.id == private.target_user_id)
+            .outerjoin(
+                notifications,
+                (n.id == a.target_ref)
+                & (n.kind == "invite")
+                & (n.user_id == private.actor_id),
+            )
+            .order_by(a.created_at.desc(), a.id.desc())
+        )
+    ).all()
+    issuers = {row.actor_id for row in rows if row.event_key}
+    recipients: dict[UUID, dict[str, str]] = {}
+    if issuers:
+        i = invites.c
+        for invite in await session.execute(
+            select(i.invited_by, i.token_hash, i.email).where(i.invited_by.in_(issuers))
+        ):
+            recipients.setdefault(invite.invited_by, {})[invite.token_hash] = (
+                invite.email
+            )
+    actions = []
+    for row in rows:
+        label = row.target
+        if row.action == "invite" and row.event_key:
+            addresses = recipients.get(row.actor_id, {})
+            if row.target_id:
+                key = f"admin-invite:{row.target_id}"
+                label = next(
+                    (
+                        email
+                        for email in addresses.values()
+                        if invite_event_key(key, email) == row.event_key
+                    ),
+                    None,
+                )
+            else:
+                # Older notifications predate the request reference.
+                label = addresses.get(
+                    token_hash(account_token(settings, "invite", row.target_ref))
+                )
+        actions.append(
+            AuditAction(
+                id=row.id,
+                action=row.action,
+                actor=row.actor or str(row.actor_ref),
+                target=label or str(row.target_ref),
+                occurred_at=row.created_at,
+                reason=row.reason,
+            )
+        )
+    return actions

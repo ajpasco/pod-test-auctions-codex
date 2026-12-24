@@ -61,7 +61,8 @@ async function request<T>(path: string, method: string, options: RequestOptions,
 }
 
 export type AccountModeration = { "suspended": boolean; };
-export type AuditAction = { "action": string; "id": string; "occurred_at": string; };
+export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "suspended": boolean; };
+export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; };
 export type CatalogLot = { "bid_count": number; "can_bid": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "ends_at": string; "id": string; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type CheckoutLink = { "url": string; };
@@ -92,14 +93,15 @@ export type Removal = { "reason": string; };
 export type ResetRequest = { "email": string; };
 export type Resource = { "id": string; };
 export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_error"?: string | null; "query_error"?: string | null; };
+export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
 export type TokenInput = { "token": string; };
 export type ValidationError = { "ctx"?: Record<string, unknown>; "input"?: unknown; "loc": Array<string | number>; "msg": string; "type": string; };
 export type Version = { "sha": string; };
 
-export function listAdminAccounts(options: RequestOptions = {}): Promise<Array<Resource>> {
-  return request<Array<Resource>>(`/api/admin/accounts`, "GET", options);
+export function listAdminAccounts(query: { q?: string } = {}, options: RequestOptions = {}): Promise<Array<AdminAccount>> {
+  return request<Array<AdminAccount>>(withQuery(`/api/admin/accounts`, query), "GET", options);
 }
 
 export function updateAdminAccount(id: string, body: AccountModeration, options: RequestOptions = {}): Promise<void> {
@@ -252,6 +254,10 @@ export function getSession(options: RequestOptions = {}): Promise<SessionMember>
 
 export function getSessionCsrf(options: RequestOptions = {}): Promise<Csrf> {
   return request<Csrf>(`/api/session/csrf`, "GET", options);
+}
+
+export function getSessionEmail(options: RequestOptions = {}): Promise<SessionEmail> {
+  return request<SessionEmail>(`/api/session/email`, "GET", options);
 }
 
 export function signIn(body: SignInInput, options: RequestOptions = {}): Promise<void> {
