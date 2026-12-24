@@ -11,16 +11,16 @@ The [foundation batch review](../.pod/reports/lotline-run2-foundation-batch-revi
 
 ## Acceptance
 
-Use one shared guard before any test touches a database. Refuse to proceed unless the target is independently verified as the isolated test database. Add one regression test first using only disposable local substitutes. Demonstrate refusal and no mutation of a target that lacks the required test identity. Preserve focused test use through the isolated database and all existing migration, teardown and regression assertions. Never exercise destructive test operations against existing data.
+Use one guard in test code at database opening. Refuse unless `APP_ENV=test` and the target matches this worktree’s local test database described by `bin/setup env test`, with loopback address `127.0.0.1`, its port and its database name. Retain one regression that proves refusal and no mutation of any other target using only disposable local substitutes. Preserve focused runs against the correct isolated test database. Do not run destructive operations against existing data.
+
+The final `api/app` tree must match foundation `20a2d238190d42e43e04589548535f8a6c8d75b4` exactly. Remove BUG-82's new runtime route, isolation module, connection, worker and main changes, and the browser identity check. No shipped app changes. Preserve unrelated work with ordinary corrective commits. Do not reset or force.
+
+Restore `f674cf9` exactly for all affected locked-test owners. The original development hook assertion must run. Scope the guard to test database opening, not test collection or the development hook check. Preserve original tests and use separate test-only commits for justified changes. Hand back blocked if this scope and the original assertion cannot both be satisfied. Flag any other blocker before attempting an app change.
 
 ## Notes
 
 Founder instruction for the builder. Before you hand back done, read your whole diff once, as the reviewer will. In your report, name the code and test that meet each acceptance criterion, and list every existing test you changed and what it no longer checks. Compare your screenshots with the mockup for anything missing that a person needs. Fix only what would be critical or high, and list the rest.
 
-Founder-approved scope via Opus 5.6 in `msg_d1497f6ef097`. Complete the STR-4 locked-test restoration first. Narrowing individual cleanup to fixture-owned rows stays with BUG-84 for later. Put any changes to locked tests in their own test-only commits.
+Opus 5.6 narrowed this correction in `msg_b8941c0c7d82`, relayed in `msg_e76548e567c1`. This supersedes the expanded [first review](../.pod/reports/BUG-82-review-20261224T180847Z.md) implementation direction. Preserve the historical fix and review reports. The exact eight-path reversal of `f674cf9` in `8c937ea` was confirmed. Retain the original protected assertions and give each subsequent required locked-test change its own valid trail. The narrowed guard applies to testing and does not govern an operator’s standalone migration command. If the revised boundary conflicts with a locked assertion, follow the test-lock rules and report the blocker.
 
-### Correct the isolation and test-lock findings
-
-The [first independent BUG-82 review](../.pod/reports/BUG-82-review-20261224T180847Z.md) ruled `f674cf9` invalid because the existing locked development hook check never runs. Restore the entire commit exactly under the put-back rules for every affected lock owner. `1088e07` remains valid. Reapply only justified fixture changes in separate test-only commits. Run the original development hook and revision assertions against a verified disposable development test stack. Preserve every existing assertion.
-
-The same shared guard must validate the database used by the actual test connections, including reconnects, and verify that it belongs to the current worktree. Refuse before reads, writes or destructive test operations if the verified identity does not match. Before deleting a test volume, require independent verification that the resolved volume belongs to the current disposable test stack. Verify refusals entirely with disposable substitutes and preserve the original one regression's sentinel and migration revision assertions. Keep the one shared guard design. Do not narrow individual cleanup, add new product scope or run destructive operations against existing data. BUG-84 and BUG-86 remain deferred.
+The founder rated deliberate address retargeting and deliberate alternate Compose volume selection low, tracked in BUG-87 and BUG-88. Do not add retargeting or volume-ownership mechanisms here. BUG-84 fixture-owned cleanup and BUG-86 minimum Compose version remain deferred. Keep this repair outside the six-story builder trial.
