@@ -1,10 +1,10 @@
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import BaselineRecord, BaselineSession
+from app.db.models import BaselineRecord
 
 
 class Example(BaseModel):
@@ -20,10 +20,3 @@ async def read_example(
         query = query.where(BaselineRecord.id == record_id)
     record = await session.scalar(query)
     return Example(id=record.id, title=record.title) if record else None
-
-
-async def revoke_session(session: AsyncSession, token_hash: str) -> None:
-    await session.execute(
-        delete(BaselineSession).where(BaselineSession.token_hash == token_hash)
-    )
-    await session.commit()

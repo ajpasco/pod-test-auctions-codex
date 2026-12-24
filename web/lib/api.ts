@@ -88,7 +88,8 @@ export type Rating = { "comment"?: string | null; "stars": number; };
 export type ReceiptMatch = { "auction_id": string; "sequence": number; "status": string; };
 export type Removal = { "reason": string; };
 export type Resource = { "id": string; };
-export type SignIn = { "email": string; "password": string; };
+export type SessionMember = { "id": string; "is_admin": boolean; };
+export type SignInInput = { "email": string; "password": string; };
 export type TokenInput = { "token": string; };
 export type ValidationError = { "ctx"?: Record<string, unknown>; "input"?: unknown; "loc": Array<string | number>; "msg": string; "type": string; };
 export type Version = { "sha": string; };
@@ -221,12 +222,20 @@ export function getSellerListing(id: string, options: RequestOptions = {}): Prom
   return request<ListingDraft>(`/api/seller/listings/${encodeURIComponent(id)}`, "GET", options);
 }
 
+export function getSession(options: RequestOptions = {}): Promise<SessionMember> {
+  return request<SessionMember>(`/api/session`, "GET", options);
+}
+
 export function getSessionCsrf(options: RequestOptions = {}): Promise<Csrf> {
   return request<Csrf>(`/api/session/csrf`, "GET", options);
 }
 
-export function signIn(body: SignIn, options: RequestOptions = {}): Promise<void> {
+export function signIn(body: SignInInput, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/session/sign-in`, "POST", options, body);
+}
+
+export function getSignInContext(options: RequestOptions = {}): Promise<Csrf> {
+  return request<Csrf>(`/api/session/sign-in-context`, "GET", options);
 }
 
 export function signOut(options: RequestOptions = {}): Promise<void> {

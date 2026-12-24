@@ -1,8 +1,35 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { nextDevelopment, webSettings } from "./lib/env";
+import { readViewer, SESSION_COOKIE } from "./lib/session";
 
-export function proxy(request: NextRequest) {
+const protectedPaths = [
+  "/admin", "/my-bids", "/orders", "/receipts", "/sell", "/seller-listings",
+  "/settings", "/watchlist",
+];
+
+export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (protectedPaths.some((prefix) => path === prefix || path.startsWith(prefix + "/"))) {
+    const viewer = await readViewer(request.cookies.get(SESSION_COOKIE)?.value);
+    if (viewer.state === "unavailable") {
+      return new NextResponse("That didn’t go through. Try again.", {
+        status: 503,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+    if (viewer.state !== "member") {
+      const response = NextResponse.redirect(new URL("/sign-in", request.url));
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    }
+    if ((path === "/admin" || path.startsWith("/admin/")) && !viewer.member.is_admin) {
+      return new NextResponse("Administrator access required", {
+        status: 403,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+  }
   const { publicImageUrl } = webSettings();
   const nonce = randomBytes(16).toString("base64");
   const policy = [

@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.accounts.login import INVALID_CREDENTIALS
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database
 from app.dependencies import database_for, settings_for
@@ -180,9 +181,14 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(
-        _request: Request, _error: RequestValidationError
+        request: Request, _error: RequestValidationError
     ) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": "Invalid request"})
+        detail = (
+            INVALID_CREDENTIALS
+            if request.scope.get("endpoint") is sessions.sign_in
+            else "Invalid request"
+        )
+        return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.get("/healthz", operation_id="apiHealth", responses={503: {"model": Health}})
     async def health(request: Request, response: Response) -> Health:

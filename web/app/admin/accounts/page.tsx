@@ -1,3 +1,3 @@
 import { reservedPage } from "../../../components/shared/reserved-page";
 
-export default reservedPage();
+export default reservedPage("admin");
