@@ -7,11 +7,12 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import text
+from psycopg import OperationalError
+from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
 from app.db.append_only import append_only_trigger
-from app.db.engine import create_database
+from app.db.engine import create_database, database_url
 from app.main import create_app
 from app.monitoring import safe_event
 from app.seed import inspect_mail, issue_session, seed_local
@@ -185,11 +186,17 @@ async def test_owner_session_scope_cookie_csrf_and_seed():
 
 async def test_health_heartbeat_and_failed_database(caplog, monkeypatch):
     assert await _health_with_database(caplog)
-    monkeypatch.setenv(
-        "DATABASE_URL", "postgresql://invalid@127.0.0.1:1/lotline?connect_timeout=2"
-    )
+    missing_role = "missing_readiness_test_role"
+    url = database_url(Settings.load(), "postgresql").set(username=missing_role)
+    monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
     settings = Settings.load()
     database = create_database(settings)
+    errors = []
+
+    @event.listens_for(database.sync_engine, "handle_error")
+    def record_connection_error(context):
+        errors.append(context.original_exception)
+
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=create_app(settings, database)),
@@ -202,6 +209,11 @@ async def test_health_heartbeat_and_failed_database(caplog, monkeypatch):
                 "database": "unavailable",
                 "worker_age_seconds": None,
             }
+        (failure,) = errors
+        assert isinstance(failure, OperationalError)
+        assert f'password authentication failed for user "{missing_role}"' in str(
+            failure
+        )
     finally:
         await database.dispose()
 
