@@ -5,6 +5,10 @@ from uuid import uuid4
 
 from sqlalchemy import insert, text
 from test_invites import client_for, create_account, csrf, database, submission  # noqa: F401
+from test_join import client_for as entry_client
+from test_join import csrf as entry_csrf
+from test_join import invite, setup  # noqa: F401
+from test_sessions import FIXTURE_PASSWORD, SHORT_HASH
 
 from app.db import features
 from app.generate_client import generate
@@ -25,6 +29,8 @@ async def test_moderation(database, create_account):
             insert(features.listings).values(
                 id=listing,
                 title="Fixture",
+                # Keep this low-numbered lot older than the sample catalog.
+                created_at=text("now() - interval '1 day'"),
                 description="Fixture",
                 category="Design",
                 location="NY",
@@ -183,3 +189,37 @@ async def test_overlapping_sessions(database, create_account):
         assert (await browser.post("/api/session/sign-out")).status_code == 204
         browser.cookies.set("lotline_session", second[1])
         assert (await browser.get("/api/session")).status_code == 401
+
+
+async def test_join_and_admin_sign_in_share_one_cookie_jar(setup):
+    _, engine, issuer, _ = setup
+    admin = f"{issuer}@lotline.test"
+    async with engine.begin() as conn:
+        await conn.execute(
+            features.users.update()
+            .where(features.users.c.id == issuer)
+            .values(is_admin=True, password_hash=SHORT_HASH)
+        )
+    registration = await invite(setup)
+    async with entry_client(setup) as browser:
+        await entry_csrf(browser)
+        joined, signed_in = await asyncio.gather(
+            browser.post("/api/join", json=registration),
+            browser.post(
+                "/api/session/sign-in",
+                json={"email": admin, "password": FIXTURE_PASSWORD},
+            ),
+        )
+        assert joined.status_code == signed_in.status_code == 204
+        active = browser.cookies["lotline_session"]
+        accounts = {
+            joined.cookies["lotline_session"]: registration["email"],
+            signed_in.cookies["lotline_session"]: admin,
+        }
+        assert len(accounts) == 2
+        assert (await browser.get("/api/session/email")).json() == {
+            "email": accounts[active]
+        }
+        is_admin = accounts[active] == admin
+        assert (await browser.get("/api/session")).json()["is_admin"] is is_admin
+        assert (await browser.get(AUDIT)).status_code == (200 if is_admin else 403)
