@@ -3,7 +3,7 @@ Chosen stack: Next.js with TypeScript, FastAPI with Python, one PostgreSQL datab
 Chosen host: none yet
 Full tests on: GitHub
 
-# Lotline architecture options
+# Lotline architecture
 
 ## Founder’s chosen-tier decisions
 
@@ -103,9 +103,169 @@ Supply values later through the appropriate environment. Each production process
 - Supply public domains in `APP_HOST` and `API_HOST`.
 - Identify the sender, support contact, initial admin and alert recipients with `MAIL_FROM`, `SUPPORT_EMAIL`, `ADMIN_EMAIL` and the Sentry alert destination.
 - Supply `POSTMARK_API_TOKEN`, test-only `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
-- Supply `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and `R2_PUBLIC_BASE_URL`. Keep backups inaccessible through the public photo URL.
+- Supply `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, private `R2_BUCKET`, `R2_PUBLIC_BUCKET` and `R2_PUBLIC_BASE_URL`. Only processed public photos belong in the public bucket. [R2 access model](#engineering-sources)
 - Supply `SENTRY_DSN_API`, `SENTRY_DSN_WEB`, `FINGERPRINT_REPO` and `FINGERPRINT_REPO_TOKEN`.
 - The deployment operator provides `DATABASE_URL` and generates persistent `SEAL_KEY` and `CSRF_SECRET` separately for each environment.
+
+## Engineering: Medium
+
+### Architecture diagram
+
+The founder operates the two applications and the worker. Repeat this topology with separate data and credentials for staging. The worker shares the API codebase. PostgreSQL and R2 hold durable application state. GitHub holds the independent public evidence.
+
+```mermaid
+flowchart LR
+  B["Browser · UI and local verifier"]
+  V["Auditor's computer · Node verifier"]
+  subgraph own["Founder-managed US environment · host undecided"]
+    W["Next.js · APP_HOST"]
+    A["FastAPI · API_HOST"]
+    K["Python worker · closer and Procrastinate"]
+    D[("PostgreSQL · records, sessions, jobs")]
+  end
+  subgraph cf["Cloudflare R2"]
+    P[("Private uploads and backups")]
+    I[("Public WebP photos")]
+  end
+  S["Stripe hosted Checkout · test"]
+  M["Postmark"]
+  G["GitHub · public evidence repository"]
+  E["Sentry"]
+  B -->|"HTTPS pages, cookie and /api requests"| W
+  W -->|"HTTPS rewrites and server reads"| A
+  B -->|"WSS subscribe by lot"| A
+  A -->|"Public snapshots"| B
+  A -->|"SQL transactions and NOTIFY"| D
+  D -->|"LISTEN per API instance"| A
+  K -->|"SQL jobs, close, NOTIFY, heartbeat and dump"| D
+  B -->|"Presigned PUT"| P
+  K -->|"Read originals, write and restore dumps"| P
+  K -->|"Publish approved variants"| I
+  B -->|"GET photos"| I
+  B -->|"Hosted test card form"| S
+  A -->|"Create or reuse session"| S
+  S -->|"Signed events"| A
+  K -->|"Reconcile and expire sessions"| S
+  K -->|"Send and reconcile by metadata"| M
+  M -->|"Account and auction links"| B
+  K -->|"Commit public log and fingerprint"| G
+  B -->|"Open independent copy"| G
+  B -->|"Downloaded JSON file"| V
+  W -->|"Filtered errors"| E
+  B -->|"Filtered UI errors"| E
+  A -->|"Errors and stale worker alerts"| E
+  K -->|"Job failures"| E
+```
+
+### Code structure
+
+Use the [Next.js routing-only layout and FastAPI router layout](#stack-sources). Keep Python rules in feature packages so the API and worker can run the same transitions under the same locks. The paths below are relative to the repository root. [Next.js rules](../rules/nextjs.md) and [FastAPI rules](../rules/fastapi.md) turn these decisions into review checks.
+
+```text
+web/                      Next.js App Router project and next.config.ts for /api rewrites
+  app/                    Route files, root layout and error/loading boundaries
+    (public)/             Browse, lots, profiles, receipt lookup and verification
+    (account)/            Membership, settings, watches, bids, orders and ratings
+    (sell)/               Draft, preview, publish and manage seller listings
+    admin/                Account and content moderation, invitations and history
+  components/             Shared UI, form state and accessible dialogs
+  lib/                    api.ts generated client, live.ts, format.ts and env.ts
+    verify/               Versioned browser and Node replay code
+  e2e/                    Chromium journeys, failure cases and responsive checks
+api/                      Python project managed with uv
+  app/                    main.py assembly, dependencies.py guards, settings.py, worker.py, seed.py
+    routers/              Thin HTTP and WebSocket adapters by resource
+    accounts/             Membership, limits, preferences, deletion and sessions
+    listings/             Catalog, drafts, watches, search, photo checks and variants
+    auctions/             Lifecycle, clock, bidding, price, extensions and closing
+    log/                  Seals, entries, receipts, public export and publication
+    payments/             Orders, test Checkout, expiry and reconciliation
+    ratings/              Paid-party eligibility, comment checks and public aggregates
+    admin/                Moderation decisions and restricted audit
+    notify/               Durable notification intents, claims and Postmark delivery
+    db/                   SQLAlchemy models, engine and sessions
+  alembic/                Migration environment using app settings
+    versions/             Ordered reversible revisions
+  tests/                  pytest domain, contract, access, job and concurrency cases
+tests/vectors/            Shared JSON examples and expected results
+tools/verifier/           Open-source Node CLI, usage and Node tests
+load/                     k6 scripts for published performance proofs
+bin/                      Setup, rule checks and operator commands
+checks/                   Repository test, lint and type entry points
+```
+
+#### Applying the supplied rules
+
+The [founder’s rule files](../idea/tech-spec.md#rules-files-and-release-keys) are reproduced verbatim. The following scope governs where the approved PRD adds behavior. Use paths relative to `api/` for Python and `web/` for TypeScript.
+
+- **FastAPI rule 3, REQ-2, 4, 10 and 11.** Only `auctions.bidding.place` accepts bids and only `auctions.closing.close` settles. The two-function list cannot create the first auction row or cover the other required transitions. The only additional writers are `auctions.lifecycle.publish`, `activate`, `edit` and `cancel`. Publication locks the seller and listing and inserts one auction under a unique listing key. The others lock the existing auction and recheck time, state and permission. They can write only the required lifecycle changes and corresponding append-only events. Admin removal calls `cancel`. None can write bids. Cover each race with the first bid or close.
+- **FastAPI rules 1, 7 and 10.** Use `snake_case` modules and functions, `PascalCase` models and `auctions.clock.db_now` for database time. Apply user filtering to private data, including admin access limited to REQ-11. Give public routes explicit allowlisted responses. Verify Stripe’s signature before parsing its raw body. Code checks for forbidden mutations apply to application writes. Trigger definitions and tests proving refusal must remain possible.
+- **Next.js rules 1–7.** Use framework filenames, `PascalCase` components and `camelCase` helpers. Generate the HTTP client only from OpenAPI. Keep public WebSockets in `lib/live.ts`. Import settings from `lib/env.ts` even in Next.js config. Use the Next.js ESLint Core Web Vitals and TypeScript presets. Both stacks use the same `bin/rules` file enumeration specified in the baseline.
+- **Next.js rule 8, REQ-12 and 13.** Use “That didn’t go through. Try again.” on unexpected failure or a ten-second timeout. Show the PRD-specific message for validation or a known refusal. Preserve editable fields, options and available files with a working retry. Use Geist from npm, tabular digits, the supplied palette and breakpoints from the [visual brief](../idea/mockup-spec.md#layout-and-visual-system). Check the [approved mockup handoff](prd.md#published-proof-tests) with offline fixtures, including the production Porsche and Technics prices.
+
+#### One bid from review to receipt
+
+1. The client keeps the reviewed lot, cents and a fresh submission token together. Confirm disables repeat clicks. The generated client posts to `/api/auctions/{id}/bids` with a CSRF header and the host-only session cookie. Next.js rewrites to FastAPI. Server reads use the same contract, forwarding only the relevant request credentials. Keep private responses out of shared caches.
+2. `routers/bids.py` uses Pydantic and `dependencies.py` for shape, session and CSRF. `auctions.bidding.place` locks the member then the auction in one SQLAlchemy transaction. Look up the token under that member and lot before counting a new attempt or checking changing conditions. Return the stored original outcome for an identical authorized retry, including after close. Reject a changed payload under the same token. Filter sealed data according to current access.
+3. Recheck confirmation, suspension, deletion, admin and seller exclusions, rate and amount. Use one `clock_timestamp()` from PostgreSQL after locking at acceptance. Activate a due scheduled lot under this lock. Require start ≤ acceptance < current end. Refusal writes no bid, receipt or accepted event. Return the specific PRD reason and current minimum where applicable.
+4. `auctions.price` folds accepted bids in sequence. Require at least displayed price plus its step, strictly above the bidder’s own prior maximum and at most 100,000,000 cents. Steps are 50, 100, 500 and 2,500 cents at lower bounds 0, 1,000, 10,000 and 100,000 cents. Maintain each bidder’s best maximum with the sequence that attained it. Highest wins, earlier sequence wins ties. The first bid leaves the start price. A leader raise leaves the price unchanged. Otherwise take the lower of the leader’s limit and the runner-up’s maximum plus the runner-up’s step. Maintain indexed standings to avoid scanning all bids on each write.
+5. Append the sealed acceptance. If strictly under 120 seconds remain, set the end to acceptance plus 120 seconds and append the extension, including on a leader raise. Store the receipt, private outcome, aggregate, any outbid intent and `NOTIFY auction_events` together. Commit before returning the receipt through the client. No network job runs under the lot lock. On uncertainty retry unchanged with the same token. An edited bid needs fresh review.
+6. Each API instance commits `LISTEN` before reading current snapshots. Notifications carry lot and revision only. Read the latest committed public price, count, deadline and status once per changed lot for local viewers. Accept only the exact HTTPS `APP_HOST` origin on read-only `/ws/auctions/{id}`. Every open bidder view also refreshes its own position through authenticated `/api` reads, including Won or Lost at close. Coalesce bursts per lot and tab within 200 ms, ignore older revisions and refetch on gaps. Target both updates within one second of commit. A lost listener forces resubscription and snapshot recovery just like a lost socket. Show “Reconnecting” and last-known data until caught up. [Database and web references](#engineering-sources)
+
+#### Durable data and transitions
+
+Use one PostgreSQL database with Procrastinate tables and the [founder’s data model](../idea/tech-spec.md#data-model). Use UTC `timestamptz`, integer `bigint` cents, one async session per task and constraints in addition to application checks.
+
+| Area | Stored records and invariants |
+| --- | --- |
+| Accounts · REQ-1, 11, 14 | Unique normalized email and display name in `users`. Separate hashed, expiring, single-use invite, confirmation and reset tokens. Revocable `sessions`, preferences and shared `rate_limits`. Lock the account for competing access changes and new obligations. |
+| Catalog · REQ-2, 6, 7 | `listings` and ordered photo keys, one `auctions` row per published lot, unique `watches` pair. One public search for every role. GIN-index title, description, category and location, index lot number and status/end time. Filter on the current price. Use stable lot-ID tie breaks and 24 rows per page. |
+| Auction · REQ-3–5, 10 | Unique per-lot `auction_bidders` numbers with detachable user links. `bids` unique by lot and bid sequence and by lot, bidder and token. `bid_seals` hold encrypted salts. Separate unique per-lot event sequence in `log_entries`. Database triggers reject updates and deletes on this table and `admin_actions`. |
+| Orders · REQ-8, 9 | One `orders` row per sale, historical session references per order, unique `payment_events` provider IDs and one settlement per order. Unique `ratings` by order and rater role after payment. |
+| Work · REQ-7, 10 and readiness | Unique `notifications` per event, kind and recipient. One `published_fingerprints` row per eligible auction holding the expected digest and resulting commit. Persist job references and `worker_heartbeats`. Queue work transactionally or drain committed pending rows on recovery. |
+
+**Listing lifecycle.** Validate ownership and REQ-2 limits before signing a short-lived PUT for a unique private R2 key. Restrict upload origins to the app. Recheck actual size and decode JPEG, PNG or HEIC with Pillow and pillow-heif in a worker. Keep originals private and publish only metadata-stripped WebP variants for released listings. Retain the full editable draft through validation and preview. Publication creates the auction. Serialize activation, pre-bid edits, seller cancellation, administrative removal, bidding and close on its row. Record the binding opening terms and any permitted pre-bid revisions in order so verification uses the last effective terms. No seller edit or cancellation after the first acceptance.
+
+**Closure.** Scan immediately on startup and every 250 ms in a dedicated loop independent of slow jobs. Claim due rows with `FOR UPDATE SKIP LOCKED`, one transaction per auction. Use the same scan to activate scheduled lots due to start. Recheck state and database time, including overdue scheduled lots. Block further bidding at the deadline and show “Bidding ended. Result pending.” until commit. Replay the ordered bids using the same price function. Append the result and applicable reveals, store Sold and one available order or Unsold and none, enqueue eligible notices, publication and deletion rechecks, and notify viewers atomically. Batch the reveal writes. Record once within one second of the final deadline or closer recovery. A second worker skips locked or finished lots.
+
+**Cancellation.** Before cutoff only, admin removal locks the lot, appends a restricted audit action with reason and a public cancellation with “Listing removed by an administrator”. Notify each bidder once. For any cancellation, permanently withhold maxima and salts and create no winner, settlement or order. After cutoff even an admin must preserve the pending or finished result. Moderation cannot mutate bids.
+
+**Evidence.** Freeze the JSON format and original rule version in shared vectors. Include auction ID, opening terms, seller’s lot-scoped marker, event sequence, UTC instant and relevant public facts. Reserve a distinct seller marker in the same lot namespace to check for seller bids within the public evidence. Never expose the account mapping. Seal each maximum using SHA-256 over its decimal cents in ASCII followed by 32 fresh random bytes. Encrypt the salt with `SEAL_KEY` until an ordinary close. Chain SHA-256 over the preceding fingerprint (lowercase hex, 64 zeros initially) followed by UTF-8 canonical event JSON excluding its own fingerprint and derived code. Use sorted keys, compact separators, integer amounts, fixed UTC precision and matching escaping in Python `hashlib` and Web Crypto. A receipt uses the **bid** sequence, hyphen and first 12 hex characters of that entry’s digest. Resolve it against current lot status. Public lookup never confers private access.
+
+**Verification and publication.** Browser and `node tools/verifier/verify.mjs auction-log.json` run the same module. Check sequence and integrity, each reveal against its seal, leader and price replay, cutoff including extensions and seller exclusion. For cancellation check cancellation and integrity separately and mark reveal, winner and price inapplicable. Keep the title, recorded fingerprint, checks and downloadable evidence on failure. Use the same public export for local JSON and one GitHub file per close or cancellation with bids. Serialize writes to the repository. On retry read the deterministic path, accept an identical copy and alert on a mismatch without overwriting it. Store the commit link. Pending or unavailable publication leaves local checks usable. [GitHub reference](#engineering-sources)
+
+**Payment.** Apply [Checkout and email in both tiers](#checkout-and-email-in-both-tiers) in full. Start the 48 hours at the recorded sale and order availability. Accept only signed raw-body Stripe test events on `API_HOST`. Validate order, session, payment reference, USD and amount. Persist only necessary event fields and queue processing durably before acknowledging. Reconcile missing session links with Stripe on retry so reordered events remain actionable. A browser return stays pending. Lock the order for expiry and reconciliation. Use the successful `payment_intent.succeeded` event’s provider time, recording arrival separately. Never use session creation, redirect or delivery time as confirmation. A timely success transitions Due or Unpaid to Paid once. Later failures cannot reverse it. Store fee `(price_cents * 5 + 50) // 100` and the remainder. Derive the existing profile’s unpaid count from orders. Cancel unsent Unpaid notices on correction, recheck eligibility at dispatch and send Payment received once to a consenting active seller. Existing links always resolve through current authorization. [Stripe references](#provider-sources)
+
+**Email.** Queue the nine REQ-7 auction notices from committed transitions and a periodic one-hour reminder scan. Use one reminder event per lot across watches and bids, and a separate event for each loss of the lead. Respect individual opt-outs except for Won, Sold and Listing removed. Account mail uses separate events. Links identify the lot or order and recheck authorization when opened. Retain the [send claim and reconciliation process](#checkout-and-email-in-both-tiers) across retries and restarts.
+
+**Checkout ceiling proof · unproven.** In the payment proof compare actual winning prices of $999,999.99 and $1,000,000.00 through hosted USD test-card Checkout. Use two equal valid maxima at each amount on separate lots to reach the exact closing prices. Check creation, submission, signed confirmation and exactly one Paid order per lot. Expect respectively 99,999,999 and 100,000,000 cents charged, 5,000,000 cents fee each and 94,999,999 and 95,000,000 cents for the seller. Record any incompatibility for the founder before relying on this boundary. Keep the approved ceiling and a single test charge per order. No provider call during planning.
+
+**Deletion and disclosure.** Under the account lock accept deletion immediately, including when pending, and list every remaining obligation with its clearing event. Count scheduled, live and pending-result listings and participation plus all buyer and seller orders still due. Read these together in one database snapshot so a sale never disappears between lot and order. Block new bids, raises and publications on every route while preserving tracking, eligible cancellations and payment. Recheck automatically after cancellation, close, Paid and Unpaid, with durable retry. Complete immediately when clear, regardless of ratings. Revoke access, erase personal fields, tokens, private drafts and contact data, cancel pending mail and detach account links from pseudonyms, orders and receipts. Retain anonymous evidence and nonpersonal reconciliation references. A late correction cannot restore accounts or send to deleted users. Keep identity-bearing audit details restricted and separable from immutable action IDs for erasure.
+
+**Ratings and moderation.** Only the two parties can rate each other after payment. Reject identifying bidder and lot associations, alias-to-account links and receipt disclosures before publication, retaining the draft for correction or stars alone. Omit public order and bidder identity links. Exclude admin-removed ratings from the visible average, count and latest 20 comments. Audit every moderation action with opaque actor and target references, time and any required private reason.
+
+### Production practices
+
+- **Configuration.** Pass the real [founder-only settings](#founder-only-settings) through each environment. `web/lib/env.ts` validates `APP_HOST`, `API_HOST`, `SUPPORT_EMAIL`, `R2_PUBLIC_BASE_URL` and `SENTRY_DSN_WEB`. `api/app/settings.py` validates all the named environment variables except the web DSN for both Python entry points. Reject missing, empty, example or live-payment values before serving. Never commit secrets. Expose only intentionally public settings to client code.
+- **Errors and monitoring.** Map named failures to safe typed API responses. Send JSON to stdout with request ID, optional opaque user ID, status and timing. Strip payloads, email, tokens, URLs with query data, maxima and other private fields from logs and Sentry events. Use `@sentry/nextjs` and the Python SDK. Heartbeat every 10 seconds and report age over 30 seconds from the API. Route errors to the team within five minutes. Monitor both `/healthz` endpoints for the 99.5% monthly target.
+- **Data.** Use new Alembic upgrades and working downgrades. Expand first and remove obsolete fields only after the rollback window. Take nightly `pg_dump` backups to private R2 and before each release. Retain matching keys separately and preserve referenced photos. Before launch and monthly, restore the latest backup to an isolated database, disable outbound actions, start the product and verify every closed log. Reconcile deletions before returning restored data to service.
+- **Security.** Use pwdlib Argon2, random 32-byte session tokens stored only as hashes and a host-only Secure, HttpOnly, SameSite=Lax cookie valid up to 30 days. Revoke at sign-out and check suspension on every protected request. Validate CSRF headers bound to the session with `CSRF_SECRET` for browser writes, including a pre-login context. Apply CSP and security headers. Enforce Pydantic limits and scope queries by user or explicit admin permission. Atomically enforce five failed logins in 15 minutes followed by a 15-minute pause per email, 20 bids per minute and 20 invites per day per account across replicas. Use weekly Dependabot updates and the checks below. [Security references](#engineering-sources)
+- **Tests.** Run the [Story 0 checks](#baseline-for-story-0) on each change with real PostgreSQL and local substitutes for outside services. Keep published load, provider, recovery and rollback proofs separate from routine regression. Record failures as well as passes against the [PRD proof matrix](prd.md#published-proof-tests).
+- **Deployment and rollback.** The founder handles deployment. Document a rolling handoff of the same release commit across web, API and worker. Back up, run `uv run alembic upgrade head` once from `api/`, then start `uv run fastapi run app/main.py` and `uv run python -m app.worker` there. From the repository root run `npm --prefix web run build` and `npm --prefix web run start`. Keep old processes available until health and heartbeat pass. Drain old traffic and allow socket catch-up. Retain compatible endpoints, job payloads and schema for the previous release. Restore those binaries against the current database within ten minutes and verify accepted bids and results. Never rewind live bids for a code rollback. No host configuration, automatic deploy or preview.
+
+## Baseline for Story 0
+
+This is planning input for `stories/STR-0.md`. Implementation awaits the coordinator’s GitHub refusal proof, founder approval of the story order and the word build. Commit tests first under the repository lock.
+
+1. **Fresh clone.** Supply `README.md` with purpose, audience, prerequisites, environment names only, setup, sample data, starts, checks, backup, founder-managed release, rollback and runbook links. `bin/setup` installs repository hooks and locked dependencies, creates isolated development PostgreSQL and applies Alembic. Use Node.js LTS, npm, patched Next.js 16.5 (December fix in 16.5.2), TypeScript, Python 3.14, uv and FastAPI 0.168 with the [chosen libraries](#picks-for-medium). Give each worktree distinct Docker project, database and ports. Exclude 54329 and 25000–26999.
+2. **Worked example.** Provide one small typed, owner-scoped read through both apps and PostgreSQL, with signed-out and two-account denial checks. Set up the web, API, worker, settings validation, safe errors, JSON logs, Sentry, heartbeat and both `/healthz` routes. Include database readiness on the API. Exercise missing values and unhealthy dependencies. Leave feature tables, registered stubs and sample modules for the next skeleton story.
+3. **Fixtures.** In `api/`, `uv run python -m app.seed` creates the development admin from `ADMIN_EMAIL` and sample data. Support `--load-test` for 100,000 listings as catalog data lands. Provide local sent-message inspection. Refuse sample seeding, load fixtures and mail inspection in production. Document separate initial admin setup using `ADMIN_EMAIL`. No production service credentials in CI.
+4. **CI.** Require `checks/test`, `checks/lint`, `checks/types` and the [kit secret scan](../.github/workflows/pod.yml) with Gitleaks and `ci/secret-scan.sh` on every change. Each script prepares its own tools and dependencies on a fresh GitHub runner and starts only the isolated resources it needs. Keep the kit workflows unchanged. Make scripts executable. Fail on failed checks. Use the [two stack rules](#code-structure) for exact lint settings. Include automated web security checks of headers, cookie flags, CSRF and authorization. Clear all high-severity findings before release.
+5. **Full regression for batch QA.** Run `checks/test` at repository root. It runs the full suite locally and on GitHub. Every invocation reads the `Full tests on:` line of `docs/spec.md`. Only the founder changes that line. Only when it says `Full tests on: this computer` and `GITHUB_ACTIONS` is `true`, skip slow tests (end-to-end, emulator, simulator) and print exactly “Slow tests skipped on GitHub; they run on this computer before each merge.” This web product has only the end-to-end group. Today the choice is GitHub.
+6. **Test sequence.** On fresh isolated PostgreSQL run `uv run alembic upgrade head`, `uv run alembic downgrade base`, then `uv run alembic upgrade head` in `api/`. Run `uv run pytest` there with an async HTTP client for permissions, OpenAPI response contracts, lifecycle races, retry safety and repeated jobs as features land. Pin public JSON shape and shared price and verification vectors in pytest and Node. From root use `node --test "tools/verifier/**/*.test.mjs" "tests/vectors/**/*.test.mjs"` with matching files. Build the web app, start both apps and worker, wait for readiness, run `npm --prefix web run test:e2e` and tear down isolated resources even on failure. Use local provider fixtures. Keep k6 and the [Checkout ceiling proof](#durable-data-and-transitions) in the published proof plan.
+7. **Browser.** Install, configure and run headless Chromium alone because the founder requested no other automated engine. Define `PLAYWRIGHT_BROWSER` once through `web/lib/env.ts` with default `chromium`, consumed by `web/playwright.config.ts` for both CI and local QA. Document this setting in the README. Widen only at founder direction. Cover keyboard, theme, reduced motion and REQ-13 layouts as screens arrive.
+8. **Lint and types.** `checks/lint` runs `uv run ruff check`, `uv run ruff format --check` and `uv run pip-audit` in `api/`, then `npm --prefix web run lint`, `npm --prefix web audit --audit-level=high` and `bin/rules` from root. `checks/types` runs `uv run mypy --strict app` in `api/` and `npm --prefix web run typecheck` (`tsc --noEmit`) from root. Regenerate `web/lib/api.ts` from FastAPI OpenAPI deterministically and fail on drift. File-walking checks enumerate with `git ls-files --cached --others --exclude-standard`.
+9. **Release handoff.** Document the [production steps](#production-practices), including migrations at deployment. Supply the portable commands named in [release.config](../release.config). `bin/backup` must finish a production dump to private R2 and confirm storage or fail the migration-bearing merge. Use the same backup before other releases. `bin/deployed-commit` prints the common built SHA from both `/version` endpoints and fails on disagreement. `bin/live-check` requires both health endpoints to return 200 and verifies the newest closed log when present. The latter two commands remain inactive under `release.deploy=no`. The 20-minute wait limit does not enable deployment. Exercise these contracts with fixtures. No host or preview setup.
 
 ## Assumptions
 
@@ -117,6 +277,11 @@ Supply values later through the appropriate environment. Each production process
 - Standard test checkout, public repository use and the selected open-source stack add no subscription beyond the listed services. CI overages and paid add-ons are excluded.
 - The approved $1,000,000 ceiling assumes hosted USD test cards can settle 100,000,000 cents. Stripe’s [card limits and general API example](#price-sources) differ at nine digits in cents. Include this edge in the payment proof without reducing the approved ceiling.
 - Keep this checkout’s worktrees, Docker project and database isolated. Reserve port 54329 and ports 25000–26999 for the other build.
+- Treat Stripe’s signed `payment_intent.succeeded` event creation time in whole Unix seconds as the provider confirmation instant for immediate test cards. Validate the timestamp choice and cutoff behavior in the payment proof. [Stripe event sources](#provider-sources)
+- Use the existing `R2_BUCKET` as private and require `R2_PUBLIC_BUCKET` for public variants so a public bucket cannot expose originals or backups.
+- Use one fixed JSON encoding and distinct bid and event counters. The [Leica fixture](../idea/lotline-1268.json) illustrates the sealed view and receipt format. Generate production vectors independently from complete event histories.
+- Use a 200 ms coalescing window for live bursts pending the load proof. Measure commit-to-view latency for both public and private updates.
+- Use a common build commit stamped into both artifacts for the operator’s version check. No deployment provider is assumed.
 
 ## Sources
 
@@ -128,7 +293,18 @@ Supply values later through the appropriate environment. Each production process
 - [Procrastinate documentation](https://procrastinate.readthedocs.io/en/stable/), accessed 2026-12-23. PostgreSQL task storage, retries, locks and periodic work.
 - PostgreSQL, [Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html), [Date/Time Functions and Operators](https://www.postgresql.org/docs/current/functions-datetime.html), [NOTIFY](https://www.postgresql.org/docs/current/sql-notify.html) and [Preferred Index Types for Text Search](https://www.postgresql.org/docs/current/textsearch-indexes.html), accessed 2026-12-23.
 
+### Engineering sources
+
+- Founder, [Medium engineering, baseline and rules](../idea/tech-spec.md#engineering-medium), 2026-12-17, and [Lotline live auctions — Mockup spec](../idea/mockup-spec.md), 2026-12-19. Use the [approved PRD](prd.md) for the host decision, lifecycle, pricing, privacy and proofs. [Pod checks](../.github/workflows/pod.yml) and [release script](../release) inspected 2026-12-23.
+- Next.js, [December 2026 Security Release](https://nextjs.org/blog/december-2026-security-release), 2026-12-15, [rewrites](https://nextjs.org/docs/app/api-reference/config/next-config-js/rewrites), updated 2026-12-04, [ESLint Plugin](https://nextjs.org/docs/app/api-reference/config/eslint), updated 2026-11-06, and [How to set a Content Security Policy (CSP) for your Next.js application](https://nextjs.org/docs/app/guides/content-security-policy), updated 2026-11-16.
+- FastAPI, [Generating SDKs](https://fastapi.tiangolo.com/advanced/generate-clients/) and [OAuth2 with Password (and hashing), Bearer with JWT tokens](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/) for pwdlib only, accessed 2026-12-23. OWASP, [Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) and [Cross-Site Request Forgery Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), accessed 2026-12-23.
+- SQLAlchemy, [Asynchronous I/O (asyncio)](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html), 2.0.59 released 2026-12-04. Alembic, [Tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html), PostgreSQL, [SELECT](https://www.postgresql.org/docs/current/sql-select.html) and [LISTEN](https://www.postgresql.org/docs/current/sql-listen.html), accessed 2026-12-23.
+- Cloudflare R2, [Presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), updated 2026-11-12, and [Public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/), updated 2026-12-19. GitHub, [REST API endpoints for repository contents](https://docs.github.com/en/rest/repos/contents), accessed 2026-12-23.
+- Ruff, [Rules](https://docs.astral.sh/ruff/rules/), Playwright, [Browsers](https://playwright.dev/docs/browsers), and Node.js, [Test runner](https://nodejs.org/api/test.html), accessed 2026-12-23.
+
 ### Provider sources
+
+- Stripe, [The Event object](https://docs.stripe.com/api/events/object), [Types of events](https://docs.stripe.com/api/events/types) and [Receive Stripe events in your webhook endpoint](https://docs.stripe.com/webhooks), accessed 2026-12-23. The event creation timestamp records whole seconds. The payment proof must check its suitability as the confirmation time.
 
 - Stripe, [Create a Checkout Session](https://docs.stripe.com/api/checkout/sessions/create), [Expire a Checkout Session](https://docs.stripe.com/api/checkout/sessions/expire) and [Idempotent requests](https://docs.stripe.com/api/idempotent_requests), accessed 2026-12-23.
 - Postmark, [What is an Idempotency Key?](https://postmarkapp.com/support/article/what-is-an-idempotency-key), updated 2025-09-30, and [Messages API](https://postmarkapp.com/developer/api/messages-api), accessed 2026-12-23. The claim and ten-minute alert follow the [founder’s email safeguard](../idea/tech-spec.md#how-the-hard-parts-work).
