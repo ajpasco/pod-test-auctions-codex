@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import procrastinate
 from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
+from psycopg import OperationalError
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -106,13 +107,32 @@ async def run_mail(database: AsyncEngine, settings: Settings) -> None:
         # Own the scheduler's lifetime alongside the queue worker.
         async with app.open_async(), asyncio.TaskGroup() as group:
             scheduler = group.create_task(schedule_mail())
+            queue_task = asyncio.current_task()
             try:
-                await app.run_worker_async(
-                    queues=["mail"],
-                    install_signal_handlers=False,
-                    shutdown_graceful_timeout=9,
-                    delete_jobs="successful",
-                )
+                while True:
+                    started = monotonic()
+                    try:
+                        await app.run_worker_async(
+                            queues=["mail"],
+                            install_signal_handlers=False,
+                            shutdown_graceful_timeout=9,
+                            delete_jobs="successful",
+                        )
+                        return
+                    except ConnectorException as error:
+                        if not isinstance(error.__cause__, OperationalError):
+                            raise
+                        # A disconnect during Procrastinate shutdown can mask cancellation.
+                        if queue_task is not None and queue_task.cancelling():
+                            raise asyncio.CancelledError from None
+                        record(
+                            "worker",
+                            "mail_worker_failed",
+                            request_id=str(uuid4()),
+                            status=503,
+                            duration_ms=round((monotonic() - started) * 1000),
+                        )
+                        await asyncio.sleep(MAIL_SWEEP_SECONDS)
             finally:
                 scheduler.cancel()
 
