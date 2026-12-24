@@ -1,0 +1,185 @@
+# ruff: noqa: F811 - pytest injects the imported fixtures
+import asyncio
+from dataclasses import replace
+from uuid import uuid4
+
+from sqlalchemy import insert, text
+from test_invites import client_for, create_account, csrf, database, submission  # noqa: F401
+
+from app.db import features
+from app.generate_client import generate
+from app.settings import Settings
+
+ACCOUNTS = "/api/admin/accounts"
+AUDIT = "/api/admin/audit"
+
+
+async def test_moderation(database, create_account):
+    actor, admin_cookie = await create_account(admin=True)
+    member, cookie = await create_account(admin=False)
+    other, _ = await create_account(admin=False)
+    settings = Settings.load()
+    async with database.begin() as conn:
+        listing, auction = uuid4(), uuid4()
+        await conn.execute(
+            insert(features.listings).values(
+                id=listing,
+                title="Fixture",
+                description="Fixture",
+                category="Design",
+                location="NY",
+                condition="Used",
+                start_price_cents=1000,
+                status="published",
+            )
+        )
+        await conn.execute(
+            insert(features.auctions).values(
+                id=auction,
+                listing_id=listing,
+                status="live",
+                starts_at=text("now()"),
+                ends_at=text("now() + interval '1 hour'"),
+                current_price_cents=1000,
+                seller_number=0,
+            )
+        )
+        await conn.execute(
+            insert(features.auction_bidders).values(
+                user_id=member,
+                id=uuid4(),
+                auction_id=auction,
+                bidder_number=1,
+            )
+        )
+        await conn.execute(
+            insert(features.bids).values(
+                id=uuid4(),
+                auction_id=auction,
+                bidder_number=1,
+                sequence=1,
+                client_token=uuid4(),
+                maximum_cents=1500,
+                accepted_price_cents=1000,
+                accepted_at=text("now()"),
+                end_at_acceptance=text("now() + interval '1 hour'"),
+                lead_at_acceptance=True,
+            )
+        )
+    async with (
+        client_for(database, settings, admin_cookie) as admin,
+        client_for(database, settings, cookie) as reader,
+    ):
+        await csrf(admin)
+        await csrf(reader)
+        path = f"{ACCOUNTS}/{member}"
+        assert (await reader.get("/api/session/email")).json() == {
+            "email": f"{member}@lotline.test"
+        }
+        assert (
+            f"{other}@lotline.test"
+            not in (await reader.get(f"/api/profiles/{other}")).text
+        )
+        for url in (ACCOUNTS, AUDIT):
+            response = await reader.get(url)
+            assert response.status_code == 403 and "@lotline.test" not in response.text
+        assert (await reader.patch(path, json={"suspended": True})).status_code == 403
+        for size in (0, 100, 101):
+            response = await admin.get(ACCOUNTS, params={"q": "x" * size})
+            assert response.status_code == (422 if size == 101 else 200)
+            if size == 101:
+                assert response.json()["detail"] == "Enter up to 100 characters"
+
+        async def change(value):
+            return await admin.patch(path, json={"suspended": value})
+
+        for value in (True, False):
+            results = await asyncio.gather(change(value), change(value))
+            assert all(r.status_code == 204 for r in results)
+            assert (await reader.get("/api/session")).status_code == (
+                403 if value else 200
+            )
+            if value:
+                response = await reader.delete(f"/api/watchlist/{auction}")
+                assert (
+                    response.status_code == 403
+                    and response.json()["detail"] == "This account is suspended."
+                )
+            rows = (await admin.get(ACCOUNTS)).json()
+            assert {
+                r["id"]: r["suspended"]
+                for r in rows
+                if r["id"] in {str(member), str(other)}
+            } == {str(member): value, str(other): False}
+        rows = [
+            r for r in (await admin.get(AUDIT)).json() if r["actor"] == actor.hex[:30]
+        ]
+        assert [r["action"] for r in rows] == ["restore", "suspend"]
+        assert all(
+            r["target"] == member.hex[:30] and r["occurred_at"] and r["reason"] is None
+            for r in rows
+        )
+        async with database.connect() as conn:
+            assert (
+                await conn.scalar(
+                    features.bids.select()
+                    .with_only_columns(features.bids.c.maximum_cents)
+                    .where(features.bids.c.auction_id == auction)
+                )
+                == 1500
+            )
+
+
+async def test_private_history_and_rotation(database, create_account):
+    actor, cookie = await create_account(admin=True)
+    settings = Settings.load()
+    invite = submission()
+    action = uuid4()
+    async with database.begin() as conn:
+        await conn.execute(
+            insert(features.admin_actions).values(
+                id=action,
+                action="remove_listing",
+                actor_ref=uuid4(),
+                target_ref=uuid4(),
+            )
+        )
+        await conn.execute(
+            insert(features.admin_action_private).values(
+                action_id=action, actor_id=actor, reason="private evidence"
+            )
+        )
+    async with client_for(database, settings, cookie) as admin:
+        await csrf(admin)
+        assert (await admin.post("/api/admin/invites", json=invite)).status_code == 204
+    for config in (settings, replace(settings, csrf_secret=uuid4().hex)):
+        async with client_for(database, config, cookie) as admin:
+            response = await admin.get(AUDIT)
+            assert response.status_code == 200
+            rows = [r for r in response.json() if r["actor"] == actor.hex[:30]]
+            assert rows[0]["target"] == invite["email"]
+            assert rows[1]["reason"] == "private evidence"
+            assert "token_hash" not in response.text
+    contract = generate().split("export type AuditAction = ")[1].split("\n")[0]
+    for field in ('"actor": string;', '"target": string;', '"reason": string | null;'):
+        assert field in contract
+
+
+async def test_overlapping_sessions(database, create_account):
+    first, second = await asyncio.gather(
+        create_account(admin=True), create_account(admin=False)
+    )
+    async with client_for(database, Settings.load()) as browser:
+        for identity, raw in (first, second):
+            browser.cookies.set("lotline_session", raw)
+            assert (await browser.get("/api/session")).json()["id"] == str(identity)
+            assert (await browser.get("/api/session/email")).json()[
+                "email"
+            ] == f"{identity}@lotline.test"
+            assert (await browser.get(AUDIT)).status_code == (
+                200 if identity == first[0] else 403
+            )
+        await csrf(browser)
+        assert (await browser.post("/api/session/sign-out")).status_code == 204
+        browser.cookies.set("lotline_session", second[1])
+        assert (await browser.get("/api/session")).status_code == 401
