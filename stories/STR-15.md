@@ -21,10 +21,12 @@ Additional notification types and changes to the offline prototype.
 | --- | --- | --- |
 | Save an opt-out and follow a qualification | works | Optional notices obey the saved setting. Required notices still send. |
 | Another account’s settings | fails properly | Refuse cross-account reads and writes. |
-| Watch and bid, repeat scan, and a later distinct outbid | edge | One ending reminder per lot and member, one mail per qualifying outbid event, and a fresh event can notify again. |
-| All six preferences survive retry | fails properly | Set distinct selections for Outbid, Ending in one hour, Lost, Unsold, Payment received and Unpaid. Fail save and keep all six labeled controls visible at 390 and 1280 CSS pixels with those selections. Retry sends the same six values and persists them once. No account action or mandatory email category becomes optional. |
-| One-hour timing and event identity | edge | A watcher and a bidder each qualify. A member who both watches and bid gets one reminder when the lot enters its one-hour window even after a repeat scan. A later distinct loss of the lead can send a new Outbid message. Each mail opens the affected lot and respects its own preference. |
+| REQ-7 AC3: Watch and bid, repeat scan, and a later distinct outbid | edge | One ending reminder per lot and member, one mail per qualifying outbid event, and a fresh event can notify again. |
+| REQ-7 AC4: All six preferences survive retry | fails properly | Set distinct selections for Outbid, Ending in one hour, Lost, Unsold, Payment received and Unpaid. Fail save and keep all six labeled controls visible at 390 and 1280 CSS pixels with those selections. Retry sends the same six values and persists them once. No account action or mandatory email category becomes optional. |
+| REQ-7 AC2: One-hour timing and event identity | edge | A watcher and a bidder each qualify. A member who both watches and bid gets one reminder when the lot enters its one-hour window even after a repeat scan. A later distinct loss of the lead can send a new Outbid message. Each mail opens the affected lot and respects its own preference. |
 
 ## Notes
 
 Needs STR-1, STR-2, STR-10 and STR-13.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.

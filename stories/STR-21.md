@@ -19,7 +19,7 @@ Provisioning the founder’s repository, credentials or hosting during planning.
 
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
-| Sold, unsold and cancellation with accepted bids | works | Each eligible auction has one copy with the same fingerprint and public log as the site. |
+| REQ-10 AC7: Sold, unsold and cancellation with accepted bids | works | Each eligible auction has one copy with the same fingerprint and public log as the site. |
 | Unavailable provider or conflicting existing record | fails properly | Show unavailable or pending, preserve the local evidence and alert without overwriting the record. |
 | Retry after provider write, concurrent jobs and no-bid cancellation | edge | Accept the identical deterministic path, store one commit link and avoid publishing ineligible cancellations. |
 | Pending publication keeps matching local evidence | works | While an eligible publication is pending, show the auction title, recorded fingerprint, event history and download for that lot with a separate pending status. |
@@ -30,5 +30,7 @@ Provisioning the founder’s repository, credentials or hosting during planning.
 ## Notes
 
 Needs STR-1, STR-12, STR-17, STR-19 and STR-20.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
 Serialize GitHub writes and use an adapter fixture for regression. Use the existing `FINGERPRINT_REPO` and `FINGERPRINT_REPO_TOKEN` settings at release.

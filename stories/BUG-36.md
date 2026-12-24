@@ -2,7 +2,7 @@
 
 Severity: medium
 Category: prd
-Status: open
+Status: fixed
 
 ## Evidence
 
@@ -21,3 +21,7 @@ Owning step is STR-1 API contract registration, before a dependent product route
 ## Independent QA evidence
 
 Confirmed all 41 registered operations, including authenticated PUT, PATCH and DELETE, reached the expected FastAPI boundary. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)
+
+## Resolution
+
+The browser-facing API forwarded all 41 registered operations to FastAPI, including authenticated PUT, PATCH and DELETE, with session, origin, CSRF and JSON behavior verified. The sanitized upstream-failure assertion passed. [Independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md) verified these outcomes. [STR-1 PR #4](https://github.com/ajpasco/pod-test-auctions-codex/pull/4) passed all required checks and merged into the foundation batch at `3453977`.

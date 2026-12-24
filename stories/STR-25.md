@@ -22,8 +22,10 @@ Member edits, member deletion of ratings and any changing of bids.
 | Remove the selected abusive rating | works | Private preview identifies it precisely, the public aggregates exclude it and one audit entry is saved. |
 | Non-admin attempt or unavailable record | fails properly | Return the authorized refusal or unavailable state without exposing the restricted preview. |
 | Concurrent removals and mixed public evidence | edge | Only one removal is recorded. Profiles, public logs, downloads and emails together disclose no bidder identity link through the moderated material. |
-| Moderation preview and public recalculation | works | Before removal show the exact rating ID, rater, rated account, date, stars and supplied comment. Remove the identifying rating and verify the recomputed public average, count and latest 20 visible comments, plus a single audit record. Public profile links and metadata do not disclose the bidder/lot association. |
+| REQ-9 AC3: Moderation preview and public recalculation | works | Before removal show the exact rating ID, rater, rated account, date, stars and supplied comment. Remove the identifying rating and verify the recomputed public average, count and latest 20 visible comments, plus a single audit record. Public profile links and metadata do not disclose the bidder/lot association. |
 
 ## Notes
 
 Needs STR-1, STR-18 and STR-24.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.

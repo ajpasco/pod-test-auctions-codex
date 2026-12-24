@@ -22,3 +22,28 @@ Keep outbound mail, publication and payments disabled in that environment. Start
 ## Rollback
 
 Keep the last healthy web, API and worker builds available. Swap traffic and worker execution back to those compatible builds against the current database. For rollback with newly started processes, follow the [release handoff](launch.md#release-handoff) to assign the replacement API and worker a fresh deployment ID and confirm their readiness. Do not run a destructive downgrade on the live database or restore over accepted bids during a code rollback. If a migration cannot coexist with the previous build, stop the rollout during preflight. Within ten minutes confirm readiness, matching SHAs, accepted bids and closed results. Record the incident and rerun the [alert delivery check](launch.md#error-alert-delivery) after monitoring changes.
+
+## Notification delivery and recovery
+
+If worker startup reports an invalid `connect_timeout` in `DATABASE_URL`, correct the connection option in the deployment configuration and restart the worker. The worker stops before publishing a heartbeat and names the option without printing its value.
+
+The worker checks the committed notification queue through Procrastinate every ten seconds. If the initial PostgreSQL pool wait times out, the worker records `mail_worker_failed` and opens a fresh pool after ten seconds. If a PostgreSQL error interrupts sweep scheduling, the worker records the same operation and tries again at the next interval. If a PostgreSQL connection failure interrupts queue polling, the worker records the same operation and retries polling after ten seconds. Delivery resumes in the same process when PostgreSQL is available again. Development and test write accepted messages to the local inbox. Run `uv run python -m app.fixtures.mail` from `api/` to queue a sample, then `uv run python -m app.seed --mail` after the worker processes it. Look for the “Lotline mail fixture” label. The inbox prints private links and belongs in the isolated local environment.
+
+Production sends through Postmark’s transactional `outbound` stream using `MAIL_FROM` and `POSTMARK_API_TOKEN`. Keep the server and stream searchable throughout the recovery window. The worker logs a notification UUID in the `request_id` field of `mail_send_refused`, `mail_send_uncertain`, `mail_reconciliation_failed` and `mail_claim_overdue` events. Configure Sentry to route these worker errors to the monitored alert mailbox. A refused submission is eligible for retry after a delay. A timeout, ambiguous response or interrupted send leaves its claim in place. The worker searches Postmark’s outbound activity by `notification_id` metadata and records a matching acceptance. It flags a claim that remains unresolved at ten minutes.
+
+On an alert, use the UUID from the worker log to inspect the state. This query gives the claim age and delivery state without pulling message or account data.
+
+```sql
+SELECT id, kind, created_at, claimed_at, sent_at, cancelled_at,
+       next_attempt_at, alerted_at, provider_message_id
+FROM notifications
+WHERE id = '<notification UUID>';
+```
+
+If the claim remains pending, check the configured Postmark server and stream. Use the notification UUID when contacting Postmark support. An empty search leaves the claim pending. After independent confirmation that Postmark did not accept the submission, run the following from `api/` with the worker’s release configuration.
+
+```sh
+uv run python -m app.worker --confirm-mail-not-accepted '<notification UUID>'
+```
+
+The command rechecks provider history and applies only to unresolved claims at least ten minutes old. `sent` records a matching acceptance. `released` returns the row to the worker, which checks eligibility again. `pending` means provider history could not be verified. `ineligible` means the row is too recent, already resolved, missing or currently locked. Record the provider’s confirmation alongside the notification UUID in the incident record.

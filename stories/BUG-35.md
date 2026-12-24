@@ -2,7 +2,7 @@
 
 Severity: medium
 Category: prd
-Status: open
+Status: fixed
 
 ## Evidence
 
@@ -23,3 +23,7 @@ Reproduced raw synthetic query data in the development log. The founder rated th
 ## Independent QA evidence
 
 Confirmed that the dev forwarding and production outage paths omitted synthetic query values while returning the expected behavior. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)
+
+## Resolution
+
+Development request logging kept allowed metadata and omitted synthetic sensitive query values. The separate production upstream-failure redaction assertion passed. [Independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md) verified these outcomes. [STR-1 PR #4](https://github.com/ajpasco/pod-test-auctions-codex/pull/4) passed all required checks and merged into the foundation batch at `3453977`.

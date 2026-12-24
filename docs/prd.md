@@ -2,6 +2,10 @@
 
 ## Founder's words
 
+- Run 2 review objective, approved by Allan: “Determine whether this story is ready to ship. Only block delivery for demonstrated, material harm to users, business operations, data integrity or system reliability. A review with zero findings is a successful review.”
+- For story review, QA, batch review and bug triage, first ask whether a human QA tester using the app as a real user or operator would encounter and report the problem. Allan’s words were “if a human qa person would not report the problem, it is not critical”. If the answer is no, the finding does not block delivery. Record it if useful. If the answer is yes, assess actual harm. Assess confidence that the defect exists separately from how often a user or operator would encounter it.
+- On subsequent story reviews, focus on the reported fixes and any regressions they introduce. At review five, file remaining findings with evidence and named owners and continue only where the normal gates permit. Keep the required independent review and QA, all locked-test rulings and restorations, the separate test-only commit rule and required CI.
+
 - Build Lotline, an invite-only live auction app. Bidders can set a maximum, follow the price live, pay in test mode and verify the result. Sellers, admins and signed-out visitors also use the app.
 - Product requirements and proof tests: `idea/prd.md`.
 - Founder’s technical choices: `idea/tech-spec.md`. Medium, Next.js with TypeScript, FastAPI with Python, PostgreSQL and full tests on GitHub. “No host: ignore Render in the tech spec; build it to production standards and I will handle deployment.”
