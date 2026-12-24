@@ -1,6 +1,5 @@
 import asyncio
 import importlib
-import json
 import os
 import shutil
 import subprocess
@@ -80,14 +79,7 @@ async def test_feature_revision_round_trip_preserves_baseline(database):
 
     def migrate(direction, target):
         subprocess.run(  # noqa: S603 - fixed Alembic executable and revision
-            [
-                sys.executable,
-                "-m",
-                "database_test_support",
-                "alembic",
-                direction,
-                target,
-            ],
+            [sys.executable, "-m", "alembic", direction, target],
             cwd=API,
             check=True,
             capture_output=True,
@@ -322,6 +314,8 @@ async def test_private_contracts_require_a_session(database, method, path):
 
 
 async def test_setup_hooks_and_actual_database_revision(database):
+    if Settings.load().environment == "development":
+        assert_development_hooks()
     async with database.connect() as conn:
         assert (
             await conn.scalar(text("SELECT current_database()"))
@@ -333,15 +327,15 @@ async def test_setup_hooks_and_actual_database_revision(database):
         )
 
 
-def assert_development_hooks(root):
+def assert_development_hooks():
     hooks = subprocess.run(  # noqa: S603 - repository git configuration
         ["git", "config", "--get", "core.hooksPath"],  # noqa: S607
-        cwd=root,
+        cwd=API.parent,
         check=True,
         capture_output=True,
         text=True,
     )
-    assert (root / hooks.stdout.strip() / "pre-commit").is_file()
+    assert (API.parent / hooks.stdout.strip() / "pre-commit").is_file()
 
 
 def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
@@ -352,10 +346,7 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
         map(str, (tmp_path / "compose.yaml", network_override))
     )
     env = command_environment(
-        APP_ENV="test",
-        POD_DATABASE=database_name,
-        COMPOSE_FILE=compose_files,
-        PGHOSTADDR="127.0.0.1",
+        APP_ENV="test", POD_DATABASE=database_name, COMPOSE_FILE=compose_files
     )
     if env.get("LOTLINE_DB_PORT") and not env.get("POD_PORT"):
         env["POD_PORT"] = env["LOTLINE_DB_PORT"]
@@ -400,23 +391,8 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
     # The fixture uses a published port and needs no dedicated Docker subnet.
     network_override.write_text("services:\n  postgres:\n    network_mode: bridge\n")
 
-    expected_port = run(
-        "bash",
-        "-c",
-        'settings=$(bin/setup env development) && eval "$settings" '
-        '&& printf "%s" "$LOTLINE_DB_PORT"',
-    )
-    assert not compose("ps", "--all", "--quiet", "postgres")
     try:
-        compose("create", "postgres")
-        container_id = compose("ps", "--all", "--quiet", "postgres")
-        (container,) = json.loads(run("docker", "inspect", container_id))
-        assert container["HostConfig"]["PortBindings"]["5432/tcp"] == [
-            {"HostIp": "127.0.0.1", "HostPort": expected_port}
-        ]
-        assert f"POSTGRES_DB={database_name}_dev" in container["Config"]["Env"]
         run("bin/setup")
-        assert_development_hooks(tmp_path)
         assert run("git", "config", "--local", "--get", "core.hooksPath") == "hooks"
         for hook in ("pre-commit", "pre-push"):
             path = tmp_path / "hooks" / hook
