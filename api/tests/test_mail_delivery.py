@@ -214,6 +214,8 @@ async def outbid(conn, *, email=None):
 async def test_committed_notification_dispatches_once_and_local_fixture_is_inspectable(
     database,
 ):
+    import json
+
     settings = Settings.load()
     stub = PostmarkStub()
     async with stub.client() as client:
@@ -262,6 +264,14 @@ async def test_committed_notification_dispatches_once_and_local_fixture_is_inspe
     stdout, stderr = await process.communicate()
     assert process.returncode == 0, stderr.decode()
     assert b"Lotline mail fixture" in stdout
+    invitation = next(
+        entry
+        for entry in json.loads(stdout)
+        if entry["recipient"] == "lotline-mail-fixture@lotline.test"
+    )
+    assert invitation["label"] == "Lotline mail fixture"
+    assert invitation["subject"] == "You’re invited to Lotline"
+    assert f"{settings.app_host}/join?token=" in invitation["body"]
 
 
 @pytest.mark.parametrize("mode", ["timeout", "unavailable"])
