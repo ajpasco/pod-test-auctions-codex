@@ -5,6 +5,7 @@ import re
 import sys
 from dataclasses import dataclass
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db.engine import create_database
 from app.settings import ConfigurationError, Settings, setting
 
+IDENTITY_PATH = "/api/__test/database"
 REFUSAL = (
     "Refusing database tests. Load bin/setup env test and use its disposable "
     "PostgreSQL instance."
@@ -41,7 +43,7 @@ class TestDatabase:
             raise ConfigurationError(REFUSAL)
         return cls(project, name, int(port))
 
-    async def verify(self, connection: AsyncConnection) -> None:
+    async def verify(self, connection: AsyncConnection) -> str:
         try:
             # The Docker initializer records the identity only on a fresh test
             # cluster. Binding it to the cluster ID also rejects copied comments.
@@ -59,33 +61,39 @@ class TestDatabase:
         except SQLAlchemyError:
             raise ConfigurationError(REFUSAL) from None
         name, marker, cluster = row
-        if (
-            name != self.name
-            or marker != f"lotline-test:{self.project}:{name}:{cluster}"
-        ):
+        expected = f"lotline-test:{self.project}:{name}:{cluster}"
+        if name != self.name or marker != expected:
             raise ConfigurationError(REFUSAL)
+        return expected
 
-    def verify_browser_origins(self, settings: Settings) -> None:
-        if (
-            settings.app_host != f"http://127.0.0.1:{self.port + 1}"
-            or setting("API_HOST") != f"http://127.0.0.1:{self.port + 2}"
-        ):
+    async def verify_browser_services(self, settings: Settings, identity: str) -> None:
+        web = f"http://127.0.0.1:{self.port + 1}"
+        api = f"http://127.0.0.1:{self.port + 2}"
+        if settings.app_host != web or setting("API_HOST") != api:
             raise ConfigurationError(REFUSAL)
+        try:
+            async with httpx.AsyncClient(trust_env=False, timeout=5) as client:
+                for origin in (api, web):
+                    response = await client.get(origin + IDENTITY_PATH)
+                    if response.status_code != 200 or response.text != identity:
+                        raise ConfigurationError(REFUSAL)
+        except httpx.RequestError:
+            raise ConfigurationError(REFUSAL) from None
 
 
 async def verify_database(*, browser: bool = False) -> None:
     settings = Settings.load()
     target = TestDatabase.load(settings)
-    if browser:
-        target.verify_browser_origins(settings)
     engine = create_database(settings)
     try:
         async with asyncio.timeout(5), engine.connect() as connection:
-            await target.verify(connection)
+            identity = await target.verify(connection)
     except SQLAlchemyError, TimeoutError:
         raise ConfigurationError(REFUSAL) from None
     finally:
         await engine.dispose()
+    if browser:
+        await target.verify_browser_services(settings, identity)
 
 
 if __name__ == "__main__":
