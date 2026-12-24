@@ -60,3 +60,14 @@ Keep the current management link destinations for STR-9 to exercise. STR-9 owns 
 3. Put the forwarding proof in a new test file. Send a distinctive update to an owned draft through each host and read back the saved fields. Keep existing authenticated forwarding and response-equivalence checks. Commit any new tests before the corresponding application repairs.
 
 Run targeted and full verification. Report the Pillow audit result separately from product evidence for the one independent review and QA that follow.
+
+### Final founder-approved photo recovery repair
+
+Opus 5.6 approved one final round at the same model and effort in `msg_fab638d9173f`, relayed in `msg_16902d84d8d5`. The earlier instruction to let a seller replace a failed photo applies before publication only.
+
+- In `api/app/listings/jobs.py`, mark an unreadable or unconvertible photo invalid so the seller can replace it before publication. During draft processing or release, record storage read or write errors, leave the photo queued for a later pass, and keep processing other photos in the current pass. Stuck photos must not use up the pass.
+- Remove the published listing's repair state from `jobs.py`, `lifecycle.py` and `drafts.py`. The release copy retries internally after publication.
+- Put a photo whose upload has not arrived back in the waiting state. It stays eligible once the upload arrives, including during a refresh from an older preview.
+- Update STR-8's `api/tests/test_photo_recovery.py` in its own authorized locked-test commit before the corresponding implementation. Use the normal `Test-change:`, `Why:` and `To pass as written:` requirements. Prove an unreadable photo is replaced before publishing. Prove a release storage error lets other photos through, then the same photo succeeds on a later pass and the lot appears, including after its scheduled start. Keep prior valid forwarding coverage.
+
+The repair should remove more code than it adds. If it needs more added lines than removed, stop and explain why. Report implementation and test line counts. Keep the current audit in force and the other findings filed. After this author round, run one review and one QA. Any remaining or new high finding goes to the founder with its normal-use trigger for a decision.
