@@ -68,7 +68,6 @@ export type ConfirmationLink = { "auto_confirm": boolean; };
 export type ConfirmationRecipient = { "email": string; };
 export type Csrf = { "csrf_token": string; };
 export type DeletionStatus = { "obligations": Array<string>; "state": "active" | "pending" | "deleted"; };
-export type EmailInput = { "email": string; };
 export type ErrorDetail = { "detail": string; };
 export type Example = { "id": string; "title": string; };
 export type HTTPValidationError = { "detail"?: Array<ValidationError>; };
@@ -77,7 +76,7 @@ export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
 export type ListingDraft = { "category": string; "condition": string; "description": string; "duration_seconds"?: number | null; "location": string; "start_price_cents": number; "starts_at"?: string | null; "title": string; };
-export type PasswordReset = { "password": string; "token": string; };
+export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type PhotoUpload = { "content_type": string; "size_bytes": number; };
 export type PhotoUploadTarget = { "photo_id": string; "url": string; };
 export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
@@ -90,6 +89,7 @@ export type Publication = { "status": string; "url": string | null; };
 export type Rating = { "comment"?: string | null; "stars": number; };
 export type ReceiptMatch = { "auction_id": string; "sequence": number; "status": string; };
 export type Removal = { "reason": string; };
+export type ResetRequest = { "email": string; };
 export type Resource = { "id": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
@@ -221,8 +221,12 @@ export function checkReceipt(code: string, options: RequestOptions = {}): Promis
   return request<ReceiptMatch>(`/api/receipts/${encodeURIComponent(code)}`, "GET", options);
 }
 
-export function requestPasswordReset(body: EmailInput, options: RequestOptions = {}): Promise<void> {
+export function requestPasswordReset(body: ResetRequest, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/reset`, "POST", options, body);
+}
+
+export function previewPasswordReset(query: { token?: string } = {}, options: RequestOptions = {}): Promise<void> {
+  return request<void>(withQuery(`/api/reset/complete`, query), "GET", options);
 }
 
 export function completePasswordReset(body: PasswordReset, options: RequestOptions = {}): Promise<void> {
