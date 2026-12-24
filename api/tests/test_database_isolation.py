@@ -87,13 +87,27 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 '&& printf "%s" "$LOTLINE_TEST_DATABASE_ID"',
             ).stdout
             env = command_environment(
-                APP_ENV="development",
+                APP_ENV="test",
                 DATABASE_URL=url,
                 PGHOSTADDR="127.0.0.1",
                 LOTLINE_DATABASE=database,
                 LOTLINE_DB_PORT=port,
                 LOTLINE_TEST_DATABASE_ID=project,
             )
+
+            def mark(project_id):
+                marker = (
+                    f"lotline-test:{project_id}:{database}:{expected_cluster}"
+                    if project_id is not None
+                    else None
+                )
+                connection.execute(
+                    sql.SQL("COMMENT ON DATABASE {} IS {}").format(
+                        sql.Identifier(database), sql.Literal(marker)
+                    )
+                )
+
+            mark(project)
             run(sys.executable, "-m", "alembic", "upgrade", "head", env=env)
             connection.execute(
                 "INSERT INTO users (id, email) VALUES (gen_random_uuid(), 'sentinel@lotline.test')"
@@ -102,13 +116,14 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 "SELECT version_num FROM alembic_version"
             ).fetchone()
 
+            mark(None)
             result = run(
                 sys.executable,
                 "-m",
                 "pytest",
                 "-q",
                 "tests/test_skeleton.py::test_feature_revision_round_trip_preserves_baseline",
-                env={**env, "APP_ENV": "test"},
+                env=env,
                 check=False,
             )
 
@@ -126,7 +141,7 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 "alembic",
                 "downgrade",
                 "base",
-                env={**env, "APP_ENV": "test"},
+                env=env,
                 check=False,
             )
             assert migration.returncode != 0
@@ -139,16 +154,8 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 connection.execute("SELECT version_num FROM alembic_version").fetchone()
                 == revision
             )
-            comment = sql.SQL("COMMENT ON DATABASE {} IS {}").format
             foreign_project = f"lotline-{'0' * 64}-test"
-            connection.execute(
-                comment(
-                    sql.Identifier(database),
-                    sql.Literal(
-                        f"lotline-test:{foreign_project}:{database}:{expected_cluster}"
-                    ),
-                )
-            )
+            mark(foreign_project)
             foreign = run(
                 sys.executable,
                 "-m",
@@ -157,7 +164,6 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 "base",
                 env={
                     **env,
-                    "APP_ENV": "test",
                     "LOTLINE_TEST_DATABASE_ID": foreign_project,
                 },
                 check=False,
@@ -165,14 +171,7 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
             assert foreign.returncode != 0
             assert "Refusing database tests" in foreign.stderr
 
-            connection.execute(
-                comment(
-                    sql.Identifier(database),
-                    sql.Literal(
-                        f"lotline-test:{project}:{database}:{expected_cluster}"
-                    ),
-                )
-            )
+            mark(project)
             reconnect = run(
                 sys.executable,
                 "-c",
@@ -200,7 +199,7 @@ async def reconnect():
 
 asyncio.run(reconnect())
 """,
-                env={**env, "APP_ENV": "test"},
+                env=env,
                 check=False,
             )
             assert reconnect.returncode != 0
