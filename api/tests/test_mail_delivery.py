@@ -2,6 +2,7 @@ import asyncio
 import subprocess
 import sys
 from contextlib import suppress
+from dataclasses import replace
 from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
@@ -13,9 +14,12 @@ import pytest
 import pytest_asyncio
 import sqlalchemy
 from procrastinate import PsycopgConnector
+from psycopg import AsyncConnection, sql
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from sqlalchemy import String, delete, func, insert, select, update
 
 from app import worker
+from app.db import engine, models
 from app.db import features as db
 from app.db.engine import create_database
 from app.db.models import BaselineMail
@@ -640,3 +644,76 @@ async def test_worker_recovers_after_postgres_interrupts_queue_poll(
         running.cancel()
         with suppress(asyncio.CancelledError):
             await running
+
+
+async def test_worker_recovers_after_initial_postgres_wait_expires(
+    database, monkeypatch, caplog
+):
+    settings = replace(Settings.load(), worker_deployment_id=uuid4().hex[:22])
+    assert settings.environment == "test"
+    async with database.begin() as conn:
+        first, _, _ = await outbid(conn)
+
+    wait_expired = asyncio.Event()
+    wait = AsyncConnectionPool.wait
+
+    async def shorten_pool_wait(pool, **options):
+        options["timeout"] = 0.5
+        try:
+            await wait(pool, **options)
+        except PoolTimeout:
+            wait_expired.set()
+            raise
+
+    sends = []
+    send = providers.LocalMail.send
+
+    async def count_send(provider, identifier, message):
+        sends.append(identifier)
+        return await send(provider, identifier, message)
+
+    monkeypatch.setattr(AsyncConnectionPool, "wait", shorten_pool_wait)
+    monkeypatch.setattr(providers.LocalMail, "send", count_send)
+
+    async def wait_until_sent(running, identifier):
+        async with asyncio.timeout(30):
+            while (await state(database, identifier)).sent_at is None:
+                if running.done():
+                    await running
+                    pytest.fail("Worker exited before delivering queued mail")
+                await asyncio.sleep(0.05)
+
+    url = engine.database_url(settings, "postgresql")
+    maintenance_url = url.set(database="postgres").render_as_string(hide_password=False)
+    async with await AsyncConnection.connect(
+        maintenance_url, autocommit=True
+    ) as control:
+        allow_connections = sql.SQL("ALTER DATABASE {} ALLOW_CONNECTIONS {}")
+        name = sql.Identifier(url.database)
+        await control.execute(allow_connections.format(name, sql.SQL("false")))
+        running = asyncio.create_task(worker.run(settings))
+        try:
+            try:
+                await asyncio.wait_for(wait_expired.wait(), timeout=5)
+                assert sends == []
+            finally:
+                await control.execute(allow_connections.format(name, sql.SQL("true")))
+
+            await wait_until_sent(running, first)
+            assert "mail_worker_failed" in caplog.text
+            async with database.begin() as conn:
+                second, _, _ = await outbid(conn)
+            await wait_until_sent(running, second)
+            async with database.connect() as conn:
+                heartbeat = await conn.scalar(
+                    select(models.WorkerHeartbeat.seen_at).where(
+                        models.WorkerHeartbeat.worker == settings.worker_heartbeat_key
+                    )
+                )
+            assert heartbeat is not None
+            assert not running.done()
+            assert sends == [first, second]
+        finally:
+            running.cancel()
+            with suppress(asyncio.CancelledError):
+                await running
