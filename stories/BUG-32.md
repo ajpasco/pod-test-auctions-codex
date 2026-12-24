@@ -18,3 +18,5 @@ The [STR-0 second independent review](../.pod/reports/STR-0-review-20261224T0344
 The web validator accepts an all-numeric top-level domain. It can let an operator enter an unusable mailbox, while Python rejects the same value. The current run has no configured production alert mailbox. [STR-0 formal review](../.pod/reports/STR-0-review-20261224T041618Z.md)
 
 Owning step is STR-0 production settings validation, before the operator enables alert routing.
+
+Reproduced the web/API rejection mismatch for an invalid numeric top-level domain using synthetic settings. The founder rated the current configuration medium. [STR-0 independent QA](../.pod/reports/STR-0-qa-20261224T041850Z.md)
