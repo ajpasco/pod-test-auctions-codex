@@ -64,6 +64,8 @@ export type AccountModeration = { "suspended": boolean; };
 export type AuditAction = { "action": string; "id": string; "occurred_at": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; };
 export type CheckoutLink = { "url": string; };
+export type ConfirmationLink = { "auto_confirm": boolean; };
+export type ConfirmationRecipient = { "email": string; };
 export type Csrf = { "csrf_token": string; };
 export type DeletionStatus = { "obligations": Array<string>; "state": "active" | "pending" | "deleted"; };
 export type EmailInput = { "email": string; };
@@ -71,8 +73,9 @@ export type ErrorDetail = { "detail": string; };
 export type Example = { "id": string; "title": string; };
 export type HTTPValidationError = { "detail"?: Array<ValidationError>; };
 export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unavailable"; "worker_age_seconds": number | null; };
+export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
-export type Join = { "display_name": string; "email": string; "password": string; "token": string; };
+export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
 export type ListingDraft = { "category": string; "condition": string; "description": string; "duration_seconds"?: number | null; "location": string; "start_price_cents": number; "starts_at"?: string | null; "title": string; };
 export type PasswordReset = { "password": string; "token": string; };
 export type PhotoUpload = { "content_type": string; "size_bytes": number; };
@@ -88,7 +91,7 @@ export type Rating = { "comment"?: string | null; "stars": number; };
 export type ReceiptMatch = { "auction_id": string; "sequence": number; "status": string; };
 export type Removal = { "reason": string; };
 export type Resource = { "id": string; };
-export type SessionMember = { "id": string; "is_admin": boolean; };
+export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
 export type TokenInput = { "token": string; };
 export type ValidationError = { "ctx"?: Record<string, unknown>; "input"?: unknown; "loc": Array<string | number>; "msg": string; "type": string; };
@@ -134,8 +137,20 @@ export function browseCatalog(query: { q?: string | null; category?: string | nu
   return request<Array<PublicLot>>(withQuery(`/api/catalog`, query), "GET", options);
 }
 
+export function previewConfirmation(query: { token?: string } = {}, options: RequestOptions = {}): Promise<ConfirmationLink> {
+  return request<ConfirmationLink>(withQuery(`/api/confirm`, query), "GET", options);
+}
+
 export function confirmEmail(body: TokenInput, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/confirm`, "POST", options, body);
+}
+
+export function getConfirmationRecipient(options: RequestOptions = {}): Promise<ConfirmationRecipient> {
+  return request<ConfirmationRecipient>(`/api/confirm/recipient`, "GET", options);
+}
+
+export function resendConfirmation(options: RequestOptions = {}): Promise<void> {
+  return request<void>(`/api/confirm/resend`, "POST", options);
 }
 
 export function getExample(options: RequestOptions = {}): Promise<Example> {
@@ -144,6 +159,10 @@ export function getExample(options: RequestOptions = {}): Promise<Example> {
 
 export function getExampleById(record_id: string, options: RequestOptions = {}): Promise<Example> {
   return request<Example>(`/api/example/${encodeURIComponent(record_id)}`, "GET", options);
+}
+
+export function previewInvite(query: { token?: string } = {}, options: RequestOptions = {}): Promise<InvitePreview> {
+  return request<InvitePreview>(withQuery(`/api/join`, query), "GET", options);
 }
 
 export function join(body: Join, options: RequestOptions = {}): Promise<void> {

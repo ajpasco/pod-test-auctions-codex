@@ -33,4 +33,14 @@ Needs STR-1, STR-2, STR-3 and STR-4.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Use catalog fixtures when exercising the confirmation redirect before STR-7 builds browse.
+
+### Related backlog evidence
+
+- [BUG-20](BUG-20.md), phone registration. Use the existing phone registration row at 390 × 844 CSS pixels to confirm the account action stays reachable before and after correction and other editable fields survive.
+- [BUG-37](BUG-37.md), confirmation resend. Verify that the assembled resend operation matches the generated client contract and that the approved recovery path reaches it. Other contract fields retain their stories.
+- [BUG-45](BUG-45.md), confirmation mail only. Use synthetic signing configuration to verify mail queued before rotation either sends a usable link or reaches the authorized resend recovery. Preserve local substitutes and keep raw tokens out of persisted data. Reset remains STR-6.
+- [BUG-52](BUG-52.md), shared first-use CSRF during account entry. Check simultaneous first-use requests in isolated tabs wherever join and sign-in share initialization. Verify a legitimate submission can proceed or recover while existing unauthorized refusals remain enforced. Keep the work scoped to the shared mechanism.
+- [BUG-58](BUG-58.md), shared local mail proof. Add provider-call counts alongside existing inbox assertions for the invitation delivery exercised by this story. Keep the concurrency and exactly-once checks, and put any additive change to locked tests in a separate test-only commit.

@@ -33,4 +33,6 @@ Needs STR-1, STR-2, STR-8, STR-9, STR-10 and STR-11.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Scan immediately on worker startup and every 250 ms independently of slow jobs. Use one locked due lot per transaction, skip locked rows, preserve full auction timestamp precision and enqueue durable follow-ups. Keep public results free of buyer identity or order details. Close uses the committed change signal for STR-11’s open observers and private position views.

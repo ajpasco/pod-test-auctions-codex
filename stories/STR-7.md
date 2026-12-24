@@ -40,4 +40,6 @@ Needs STR-1 and STR-5.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Use one catalog read model across roles, with an explicit public allowlist, stable lot-ID tie break and indexes in [the spec](../docs/spec.md#durable-data-and-transitions). Seed status variants before their transition stories. Extend `uv run python -m app.seed --load-test` to the 100,000-listing fixture and verify the production refusal.

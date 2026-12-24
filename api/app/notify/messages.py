@@ -121,18 +121,26 @@ async def eligible_message(
         return None
     destination = f"{settings.app_host}{path}"
     body = f"{description}\n\n{destination}"
-    if kind == "invite":
+    if kind in ("invite", "confirmation"):
         sender = settings.mail_from or "notifications@lotline.test"
         return Message(
             recipient,
             subject,
             body,
-            invite_html(subject, description, destination, sender),
+            account_html(
+                subject,
+                description,
+                destination,
+                sender,
+                "Accept invite" if kind == "invite" else "Confirm email",
+            ),
         )
     return Message(recipient, subject, body)
 
 
-def invite_html(subject: str, description: str, destination: str, sender: str) -> str:
+def account_html(
+    subject: str, description: str, destination: str, sender: str, action: str
+) -> str:
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -158,7 +166,7 @@ def invite_html(subject: str, description: str, destination: str, sender: str) -
       <p class="sender" style="margin:0 0 16px;color:#69696e;font-size:14px;overflow-wrap:anywhere">From Lotline · {escape(sender)}</p>
       <p style="margin:0 0 16px">{escape(description)}</p>
       <a href="{escape(destination)}"
-         style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:700;line-height:44px;text-align:center;text-decoration:none">Accept invite</a>
+         style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:700;line-height:44px;text-align:center;text-decoration:none">{escape(action)}</a>
     </div>
   </div>
 </body>

@@ -33,4 +33,6 @@ Needs STR-1, STR-2, STR-12 and STR-22.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Validate the signed raw Stripe test event before parsing and persist the minimum reconciliation fields. Use the signed success event’s `created` second provisionally per the spec. Its validity as confirmation time is a required provider proof, including the exact-cutoff boundary.

@@ -32,4 +32,6 @@ Needs STR-1, STR-2, STR-9, STR-10, STR-12 and STR-18.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Call `auctions.lifecycle.cancel` under the approved scoped FastAPI rule 3 exception. Queue the committed cancellation signal for viewers and deletion recheck.

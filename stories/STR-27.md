@@ -35,4 +35,6 @@ Needs STR-0, STR-6, STR-7, STR-10, STR-11, STR-12, STR-15, STR-16, STR-17, STR-1
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Reuse the feature proof scripts and integrated surfaces for [the full published matrix](../docs/prd.md#published-proof-tests), including all acceptance examples in Mockup handoff. Use the full `checks/test` regression on GitHub, including account recovery. Run provider, load, recovery and rollback proofs separately. Use founder-authorized environments and accounts for external proofs and the invited event. The exact-ceiling checkout and provider confirmation-clock semantics are unproven as of planning.

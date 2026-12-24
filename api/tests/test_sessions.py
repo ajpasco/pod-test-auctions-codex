@@ -107,6 +107,7 @@ async def test_sign_in_identifies_account_and_sign_out_revokes_server_session(
     assert (await client.get("/api/session")).json() == {
         "id": str(account_id),
         "is_admin": True,
+        "confirmed": False,
     }
     csrf = (await client.get("/api/session/csrf")).json()["csrf_token"]
     assert (await client.post("/api/session/sign-out")).status_code == 403
