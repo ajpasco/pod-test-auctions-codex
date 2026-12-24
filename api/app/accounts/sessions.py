@@ -66,30 +66,32 @@ async def issue_session(session: AsyncSession, user_id: UUID) -> str:
 
 
 async def find_session(
-    session: AsyncSession, raw: str, *, allow_baseline: bool
+    session: AsyncSession, raw: str, *, allow_baseline: bool, lock_user: bool = False
 ) -> Principal | None:
     if not valid_token(raw):
         return None
     digest = token_hash(raw)
-    member = (
-        await session.execute(
-            select(
-                users.c.id,
-                users.c.is_admin,
-                users.c.suspended_at,
-                users.c.confirmed_at,
-                users.c.email,
-            )
-            .join(sessions, sessions.c.user_id == users.c.id)
-            .where(
-                sessions.c.token_hash == digest,
-                sessions.c.revoked_at.is_(None),
-                sessions.c.expires_at > func.clock_timestamp(),
-                users.c.email.is_not(None),
-                users.c.password_hash.is_not(None),
-            )
+    statement = (
+        select(
+            users.c.id,
+            users.c.is_admin,
+            users.c.suspended_at,
+            users.c.confirmed_at,
+            users.c.email,
         )
-    ).one_or_none()
+        .join(sessions, sessions.c.user_id == users.c.id)
+        .where(
+            sessions.c.token_hash == digest,
+            sessions.c.revoked_at.is_(None),
+            sessions.c.expires_at > func.clock_timestamp(),
+            users.c.email.is_not(None),
+            users.c.password_hash.is_not(None),
+        )
+    )
+    # Serialize protected writes against suspension and recheck after a wait.
+    if lock_user:
+        statement = statement.with_for_update(of=users)
+    member = (await session.execute(statement)).one_or_none()
     if member is not None:
         return Principal(
             member.id,

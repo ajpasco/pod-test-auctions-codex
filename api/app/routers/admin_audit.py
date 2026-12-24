@@ -1,9 +1,8 @@
-from typing import Never
+from fastapi import APIRouter, Request
 
-from fastapi import APIRouter
-
-from app.routers._reserved import admin, protected, refuse
-from app.routers.contracts import AuditAction
+from app.admin.audit import AuditAction, history
+from app.dependencies import DatabaseSession, settings_for
+from app.routers._reserved import admin, protected
 
 router = APIRouter(prefix="/api", tags=["admin audit"])
 
@@ -11,9 +10,10 @@ router = APIRouter(prefix="/api", tags=["admin audit"])
 @router.get(
     "/admin/audit",
     operation_id="listAdminAudit",
-    response_model=list[AuditAction],
     responses=protected,
     dependencies=admin,
 )
-async def list_admin_audit() -> Never:
-    refuse()
+async def list_admin_audit(
+    session: DatabaseSession, request: Request
+) -> list[AuditAction]:
+    return await history(session, settings_for(request))

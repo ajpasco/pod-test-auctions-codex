@@ -35,6 +35,8 @@ Load sign-in accounts with `(cd api && uv run python -m app.fixtures.login)`. At
 
 For password recovery, run `(cd api && uv run python -m app.fixtures.password_reset)`. From **Sign in**, choose **Forgot password?** and enter the printed local address. With the worker running, find **Reset your Lotline password** for that address in `app.seed --mail`. Open the single-use link within one hour, save a matching password twice and sign in with it.
 
+With the local seed loaded, open **Admin** and search for Dylan Santos or Avery Brooks. Dylan starts active and Avery starts suspended. Confirm **Suspend access** or **Restore access**, then open **Audit log** to see the change. In a separate browser, use `dylan@lotline.test` and the same local fixture passphrase to check access before and after suspension. Reseeding preserves your moderation decisions.
+
 Open the invitation in a signed-out window. Enter a unique display name and the invited address, then enter a password of 12–128 characters twice. Create the account and open **Browse auctions** or check the local inbox for **Confirm your Lotline email**. The confirmation link leads to Browse with the member signed in. The sample lot and **Sell** both lead an unconfirmed member to the resend screen. To queue an invitation for a fresh local address, run `(cd api && uv run python -m app.fixtures.join)` and find the printed address in the local inbox.
 
 Open `$APP_HOST`. The sample record form checks the current session and keeps the label, display selection and attachment in the browser. Setup also applies the feature and queue schema. Feature fixtures are staged with their owning stories.

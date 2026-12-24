@@ -22,6 +22,7 @@ export async function Navigation() {
 
   return (
     <nav className="actions" aria-label="Main navigation">
+      {viewer.state === "suspended" && <p role="alert" className="error">This account is suspended.</p>}
       {available.filter(({ enabled }) => enabled).map(({ href, label }) => (
         <Link className="action" key={href} href={href}>{label}</Link>
       ))}

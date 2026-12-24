@@ -3,7 +3,6 @@
 Severity: low
 Category: visual
 Status: open
-Owner: STR-18
 
 ## Evidence
 
@@ -11,4 +10,4 @@ Owner: STR-18
 
 ## Acceptance
 
-Show the difference at batch stop. If chosen by the founder, address the alignment when STR-18 works on shared Admin presentation and preserve routing and form feedback.
+Show the difference at batch stop. If chosen by the founder, align the heading and preserve routing and form feedback.
