@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { WatchToggle } from "../watch-toggle";
 import Link from "next/link";
 import Image from "next/image";
 import type { CatalogLot } from "../../lib/api";
@@ -121,9 +122,7 @@ export function Gallery({
             <Link href={href(lot)} aria-label={lot.title}>
               <Photo lot={lot} base={base} />
               <div className="caption">
-                <span>
-                  {lot.status} · {lot.watching ? "♥ Watching" : "♡ Not watched"}
-                </span>
+                <span>{lot.status}</span>
                 <Timing lot={lot} />
                 <strong>{lot.title}</strong>
                 <b>
@@ -133,6 +132,7 @@ export function Gallery({
                 {formatCount(lot.bid_count)} bids
               </div>
             </Link>
+            <WatchToggle lot={lot} compact />
           </article>
         ))}
       </div>

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { WatchToggle } from "../../../../components/watch-toggle";
 import Link from "next/link";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import {
@@ -54,6 +55,7 @@ export default async function LotPage({
   return (
     <main className="catalog detail stack">
       <header className="actions">
+        <WatchToggle lot={lot} />
         {typeof back === "string" && back.startsWith("/browse?") && (
           <Link className="action" href={back}>
             Back to results
