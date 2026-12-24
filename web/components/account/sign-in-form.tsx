@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { FormEvent } from "react";
-import { getSignInContext, signIn } from "../../lib/api";
+import { signIn } from "../../lib/api";
+import { accountEntry } from "../../lib/account-entry";
 import { useActionState } from "../../lib/action-state";
 import { ActionFeedback } from "../shared/action-feedback";
 import { SignOutButton } from "./sign-out-button";
@@ -12,7 +13,10 @@ const incorrect = "Email or password is incorrect.";
 const suspended = "This account is suspended.";
 const paused = "Try signing in again in 15 minutes.";
 
-export function SignInForm({ suspendedSession }: { suspendedSession: boolean }) {
+export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
+  suspendedSession: boolean;
+  confirmationRecovery?: boolean;
+}) {
   const { state, run } = useActionState<void>();
   const pending = state.phase === "pending";
   const message = state.phase === "failed" ? state.message : undefined;
@@ -20,7 +24,7 @@ export function SignInForm({ suspendedSession }: { suspendedSession: boolean }) 
   const heading = restricted ? "Account suspended"
     : message === paused ? "Sign-in paused"
     : message === incorrect ? "Sign-in failure"
-    : "Sign in";
+    : confirmationRecovery ? "Sign in to resend confirmation" : "Sign in";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,9 +33,8 @@ export function SignInForm({ suspendedSession }: { suspendedSession: boolean }) 
     const password = String(fields.get("password") ?? "");
 
     void run(async (signal) => {
-      const { csrf_token } = await getSignInContext({ signal });
-      await signIn({ email, password }, { signal, headers: { "X-CSRF-Token": csrf_token } });
-      window.location.replace(new URL("/browse", window.location.origin));
+      await accountEntry(signal, (headers) => signIn({ email, password }, { signal, headers }));
+      window.location.replace(confirmationRecovery ? "/confirm?reason=action" : "/browse");
     });
   }
 

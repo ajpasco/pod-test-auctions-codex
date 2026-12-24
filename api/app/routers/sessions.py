@@ -1,7 +1,7 @@
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.accounts.login import (
@@ -12,23 +12,25 @@ from app.accounts.login import (
 )
 from app.accounts.sessions import (
     SESSION_COOKIE,
-    SESSION_LIFETIME,
     revoke_session,
+    session_response,
     valid_token,
 )
 from app.dependencies import (
+    SIGN_IN_CONTEXT_COOKIE,
     CurrentSession,
     CurrentUser,
     DatabaseSession,
     check_csrf,
     csrf_token,
+    require_entry_csrf,
     settings_for,
+    sign_in_context,
 )
 from app.errors import ErrorDetail
 from app.routers.contracts import EmailInput
 
 router = APIRouter(prefix="/api", tags=["sessions"])
-SIGN_IN_CONTEXT_COOKIE = "__Host-lotline_sign_in"
 SIGN_IN_CONTEXT_AGE = 900
 
 
@@ -39,14 +41,11 @@ class SignInInput(EmailInput):
 class SessionMember(BaseModel):
     id: UUID
     is_admin: bool
+    confirmed: bool
 
 
 class Csrf(BaseModel):
     csrf_token: str
-
-
-def sign_in_context(nonce: str) -> str:
-    return f"sign-in:{nonce}"
 
 
 @router.get("/session/sign-in-context", operation_id="getSignInContext")
@@ -68,6 +67,7 @@ async def get_sign_in_context(request: Request, response: Response) -> Csrf:
 @router.post(
     "/session/sign-in",
     operation_id="signIn",
+    dependencies=[Depends(require_entry_csrf)],
     status_code=204,
     responses={
         401: {"model": ErrorDetail},
@@ -81,10 +81,6 @@ async def sign_in(
     body: SignInInput, request: Request, session: DatabaseSession
 ) -> Response:
     settings = settings_for(request)
-    context = request.cookies.get(SIGN_IN_CONTEXT_COOKIE, "")
-    if not valid_token(context):
-        raise HTTPException(403, "Request origin or CSRF token is invalid")
-    check_csrf(request, sign_in_context(context))
     email = normalized_email(body.email, production=settings.production)
     if email is None:
         raise HTTPException(422, INVALID_CREDENTIALS)
@@ -100,16 +96,7 @@ async def sign_in(
             LoginFailure.UNAVAILABLE: 503,
         }[result]
         raise HTTPException(status, result.value)
-    response = Response(status_code=204)
-    response.set_cookie(
-        SESSION_COOKIE,
-        result,
-        max_age=int(SESSION_LIFETIME.total_seconds()),
-        secure=True,
-        httponly=True,
-        samesite="lax",
-    )
-    return response
+    return session_response(result)
 
 
 @router.get(
@@ -118,7 +105,9 @@ async def sign_in(
     responses={401: {"model": ErrorDetail}, 403: {"model": ErrorDetail}},
 )
 async def get_session(principal: CurrentUser) -> SessionMember:
-    return SessionMember(id=principal.id, is_admin=principal.is_admin)
+    return SessionMember(
+        id=principal.id, is_admin=principal.is_admin, confirmed=principal.confirmed
+    )
 
 
 @router.get(

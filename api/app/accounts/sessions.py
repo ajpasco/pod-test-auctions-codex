@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
+from fastapi import Response
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,22 @@ class Principal:
     is_admin: bool
     suspended: bool = False
     baseline: bool = False
+    confirmed: bool = False
+    email: str | None = None
+
+
+def session_response(raw: str | None = None) -> Response:
+    response = Response(status_code=204)
+    if raw is not None:
+        response.set_cookie(
+            SESSION_COOKIE,
+            raw,
+            max_age=int(SESSION_LIFETIME.total_seconds()),
+            secure=True,
+            httponly=True,
+            samesite="lax",
+        )
+    return response
 
 
 def valid_token(raw: str) -> bool:
@@ -56,7 +73,13 @@ async def find_session(
     digest = token_hash(raw)
     member = (
         await session.execute(
-            select(users.c.id, users.c.is_admin, users.c.suspended_at)
+            select(
+                users.c.id,
+                users.c.is_admin,
+                users.c.suspended_at,
+                users.c.confirmed_at,
+                users.c.email,
+            )
             .join(sessions, sessions.c.user_id == users.c.id)
             .where(
                 sessions.c.token_hash == digest,
@@ -69,7 +92,12 @@ async def find_session(
     ).one_or_none()
     if member is not None:
         return Principal(
-            member.id, digest, member.is_admin, member.suspended_at is not None
+            member.id,
+            digest,
+            member.is_admin,
+            member.suspended_at is not None,
+            confirmed=member.confirmed_at is not None,
+            email=member.email,
         )
     if not allow_baseline:
         return None
@@ -87,7 +115,9 @@ async def find_session(
     ).one_or_none()
     if baseline is None:
         return None
-    return Principal(baseline.id, digest, baseline.is_admin, baseline=True)
+    return Principal(
+        baseline.id, digest, baseline.is_admin, baseline=True, confirmed=True
+    )
 
 
 async def revoke_session(session: AsyncSession, principal: Principal) -> None:
