@@ -412,6 +412,9 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
             "-c",
             "SELECT current_database(), version_num FROM alembic_version",
         )
-        assert actual_database_and_revision == f"{database_name}_dev|0002_mail_delivery"
+        assert (
+            actual_database_and_revision
+            == f"{database_name}_dev|0003_local_invite_html"
+        )
     finally:
         compose("down", "--volumes", "--remove-orphans")
