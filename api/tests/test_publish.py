@@ -125,10 +125,10 @@ def test_encoding():
 
 @pytest.mark.parametrize("scheduled", [True, False])
 async def test_publish_once(scheduled):
-    from app.auctions.lifecycle import publish
     from fastapi import HTTPException
 
     from app.auctions.clock import db_now
+    from app.auctions.lifecycle import publish
 
     db = create_database(Settings.load())
     seller, listing = uuid4(), uuid4()
