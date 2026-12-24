@@ -41,3 +41,5 @@ Needs STR-1, STR-5 and STR-7.
 Apply all REQ-2 AC1 limits and messages. Use short-lived private R2 PUTs, origin restriction and JPEG/PNG/HEIC validation with Pillow and pillow-heif in jobs. Freeze canonical event evidence per [engineering](../docs/spec.md#durable-data-and-transitions). Use the approved lifecycle exception to FastAPI rule 3.
 
 The STR-8 activation owns the `Test-change` for its corresponding listing write that currently expects 503 in `web/e2e/skeleton.spec.ts`. Preserve authenticated forwarding and response-equivalence assertions. Follow the normal locked-test rules when activating the route.
+
+- [BUG-64](BUG-64.md), upload portion. Allow the configured upload origin in the browser policy and verify a real browser upload with isolated fixtures. Keep other origins excluded.
