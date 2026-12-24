@@ -32,3 +32,5 @@ Needs STR-1, STR-2, STR-10 and STR-13.
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
 **Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
+The STR-15 activation owns the `Test-change` for its corresponding preference write that currently expects 503 in `web/e2e/skeleton.spec.ts`. Preserve authenticated forwarding and response-equivalence assertions. Follow the normal locked-test rules when activating the route.

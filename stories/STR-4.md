@@ -37,3 +37,9 @@ Use the normal sign-in flow for the development admin and local sent-message ins
 - [BUG-39](BUG-39.md), admin portion. Verify the assembled admin invitation endpoint refuses a signed-in non-admin and records no invite, notification or audit row. Keep signed-out refusal as a separate check. Live WebSocket registration stays with STR-11.
 - [BUG-45](BUG-45.md), invite portion. Use a local synthetic signing configuration to exercise mail queued before rotation and dispatched afterward. Verify the pending invite is delivered safely or is recoverable by the existing authorized reissue flow. Keep invalid links out of the local inbox and raw tokens out of persisted data. Confirmation and reset remain with STR-5 and STR-6.
 - [BUG-46](BUG-46.md), development invite fixture. Rerun the invitation fixture after expiry and after clearing the isolated inbox. Verify a fresh usable local invitation and preserve real-event deduplication.
+
+### Foundation review put-back
+
+The [foundation batch review](../.pod/reports/lotline-run2-foundation-batch-review-20261224T170505Z.md) overruled the earlier ruling on `df8ced0`. Restore its full forty-call concurrent delivery exercise and its original assertions under the exact locked-test put-back convention. Later `3efde6c` touches the same file. If necessary for an exact historical file state, put that commit back first, then put back `df8ced0`. Retain the approved fixture isolation and the provider-call and notification ID assertions from `3efde6c` in their own separate test-only commits. Do not weaken concurrency or existing checks.
+
+As approved by the founder through Opus 5.6, enforce the existing shared delivery concurrency limit at the delivery entry point before the first connection checkout. Keep the correction scoped to that placement, preserving transaction, provider and delivery behavior. Use disposable local fixtures. Complete this restoration before BUG-82.
