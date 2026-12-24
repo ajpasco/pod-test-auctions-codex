@@ -76,7 +76,12 @@ def review_python(path, source):
 
 def review_web(path, source):
     if path != "web/lib/api.ts":
-        check_pattern(path, source, r"\bfetch\s*\([^;]*?[\x27\"\x60]/api/", "Use the generated API client")
+        check_pattern(
+            path, source,
+            r"\bfetch\s*\([^;]*?[\x27\x22\x60]"
+            r"(?:(?:[a-zA-Z][\w+.-]*:)?//[^/\s\x27\x22\x60]+|\$\{[^}\n]+\})?/api/",
+            "Use the generated API client",
+        )
     if path != "web/lib/live.ts":
         check_pattern(path, source, r"\bnew\s+WebSocket\s*\(", "Open sockets in lib/live.ts")
     if path != "web/lib/format.ts":

@@ -84,8 +84,12 @@ class Settings:
 
     @classmethod
     def load(cls, read: ReadSetting = setting) -> Settings:
-        environment = read("APP_ENV") or "development"
-        if environment not in {"development", "test", "production"}:
+        environment = read("APP_ENV")
+        if environment is None or environment not in {
+            "development",
+            "test",
+            "production",
+        }:
             raise ConfigurationError("Invalid APP_ENV")
         production = environment == "production"
         for name, prefix in (

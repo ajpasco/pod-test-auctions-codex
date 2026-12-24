@@ -11,16 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.engine import create_database
 from app.db.models import WorkerHeartbeat
-from app.health import HEARTBEAT_SECONDS, WORKER_NAME
+from app.health import HEARTBEAT_SECONDS
 from app.monitoring import configure_monitoring, record
 from app.settings import Settings
 
 
-async def heartbeat(database: AsyncEngine) -> None:
+async def heartbeat(database: AsyncEngine, build_sha: str | None = None) -> None:
+    release = build_sha if build_sha is not None else Settings.load().build_sha
     async with database.begin() as conn:
         await conn.execute(
             insert(WorkerHeartbeat)
-            .values(worker=WORKER_NAME, seen_at=func.clock_timestamp())
+            .values(worker=release, seen_at=func.clock_timestamp())
             .on_conflict_do_update(
                 index_elements=[WorkerHeartbeat.worker],
                 set_={"seen_at": func.clock_timestamp()},
@@ -38,7 +39,7 @@ async def run(settings: Settings) -> None:
         while not stopping.is_set():
             started = monotonic()
             try:
-                await heartbeat(database)
+                await heartbeat(database, settings.build_sha)
             except SQLAlchemyError:
                 record(
                     "worker",

@@ -38,8 +38,10 @@ function httpsUrl(read: Reader, name: string, kind: "origin" | "url" | "dsn"): s
 }
 
 export function webSettings(read: Reader = environment) {
-  const mode = read("APP_ENV") ?? "development";
-  if (!["development", "test", "production"].includes(mode)) throw new Error("Invalid APP_ENV");
+  const mode = read("APP_ENV");
+  if (mode === undefined || !["development", "test", "production"].includes(mode)) {
+    throw new Error("Invalid APP_ENV");
+  }
   if (mode !== "production") {
     return {
       production: false,

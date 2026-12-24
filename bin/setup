@@ -87,7 +87,7 @@ case "${1:-setup}" in
             exit 1
         fi
         git config core.hooksPath hooks
-        tooling=$(tools)
+        tooling=$("$root/bin/setup" tools)
         eval "$tooling"
         settings=$(environment development)
         eval "$settings"

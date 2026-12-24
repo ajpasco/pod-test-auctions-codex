@@ -12,7 +12,8 @@ from uuid import uuid4
 import boto3
 import httpx
 from botocore.exceptions import BotoCoreError, ClientError
-from sqlalchemy import URL
+from psycopg import ProgrammingError
+from psycopg.conninfo import conninfo_to_dict
 
 from app.db.engine import database_url
 from app.settings import (
@@ -60,6 +61,38 @@ def confirm_upload(head: dict[str, Any], size: int, digest: str) -> None:
         raise BackupError("Uploaded dump size or digest could not be confirmed")
 
 
+def dump_environment(settings: Settings, service_file: Path) -> dict[str, str]:
+    service = "lotline-backup"
+    connection = database_url(settings, "postgresql")
+    try:
+        parameters = conninfo_to_dict(connection.render_as_string(hide_password=False))
+    except ProgrammingError:
+        raise BackupError("Invalid PostgreSQL backup connection settings") from None
+
+    lines = [f"[{service}]"]
+    for name, parameter in parameters.items():
+        if parameter is None:
+            continue
+        value = str(parameter)
+        line = f"{name}={value}"
+        # libpq reads one parameter per line and strips trailing whitespace.
+        if (
+            name == "service"
+            or value != value.rstrip()
+            or any(character in value for character in "\r\n\0")
+            or len(line.encode()) > 1021
+        ):
+            raise BackupError("Unsupported PostgreSQL backup connection setting")
+        lines.append(line)
+    service_file.touch(mode=0o600, exist_ok=False)
+    service_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    environment = command_environment(
+        PGSERVICE=service, PGSERVICEFILE=str(service_file)
+    )
+    environment.pop("DATABASE_URL", None)
+    return environment
+
+
 def backup(settings: Settings) -> str:
     if not settings.production:
         raise BackupError("The operator backup requires APP_ENV=production")
@@ -92,27 +125,14 @@ def backup(settings: Settings) -> str:
         verify_privacy()
         with TemporaryDirectory(prefix="lotline-backup-") as directory:
             dump = Path(directory) / "database.dump"
-            connection = database_url(settings, "postgresql")
-            destination = URL.create(
-                connection.drivername,
-                username=connection.username,
-                host=connection.host,
-                port=connection.port,
-                database=connection.database,
-                query=connection.query,
-            )
-            dump_env = command_environment()
-            if connection.password is not None:
-                dump_env["PGPASSWORD"] = connection.password
-            subprocess.run(  # noqa: S603 - absolute pg_dump executable, no shell, credentials in child environment
+            dump_env = dump_environment(settings, Path(directory) / "pg_service.conf")
+            subprocess.run(  # noqa: S603 - absolute pg_dump executable, no shell, credentials in a private service file
                 [
                     pg_dump,
                     "--no-password",
                     "--format=custom",
                     "--file",
                     str(dump),
-                    "--dbname",
-                    destination.render_as_string(),
                 ],
                 env=dump_env,
                 check=True,
