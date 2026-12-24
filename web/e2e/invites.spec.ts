@@ -82,6 +82,21 @@ test("an admin can find the invite form, correct an email and inspect the delive
     await accept.getAttribute("href") === fallbackUrl,
     "The invitation action and plain-text fallback should open the same URL",
   ).toBe(true);
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.mouse.move(0, 0);
+    await expect(accept, `Idle invitation action at ${width}px`).toHaveCSS("box-shadow", "none");
+    await accept.hover();
+    await expect(accept, `Hovered invitation action at ${width}px`).toHaveCSS(
+      "box-shadow", "rgb(23, 23, 25) 0px 0px 0px 2px inset",
+    );
+  }
+
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Tab");
+  await expect(accept).toBeFocused();
+  await expect(accept).toHaveCSS("outline", "rgb(22, 77, 168) solid 3px");
 });
 
 test("an uncertain send retains the address and safely retries the same request", async ({ page }) => {
