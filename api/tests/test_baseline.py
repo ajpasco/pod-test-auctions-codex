@@ -362,3 +362,97 @@ def test_self_preparing_root_checks_and_ci():
     workflow = (ROOT / ".github/workflows/pod.yml").read_text()
     for phrase in ("gitleaks", "ci/secret-scan.sh", "check: [test, lint, types]"):
         assert phrase in workflow
+
+
+@pytest.mark.parametrize(
+    "built_revision",
+    ["a" * 40, None, "invalid-revision"],
+    ids=["built", "missing", "invalid"],
+)
+def test_production_version_uses_the_artifact_revision(
+    tmp_path, monkeypatch, production, built_revision
+):
+    import shutil
+    import subprocess
+    import sys
+
+    shutil.copytree(
+        ROOT / "api" / "app",
+        tmp_path / "app",
+        ignore=shutil.ignore_patterns("__pycache__", "_built_revision.txt"),
+    )
+    if built_revision is not None:
+        (tmp_path / "app" / "_built_revision.txt").write_text(f"{built_revision}\n")
+    runtime_revision = "b" * 40
+    runner = """
+import asyncio
+import json
+import httpx
+from app import main
+
+main.configure_monitoring = lambda settings: None
+
+async def probe():
+    app = main.create_app()
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
+        ) as client:
+            response = await client.get("/version")
+            response.raise_for_status()
+            print(json.dumps(response.json()))
+
+asyncio.run(probe())
+"""
+    fixture_names = (
+        "APP_ENV APP_HOST API_HOST DATABASE_URL WORKER_DEPLOYMENT_ID MAIL_FROM "
+        "SUPPORT_EMAIL ADMIN_EMAIL SENTRY_ALERT_EMAIL POSTMARK_API_TOKEN "
+        "STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET R2_ACCOUNT_ID R2_ACCESS_KEY_ID "
+        "R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_BUCKET R2_PUBLIC_BASE_URL "
+        "SENTRY_DSN_API FINGERPRINT_REPO FINGERPRINT_REPO_TOKEN SEAL_KEY CSRF_SECRET"
+    ).split()
+    for name in fixture_names:
+        monkeypatch.setenv(name, production(name))
+    monkeypatch.setenv("BUILD_SHA", runtime_revision)
+    result = subprocess.run(  # noqa: S603 - run fixed fixture code in the current test interpreter
+        [sys.executable, "-c", runner],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if built_revision == "a" * 40:
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout.splitlines()[-1]) == {"sha": built_revision}
+    else:
+        assert result.returncode != 0
+        assert "Missing or invalid API build revision" in result.stderr
+
+
+def test_api_build_command_stamps_only_a_valid_revision(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    import sys
+
+    shutil.copytree(
+        ROOT / "api" / "app",
+        tmp_path / "app",
+        ignore=shutil.ignore_patterns("__pycache__", "_built_revision.txt"),
+    )
+    stamp = tmp_path / "app" / "_built_revision.txt"
+    command = [sys.executable, "-m", "app.build_info"]
+    revision = "a" * 40
+    monkeypatch.setenv("BUILD_SHA", revision)
+    result = subprocess.run(  # noqa: S603 - execute the documented build module
+        command, cwd=tmp_path, capture_output=True, text=True, timeout=15
+    )
+    assert result.returncode == 0, result.stderr
+    assert stamp.read_text() == f"{revision}\n"
+
+    monkeypatch.setenv("BUILD_SHA", "invalid-revision")
+    result = subprocess.run(  # noqa: S603 - execute the documented build module
+        command, cwd=tmp_path, capture_output=True, text=True, timeout=15
+    )
+    assert result.returncode != 0
+    assert "Invalid or missing BUILD_SHA" in result.stderr
+    assert stamp.read_text() == f"{revision}\n"

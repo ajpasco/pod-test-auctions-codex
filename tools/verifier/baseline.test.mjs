@@ -54,3 +54,54 @@ test("operator probes check health, SHA agreement and newest closed log if prese
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the documented standalone web alert command captures and flushes an event", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lotline-web-alert-"));
+  const preload = join(dir, "transport.cjs");
+  const requireFromWeb = new URL("../../web/package.json", import.meta.url).href;
+  await writeFile(preload, `
+    const { createRequire } = require("node:module");
+    const sentry = createRequire(new URL(${JSON.stringify(requireFromWeb)}))("@sentry/nextjs");
+    const init = sentry.init;
+    sentry.init = (options) => init({
+      ...options,
+      transport: () => ({
+        async send(envelope) {
+          for (const [header, event] of envelope[1]) {
+            if (header.type === "event") console.log(JSON.stringify(event));
+          }
+          return { statusCode: 200 };
+        },
+        async flush(timeout) {
+          console.log(JSON.stringify({ flushed: true, timeout }));
+          return true;
+        },
+      }),
+    });
+  `);
+  const release = "a".repeat(40);
+  try {
+    const { stdout } = await run(process.execPath, [
+      "--experimental-strip-types", "web/lib/alert-probe.ts",
+    ], {
+      cwd: root,
+      timeout: 15_000,
+      env: {
+        ...process.env, NODE_OPTIONS: "--require=" + preload,
+        APP_ENV: "production", APP_HOST: "https://lots.market.com",
+        API_HOST: "https://api.market.com", BUILD_SHA: release,
+        SUPPORT_EMAIL: "support@market.com", SENTRY_ALERT_EMAIL: "alerts@market.com",
+        SENTRY_DSN_WEB: "https://fixture@collector.market.com/23",
+        R2_PUBLIC_BASE_URL: "https://images.market.com",
+      },
+    });
+    const [log, event, flush] = stdout.trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(log.operation, "alert_probe");
+    assert.deepEqual(event.tags, { service: "web", operation: "alert_probe" });
+    assert.equal(event.release, release);
+    assert.deepEqual(flush, { flushed: true, timeout: 5_000 });
+    assert.doesNotMatch(stdout, /alerts@market\.com|support@market\.com|collector\.market\.com/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
