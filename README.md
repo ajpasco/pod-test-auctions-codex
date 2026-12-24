@@ -17,6 +17,8 @@ eval "$(bin/setup env)"
 
 Setup configures the repository hooks, installs from both lockfiles, starts this worktree’s PostgreSQL and migrates it. The seed uses `ADMIN_EMAIL` for the development admin, adds a separate sample reader and creates one sample sent message in the local inbox. Override `ADMIN_EMAIL` in your shell before loading the environment.
 
+With the worker running, queue a sample invitation with `(cd api && uv run python -m app.fixtures.mail)`. Run the `app.seed --mail` command above again after the worker’s next poll and look for `lotline-mail-fixture@lotline.test`. Newly delivered invitations include an **Accept invite** link in `html_body` and the same join URL in the plain-text `body`. Rerun the fixture to refresh the sample after the link expires or the local inbox is cleared.
+
 Run each command in a separate terminal after loading `eval "$(bin/setup env)"` in that terminal.
 
 ```sh
@@ -25,7 +27,13 @@ Run each command in a separate terminal after loading `eval "$(bin/setup env)"` 
 npm --prefix web run dev -- --hostname 127.0.0.1 --port "$WEB_PORT"
 ```
 
-Open `$APP_HOST`. To view the private worked example, issue a development session with `(cd api && uv run python -m app.seed --session)` and set the returned value as the `lotline_session` cookie for the local web origin in browser devtools. Keep that value local. To read the other sample account, pass `reader@lotline.test` to `--session`. Use `docker compose down` from a shell with the environment loaded to stop the local database. Add `--volumes` only to discard its sample data.
+Load sign-in accounts with `(cd api && uv run python -m app.fixtures.login)`. At `$APP_HOST/sign-in`, use `ADMIN_EMAIL` or `login-reader@lotline.test` with the local fixture passphrase `local-lotline-passphrase`. Both open Browse and can sign out there. Under **Admin**, choose **Invite member**, enter a local address such as `newmember@lotline.test` and send the invite. With the worker running, inspect the join link for that address using `app.seed --mail`. Use `login-suspended@lotline.test` with the same fixture passphrase to see the suspended account screen. Open `/orders` after signing out to see the sign-in prompt.
+
+Open the invitation in a signed-out window. Enter a unique display name and the invited address, then enter a password of 12–128 characters twice. Create the account and open **Browse auctions** or check the local inbox for **Confirm your Lotline email**. The confirmation link leads to Browse with the member signed in. The sample lot and **Sell** both lead an unconfirmed member to the resend screen. To queue an invitation for a fresh local address, run `(cd api && uv run python -m app.fixtures.join)` and find the printed address in the local inbox.
+
+Open `$APP_HOST`. The sample record form checks the current session and keeps the label, display selection and attachment in the browser. Setup also applies the feature and queue schema. Feature fixtures are staged with their owning stories.
+
+To view the private worked example, issue a development session with `(cd api && uv run python -m app.seed --session)` and set the returned value as the `lotline_session` cookie for the local web origin in browser devtools. Keep that value local. To read the other sample account, pass `reader@lotline.test` to `--session`. Use `docker compose down` from a shell with the environment loaded to stop the local database. Add `--volumes` only to discard its sample data.
 
 `bin/setup env` derives a port block, project name and database from the absolute worktree path. An orchestrator can reserve a block with `POD_PORT` and a test database with `POD_DATABASE`. Development uses the second half of the block and a separate database and volume. Ports 54329 and 25000–26999 are reserved. If the default block is already in use, supply a free block for this worktree. Both apps and the worker require an explicit `APP_ENV`. Local setup exports it along with `APP_HOST`, `API_HOST`, `DATABASE_URL`, `BUILD_SHA`, `WEB_PORT` and `API_PORT`. `PLAYWRIGHT_BROWSER` defaults to `chromium`. The full suite creates its own `BASELINE_SESSION`.
 

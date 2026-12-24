@@ -63,6 +63,11 @@ def _before_send(event: Event, _hint: dict[str, Any]) -> Event:
         "request_failed",
         "readiness_failed",
         "heartbeat_failed",
+        "mail_claim_overdue",
+        "mail_worker_failed",
+        "mail_reconciliation_failed",
+        "mail_send_refused",
+        "mail_send_uncertain",
     }:
         operation = "request_failed"
     filtered = safe_event(event, service, operation)

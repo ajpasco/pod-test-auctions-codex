@@ -72,6 +72,8 @@ class Settings:
     csrf_secret: str = field(repr=False)
     sentry_dsn: str | None = field(default=None, repr=False)
     worker_deployment_id: str | None = None
+    mail_from: str | None = field(default=None, repr=False)
+    postmark_token: str | None = field(default=None, repr=False)
 
     @property
     def production(self) -> bool:
@@ -144,10 +146,9 @@ class Settings:
                 worker_deployment_id=worker_deployment_id,
             )
 
-        for name in ("ADMIN_EMAIL", "MAIL_FROM", "SUPPORT_EMAIL", "SENTRY_ALERT_EMAIL"):
+        for name in ("ADMIN_EMAIL", "SUPPORT_EMAIL", "SENTRY_ALERT_EMAIL"):
             email(required(read, name), name, production=True)
         for name in (
-            "POSTMARK_API_TOKEN",
             "FINGERPRINT_REPO_TOKEN",
             "R2_ACCESS_KEY_ID",
             "R2_SECRET_ACCESS_KEY",
@@ -173,6 +174,8 @@ class Settings:
             required(read, "CSRF_SECRET", r"[a-fA-F0-9]{64}"),
             web_url(required(read, "SENTRY_DSN_API"), "SENTRY_DSN_API", dsn=True),
             worker_deployment_id=worker_deployment_id,
+            mail_from=email(required(read, "MAIL_FROM"), "MAIL_FROM", production=True),
+            postmark_token=required(read, "POSTMARK_API_TOKEN"),
         )
 
 

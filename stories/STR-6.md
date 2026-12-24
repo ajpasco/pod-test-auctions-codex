@@ -22,8 +22,12 @@ Invite or account deletion behavior.
 | Valid reset then sign-in | works | The new password authenticates and the former password fails. |
 | Malformed email, mismatched confirmation or unusable token | fails properly | Show the PRD’s corrective message and preserve the appropriate editable values. |
 | Unknown email, concurrent redemption and exact expiry | edge | Acknowledgment stays neutral, only one use is accepted and an expired token cannot change the password. |
-| Reset form validation and links | fails properly | Empty, malformed or over-254-character email shows “Enter a valid email address.” Correcting it can submit. Accept matching 12- and 128-character passwords. Short, long and mismatched entries get the same checks and messages as registration. An expired, consumed or malformed link shows “Request a new reset link.” |
+| REQ-1 AC5: Reset form validation and links | fails properly | Empty, malformed or over-254-character email shows “Enter a valid email address.” Correcting it can submit. Accept matching 12- and 128-character passwords. Short, long and mismatched entries get the same checks and messages as registration. An expired, consumed or malformed link shows “Request a new reset link.” |
 
 ## Notes
 
 Needs STR-1, STR-2 and STR-3.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.

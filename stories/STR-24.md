@@ -19,11 +19,15 @@ Removing ratings as an admin and delaying deletion for optional ratings.
 
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
-| Paid parties each rate once | works | Show confirmation and update the correct public aggregates. |
+| REQ-9 AC1: Paid parties each rate once | works | Show confirmation and update the correct public aggregates. |
 | Unpaid, unrelated, duplicate, bad stars, too-long or identifying comment | fails properly | Refuse the prohibited write, preserve input and allow retry or stars alone as appropriate. |
-| Two tab submits and more than 20 visible comments | edge | Keep one rating per party and show accurate count and average with only the latest 20. |
-| Ratings validation, permanence and discreet retry | fails properly | Empty, fractional, zero or six stars show “Choose 1–5 stars.” A 501-character comment shows “Enter up to 500 characters.” Allow 1 and 5 stars and an absent or 500-character plain-text comment. Reject bidder name/lot associations, receipt codes and pseudonym-account links with “Remove bidder names, receipt codes and details that identify a bidder in an auction.” Keep the draft private and allow correction or stars alone. A member cannot change or remove an accepted rating. |
+| REQ-9 AC2: Two tab submits and more than 20 visible comments | edge | Keep one rating per party and show accurate count and average with only the latest 20. |
+| REQ-14 AC4: Ratings validation, permanence and discreet retry | fails properly | Empty, fractional, zero or six stars show “Choose 1–5 stars.” A 501-character comment shows “Enter up to 500 characters.” Allow 1 and 5 stars and an absent or 500-character plain-text comment. Reject bidder name/lot associations, receipt codes and pseudonym-account links with “Remove bidder names, receipt codes and details that identify a bidder in an auction.” Keep the draft private and allow correction or stars alone. A member cannot change or remove an accepted rating. |
 
 ## Notes
 
 Needs STR-1 and STR-23.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.

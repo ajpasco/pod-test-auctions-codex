@@ -21,10 +21,14 @@ Publishing the outside copy and revealing cancelled evidence.
 | --- | --- | --- |
 | Valid cancellation with bids | works | Both verifiers agree and only applicable checks run. There is no settlement or revealed evidence. |
 | Failed or unavailable outside copy | edge | Local logs remain readable and sealed, with no maximums, salts, bidder identities or private reason. |
-| Browser and standalone download the same failed sealed JSON | fails properly | Both offline mismatch views export the distinct failed Leica sample with the same recorded fingerprint and cancellation result. Differences from the passing sample include the failed final fingerprint check. In both views show “Check failed,” separate cancellation and integrity outcomes and “Not applicable” for reveal, winner and price. Local history and JSON remain readable even when the independent copy is unavailable. No maximum or salt is in either downloaded record. |
+| REQ-10 AC8: Browser and standalone download the same failed sealed JSON | fails properly | Both offline mismatch views export the distinct failed Leica sample with the same recorded fingerprint and cancellation result. Differences from the passing sample include the failed final fingerprint check. In both views show “Check failed,” separate cancellation and integrity outcomes and “Not applicable” for reveal, winner and price. Local history and JSON remain readable even when the independent copy is unavailable. No maximum or salt is in either downloaded record. |
 
 ## Notes
 
 Needs STR-1, STR-16, STR-17 and STR-19.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
 
 Use [the offline failed sample](../docs/leica-cancellation-failed-sample.json). Keep any independent-publication test substitute local.

@@ -5,12 +5,14 @@ import json
 import secrets
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from sqlalchemy import String, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.engine import create_database
+from app.db.features import notifications, users
 from app.db.models import BaselineAccount, BaselineMail, BaselineRecord, BaselineSession
+from app.fixtures.invites import FIXTURE_ISSUER, FIXTURE_RECIPIENT
 from app.settings import ConfigurationError, Settings
 
 READER = "reader@lotline.test"
@@ -66,13 +68,34 @@ async def inspect_mail(
     async with database.connect() as conn:
         rows = await conn.execute(
             select(
-                BaselineMail.recipient, BaselineMail.subject, BaselineMail.body
-            ).order_by(BaselineMail.id)
+                BaselineMail.recipient,
+                BaselineMail.subject,
+                BaselineMail.body,
+                BaselineMail.html_body,
+                (users.c.email == FIXTURE_ISSUER).label("is_fixture"),
+            )
+            .outerjoin(
+                notifications,
+                (BaselineMail.id == notifications.c.id.cast(String))
+                & (notifications.c.kind == "invite")
+                & (BaselineMail.recipient == FIXTURE_RECIPIENT),
+            )
+            .outerjoin(users, users.c.id == notifications.c.user_id)
+            .order_by(BaselineMail.id)
         )
-        return [
-            {"recipient": row.recipient, "subject": row.subject, "body": row.body}
-            for row in rows
-        ]
+        messages = []
+        for row in rows:
+            message = {
+                "recipient": row.recipient,
+                "subject": row.subject,
+                "body": row.body,
+            }
+            if row.html_body is not None:
+                message["html_body"] = row.html_body
+            if row.is_fixture:
+                message["label"] = "Lotline mail fixture"
+            messages.append(message)
+        return messages
 
 
 async def issue_session(settings: Settings, database: AsyncEngine, address: str) -> str:

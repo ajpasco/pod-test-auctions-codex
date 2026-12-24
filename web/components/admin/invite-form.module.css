@@ -1,0 +1,31 @@
+.page {
+  padding-inline: clamp(16px, 5.4vw, 78px);
+}
+
+.panel {
+  inline-size: min(100%, 472px);
+  margin-inline: auto;
+}
+
+.panel h1 {
+  margin-block-end: 16px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 400;
+}
+
+.panel input[aria-invalid="true"] {
+  border-color: var(--link);
+}
+
+.success {
+  color: var(--success);
+  font-weight: 650;
+}
+
+.progress:not(:has([role="status"]:not(:empty))) {
+  display: none;
+}

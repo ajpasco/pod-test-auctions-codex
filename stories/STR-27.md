@@ -21,7 +21,7 @@ Selecting or provisioning a host, launching without approval, and changing appro
 | --- | --- | --- |
 | Run the published proof matrix and invited event | works | All named PRD proofs carry reproducible inputs, commands and recorded outcomes. Every closed log verifies. |
 | Load and healthy deployment rehearsal | works | Page p95 ≤ 2 s, bid p95 ≤ 500 ms, search p95 ≤ 1 s and live update delay ≤ 1 s, with every accepted bid preserved. |
-| Cross-account permission proof | fails properly | With two controlled accounts, check public listing reads against unauthorized listing edits and cancellations, and exercise direct reads and writes against the other party’s order, email and settings. Public listings remain readable. Every private read and unauthorized write is refused with no other-account data or mutation. |
+| REQ-14 AC1: Cross-account permission proof | fails properly | With two controlled accounts, check public listing reads against unauthorized listing edits and cancellations, and exercise direct reads and writes against the other party’s order, email and settings. Public listings remain readable. Every private read and unauthorized write is refused with no other-account data or mutation. |
 | Scan finding, provider incompatibility, alert failure or failed recovery | fails properly | Record the actual failure and hold launch. Escalate any payment boundary ambiguity or incompatibility to the founder. |
 | Actual winning prices $999,999.99 and $1,000,000.00 | edge | Use two equal maxima per lot. Expect 99,999,999 and 100,000,000 cents respectively in one charge each, a 5,000,000-cent fee and seller amounts of 94,999,999 and 95,000,000 cents. Record whether the provider supports both amounts through actual hosted test cards. |
 | Rollback and restore in isolation | edge | Restore matching keys and referenced photos, disable outbound actions during restore, reconcile deletions and verify every closed log. Roll back binaries against compatible schema without rewinding accepted bids. |
@@ -33,4 +33,10 @@ Selecting or provisioning a host, launching without approval, and changing appro
 
 Needs STR-0, STR-6, STR-7, STR-10, STR-11, STR-12, STR-15, STR-16, STR-17, STR-18, STR-20, STR-21, STR-22, STR-23, STR-25 and STR-26.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Reuse the feature proof scripts and integrated surfaces for [the full published matrix](../docs/prd.md#published-proof-tests), including all acceptance examples in Mockup handoff. Use the full `checks/test` regression on GitHub, including account recovery. Run provider, load, recovery and rollback proofs separately. Use founder-authorized environments and accounts for external proofs and the invited event. The exact-ceiling checkout and provider confirmation-clock semantics are unproven as of planning.
+
+[BUG-83](BUG-83.md) remains a separate first-administrator enrollment bug and a prerequisite for release. Verify its approved operator-only flow on an empty migrated database before the release decision. Track fixture-owned cleanup separately under [BUG-84](BUG-84.md).

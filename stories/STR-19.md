@@ -23,11 +23,17 @@ Independent publication and the standalone verifier’s cancellation checks.
 | Non-admin or missing, empty or overlong reason | fails properly | No action is applied. Preserve typed values for correction. |
 | Remove concurrently with bids or after cutoff during closer recovery | edge | Respect row-lock ordering and the firm cutoff. No mutation of bids, no duplicate mail, and no reason, maximums, salts or identities in the public record or email. |
 | Admin cancellation has no settlement | edge | Cancel a lot with accepted bids before the firm cutoff and repeat the action. The exact accepted bids remain, one cancellation event and one Listing removed email per bidder exist, and no winner, settlement price or order is created. Check the same request at the cutoff while the closer is down and preserve the eventual normal result. |
-| Removal reason boundaries and public cancellation wording | fails properly | Accept 1 and 500 plain-text characters. Empty or 501 characters show “Enter a reason up to 500 characters” with editable input. A valid removal retains the exact reason in the restricted audit. Public history, JSON and each bidder email say “Listing removed by an administrator,” and the email opens the matching cancellation record. |
+| REQ-11 AC2: Removal reason boundaries and public cancellation wording | fails properly | Accept 1 and 500 plain-text characters. Empty or 501 characters show “Enter a reason up to 500 characters” with editable input. A valid removal retains the exact reason in the restricted audit. Public history, JSON and each bidder email say “Listing removed by an administrator,” and the email opens the matching cancellation record. |
 | Admin listing search and empty state | works | Open a matching lot from search and see its removal action. With no matches show the empty state. A query over 100 characters shows “Enter up to 100 characters” and can be corrected. |
 
 ## Notes
 
 Needs STR-1, STR-2, STR-9, STR-10, STR-12 and STR-18.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
+**Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
 Call `auctions.lifecycle.cancel` under the approved scoped FastAPI rule 3 exception. Queue the committed cancellation signal for viewers and deletion recheck.
+
+The STR-19 activation owns the `Test-change` for its corresponding administrative removal write that currently expects 503 in `web/e2e/skeleton.spec.ts`. Preserve authenticated forwarding and response-equivalence assertions. Follow the normal locked-test rules when activating the route.
