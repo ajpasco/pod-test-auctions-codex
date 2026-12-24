@@ -1,34 +1,155 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { ApiError, browseCatalog } from "../../../lib/api";
-import { webSettings } from "../../../lib/env";
-import { formatUsd } from "../../../lib/format";
-import { readViewer, SESSION_COOKIE } from "../../../lib/session";
+import { SearchForm } from "../../../components/catalog/search-form";
+import { Gallery } from "../../../components/catalog/gallery";
+import { catalogContext } from "../../../components/catalog/viewer";
+import { browseCatalog } from "../../../lib/api";
+import "../../../components/catalog/catalog.css";
 
-export default async function BrowsePage() {
-  const viewer = await readViewer((await cookies()).get(SESSION_COOKIE)?.value);
-  const unconfirmed = viewer.state === "member" && !viewer.member.confirmed;
-  const lots = await browseCatalog({}, { origin: webSettings().apiHost }).catch((error: unknown) => {
-    if (error instanceof ApiError && error.status === 503) return [];
-    throw error;
-  });
+const statuses = { live: "Live", ending: "Ending soon", scheduled: "Scheduled", closed: "Closed" };
+const sorts = {
+  ending: "Ending soon",
+  newest: "Newest",
+  most: "Most bids",
+  lowest: "Lowest price",
+  highest: "Highest price",
+};
+const categories = ["Cars", "Watches", "Design", "Cameras", "Audio", "Art", "Collectibles"];
 
+export default async function BrowsePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  function field(key: string) {
+    const value = params[key];
+    return typeof value === "string" ? value : "";
+  }
+  const status = field("status");
+  const sort = field("sort");
+  const page = Math.max(1, Math.floor(Number(field("page"))) || 1);
+  const filters = {
+    q: field("q"),
+    category: field("category"),
+    minimum: field("minimum"),
+    maximum: field("maximum"),
+    status: Object.hasOwn(statuses, status) ? (status as keyof typeof statuses) : ("live" as const),
+    sort: Object.hasOwn(sorts, sort) ? (sort as keyof typeof sorts) : ("ending" as const),
+  };
+  const { viewer, options, publicImageUrl } = await catalogContext();
+  const result = await browseCatalog({ ...filters, page }, options).catch(() => null);
+  const featured =
+    page === 1 &&
+    filters.status === "live" &&
+    filters.sort === "ending" &&
+    !filters.q &&
+    !filters.category &&
+    !filters.minimum &&
+    !filters.maximum;
+  const url = (n: number) => "/browse?" + new URLSearchParams({ ...filters, page: String(n) });
+  const invalid = result?.price_error || result?.query_error;
   return (
-    <main className="stack">
-      <h1>Browse</h1>
-      {unconfirmed && (
-        <div className="actions">
-          <Link className="action" href="/sell">Sell</Link>
-          <Link className="action" href="/confirm">Email confirmation</Link>
-        </div>
+    <main className="catalog stack">
+      <header className="actions">
+        <h1>Browse</h1>
+        {Object.entries(statuses).map(([key, label]) => (
+          <Link
+            key={key}
+            className="action"
+            aria-current={key === filters.status ? "page" : undefined}
+            href={"/browse?status=" + key}
+          >
+            {label}
+          </Link>
+        ))}
+      </header>
+      {viewer.state === "member" && !viewer.member.confirmed && (
+        <aside className="actions">
+          Confirm your email to bid or sell
+          <Link className="action" href="/confirm">
+            Email confirmation
+          </Link>
+        </aside>
       )}
-      {lots.map((lot) => (
-        <article className="surface stack" key={lot.id}>
-          <h2><Link href={`/lots/${lot.id}`}>{lot.title}</Link></h2>
-          <p>{lot.category} · {lot.location}</p>
-          <p>{formatUsd(lot.current_price_cents)}</p>
-        </article>
-      ))}
+      <SearchForm key={url(page)}>
+        <label className="query">
+          Search <small>Optional · up to 100 characters</small>
+          <input name="q" defaultValue={filters.q} placeholder="Title, description, lot or location" />
+          {result?.query_error && (
+            <span className="error" role="alert">
+              {result.query_error}
+            </span>
+          )}
+        </label>
+        <label>
+          Category
+          <select name="category" defaultValue={filters.category}>
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Status
+          <select name="status" defaultValue={filters.status}>
+            {Object.entries(statuses).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Minimum price
+          <input name="minimum" inputMode="decimal" defaultValue={filters.minimum} aria-describedby="range" />
+        </label>
+        <label>
+          Maximum price
+          <input name="maximum" inputMode="decimal" defaultValue={filters.maximum} aria-describedby="range" />
+        </label>
+        <small id="range">
+          Both USD bounds are optional and nonnegative, with up to two decimal places. If both are entered,
+          minimum must not exceed maximum.
+          {result?.price_error && (
+            <span className="error" role="alert">
+              {result.price_error}
+            </span>
+          )}
+        </small>
+        <label>
+          Sort
+          <select name="sort" defaultValue={filters.sort}>
+            {Object.entries(sorts).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+      </SearchForm>
+      {!result ? (
+        <p role="alert">That didn’t go through. Try again.</p>
+      ) : (
+        !invalid && (
+          <>
+            {!result.lots.length && <p>No auctions match. Try fewer words or another category.</p>}
+            <Gallery lots={result.lots} featured={featured} back={url(page)} base={publicImageUrl} />
+            <div className="actions">
+              {page > 1 && (
+                <Link className="action" href={url(page - 1)}>
+                  Previous
+                </Link>
+              )}
+              {result.has_next && (
+                <Link className="action" href={url(page + 1)}>
+                  Next
+                </Link>
+              )}
+            </div>
+          </>
+        )
+      )}
     </main>
   );
 }

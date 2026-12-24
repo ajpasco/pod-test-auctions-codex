@@ -1,44 +1,32 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query
 
-from app.dependencies import settings_for
+from app.dependencies import DatabaseSession, OptionalSession
 from app.errors import ErrorDetail
-from app.fixtures.catalog import SAMPLE_LOT
-from app.routers._reserved import refuse, unavailable
-from app.routers.contracts import PublicLot
+from app.listings.catalog import CatalogLot, Results, browse, read
+from app.listings.search import Search
 
 router = APIRouter(prefix="/api", tags=["catalog"])
 
 
-@router.get(
-    "/catalog",
-    operation_id="browseCatalog",
-    response_model=list[PublicLot],
-    responses=unavailable,
-)
+@router.get("/catalog", operation_id="browseCatalog")
 async def browse_catalog(
-    request: Request,
-    q: str | None = None,
-    category: str | None = None,
-    minimum_cents: int | None = None,
-    maximum_cents: int | None = None,
-    page: int = 1,
-) -> list[PublicLot]:
-    if settings_for(request).production:
-        refuse()
-    return [SAMPLE_LOT]
+    session: DatabaseSession,
+    viewer: OptionalSession,
+    search: Annotated[Search, Query()],
+) -> Results:
+    return await browse(session, viewer, search)
 
 
 @router.get(
-    "/auctions/{id}",
-    operation_id="getLot",
-    response_model=PublicLot,
-    responses={404: {"model": ErrorDetail}, **unavailable},
+    "/auctions/{id}", operation_id="getLot", responses={404: {"model": ErrorDetail}}
 )
-async def get_lot(id: UUID, request: Request) -> PublicLot:
-    if settings_for(request).production:
-        refuse()
-    if id != SAMPLE_LOT.id:
+async def get_lot(
+    id: UUID, session: DatabaseSession, viewer: OptionalSession
+) -> CatalogLot:
+    lots = await read(session, viewer, [id])
+    if not lots:
         raise HTTPException(404, "Lot unavailable")
-    return SAMPLE_LOT
+    return lots[0]

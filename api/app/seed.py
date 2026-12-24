@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.db.engine import create_database
 from app.db.features import notifications, users
 from app.db.models import BaselineAccount, BaselineMail, BaselineRecord, BaselineSession
+from app.fixtures.catalog import seed as seed_catalog
 from app.fixtures.invites import FIXTURE_ISSUER, FIXTURE_RECIPIENT
 from app.settings import ConfigurationError, Settings
 
@@ -22,12 +23,9 @@ async def seed_local(
     settings: Settings, database: AsyncEngine, *, load_test: bool = False
 ) -> None:
     settings.require_local()
-    if load_test:
-        raise ConfigurationError(
-            "Catalog load fixtures become available with the catalog"
-        )
     if settings.admin_email == READER:
         raise ConfigurationError("ADMIN_EMAIL must differ from the sample reader")
+    await seed_catalog(settings, database, load_test=load_test)
     async with database.begin() as conn:
         for address, is_admin, title in (
             (settings.admin_email, True, "Sample admin record"),

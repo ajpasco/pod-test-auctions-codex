@@ -17,6 +17,10 @@ eval "$(bin/setup env)"
 
 Setup configures the repository hooks, installs from both lockfiles, starts this worktree’s PostgreSQL and migrates it. The seed uses `ADMIN_EMAIL` for the development admin, adds a separate sample reader and creates one sample sent message in the local inbox. Override `ADMIN_EMAIL` in your shell before loading the environment.
 
+Open `$APP_HOST/browse` after seeding. Search for Leica, or select Cameras and enter 2600 as the maximum to find the Hasselblad. Switch to Scheduled for the teak chair or Closed for the Technics. Compare the visitor view with `catalog-unconfirmed@lotline.test` and `catalog-confirmed@lotline.test` using the local passphrase `local-lotline-passphrase`. Rerun the seed to refresh the example deadlines. Bid submission, creating listings, changing watches and checking evidence are separate features.
+
+For the search proof use an isolated fresh local database with the API running. Run `(cd api && uv run python -m app.seed --load-test)` to bring the total to 100,000 listings, then `k6 run -e API_HOST="$API_HOST" load/search.js` with k6 installed. The script checks 100 responses and a one-second p95. Production refuses both seed modes.
+
 With the worker running, queue a sample invitation with `(cd api && uv run python -m app.fixtures.mail)`. Run the `app.seed --mail` command above again after the worker’s next poll and look for `lotline-mail-fixture@lotline.test`. Newly delivered invitations include an **Accept invite** link in `html_body` and the same join URL in the plain-text `body`. Rerun the fixture to refresh the sample after the link expires or the local inbox is cleared.
 
 Run each command in a separate terminal after loading `eval "$(bin/setup env)"` in that terminal.
