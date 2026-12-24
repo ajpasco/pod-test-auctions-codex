@@ -19,11 +19,11 @@ Changing suspension state and resetting passwords.
 
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
-| Sign-in and sign-out | works | The authorized account is recognized and the signed-out session cannot be reused. |
+| REQ-1 AC6: Sign-in and sign-out | works | The authorized account is recognized and the signed-out session cannot be reused. |
 | Invalid credentials or suspended account | fails properly | Show the applicable PRD message and grant no protected access. |
 | Concurrent wrong passwords, expiry and rate window | edge | Shared limits impose a 15-minute pause and a session at its expiry boundary cannot authorize a request. |
 | Sign-in field bounds, feedback and recovery | fails properly | Accept valid email up to 254 characters and passwords of 12–128 characters. Invalid, empty or wrong credentials show “Email or password is incorrect.” Reset remains reachable on the form and after failure. |
-| Fifth wrong password and 15-minute recovery | edge | Four failures within the window do not pause an otherwise correct sign-in. After five wrong passwords within 15 minutes the next attempt shows “Try signing in again in 15 minutes.” An otherwise eligible account can sign in once that pause ends. |
+| REQ-1 AC4: Fifth wrong password and 15-minute recovery | edge | Four failures within the window do not pause an otherwise correct sign-in. After five wrong passwords within 15 minutes the next attempt shows “Try signing in again in 15 minutes.” An otherwise eligible account can sign in once that pause ends. |
 | Signed-out and suspended view | fails properly | Direct protected requests with a signed-out or revoked session prompt sign-in. Signed-out Browse and verification remain public. A suspended account sees “This account is suspended.” Protected actions are refused. |
 | Desktop sign-in heading | works | At 1280 CSS pixels the heading aligns with its form and the reset link is reachable in the same group. |
 

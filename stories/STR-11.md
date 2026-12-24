@@ -19,10 +19,10 @@ Computing price, recording close and sending email.
 
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
-| Multi-instance subscription and authenticated position | works | Public payload has only price, count and deadline. Public and private views catch up within one second without maximums or salts. |
+| REQ-5 AC1: Multi-instance subscription and authenticated position | works | Public payload has only price, count and deadline. Public and private views catch up within one second without maximums or salts. |
 | Other origin, private endpoint without authority or dropped PostgreSQL listener | fails properly | Reject the invalid request, disconnect affected sockets and show last-known state until recovery. |
 | Missed extension or close, unchanged snapshot and burst load | edge | Recover status and the user’s position, discard old callbacks and sustain 1,000 viewers and 50 bids/s with one-second updates and bid p95 ≤ 500 ms. |
-| Reconnect and catch up on the same lot | edge | Interrupt the Porsche subscription through an extension. Reconnecting keeps the Porsche identity and labels price as last known. Catch up without reload or stale callbacks. On extension and close, open public views get exact count, price and deadline and each bidder gets their own position or Won/Lost within one second of the respective commit. |
+| REQ-5 AC2: Reconnect and catch up on the same lot | edge | Interrupt the Porsche subscription through an extension. Reconnecting keeps the Porsche identity and labels price as last known. Catch up without reload or stale callbacks. On extension and close, open public views get exact count, price and deadline and each bidder gets their own position or Won/Lost within one second of the respective commit. |
 
 ## Notes
 

@@ -19,11 +19,11 @@ Marking Paid or Unpaid, rating, payouts and real transactions.
 
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
-| Winner and seller view a sold lot and order | works | Winner can reach hosted test checkout. Seller sees their own order and amount without buyer checkout. Public viewers see no order details. |
+| REQ-8 AC1: Winner and seller view a sold lot and order | works | Winner can reach hosted test checkout. Seller sees their own order and amount without buyer checkout. Public viewers see no order details. |
 | Signed-out, unrelated account, expired order or provider error | fails properly | Prompt sign-in or deny as applicable. No hosted checkout link or protected amount escapes. Keep the order and retry available when eligible. |
 | Concurrent open, renewal after 24 hours and first access in last minute | edge | Reuse per-order creation and idempotency. Allow the shorter order window with the provider minimum session lifetime, recheck the cutoff before returning the link, and never move the original deadline. |
 | Porsche checkout cancellation keeps its order | works | The authorized winner cancels hosted test checkout and returns to the same Porsche order showing $129,025.00 due. Pay remains available while Due in the active window. When expired show the current expired state with no checkout. Signed-out return prompts sign-in and another account receives no order details. |
-| Hosted validation, correction and pending return | edge | Through the local hosted checkout substitute, submit an invalid expiry, correct the value and retry before the same deadline. Validation and card data stay with the provider. The authorized return names the same Porsche and $129,025.00 amount and shows confirmation pending until a signed confirmation or expiry. No card fields or raw card values enter Lotline. |
+| REQ-8 AC5: Hosted validation, correction and pending return | edge | Through the local hosted checkout substitute, submit an invalid expiry, correct the value and retry before the same deadline. Validation and card data stay with the provider. The authorized return names the same Porsche and $129,025.00 amount and shows confirmation pending until a signed confirmation or expiry. No card fields or raw card values enter Lotline. |
 | Checkout first eligible instant and viewer deadline | edge | For a fractional result instant the order is recorded immediately. Checkout is unavailable just before the first whole UTC second and opens at that second while Due. At due_at the checkout action disappears. The order shows the same deadline in each viewer’s local time zone. |
 
 ## Notes

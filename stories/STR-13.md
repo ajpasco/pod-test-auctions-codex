@@ -23,7 +23,7 @@ My bids and reminder delivery.
 | Signed-out or cross-account operation | fails properly | No other watch state is visible or changed. |
 | Repeated save or removal and empty list | edge | There is at most one saved lot per member and the last removal returns the empty state. |
 | Unwatch Hasselblad from Watchlist | works | Save Hasselblad from the catalog, reload, unwatch it with the Watchlist card control, then open its catalog card and lot detail. It disappears from Watchlist and both public-lot surfaces show the same unsaved state. |
-| Watch and unwatch from lot detail | works | Watch an unsaved lot using its detail control. After reload, the detail and catalog card both show it saved and Watchlist contains the lot. Unwatch using the same detail control and reload again. The detail and card both show it unsaved and Watchlist omits it. |
+| REQ-7 AC1: Watch and unwatch from lot detail | works | Watch an unsaved lot using its detail control. After reload, the detail and catalog card both show it saved and Watchlist contains the lot. Unwatch using the same detail control and reload again. The detail and card both show it unsaved and Watchlist omits it. |
 
 ## Notes
 
