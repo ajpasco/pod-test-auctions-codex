@@ -51,7 +51,7 @@ test("an admin can find the invite form, correct an email and inspect the delive
   await email.fill(recipient);
   await send.click();
   await expect(page.getByRole("heading", { name: "Invite sent" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText(`Invite sent to ${recipient}.`);
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`Invite sent to ${recipient}.`);
   await expect(page.getByText("Expires in seven days and can be used once.")).toBeVisible();
   await page.getByRole("link", { name: "Back to Admin" }).click();
   await expect(page.getByRole("link", { name: "Invite member", exact: true })).toBeVisible();
@@ -92,7 +92,7 @@ test("an uncertain send retains the address and safely retries the same request"
   await expect(send).toBeDisabled();
   expect(await acceptedBeforeTimeout).toBe(204);
   await page.clock.fastForward(10_100);
-  await expect(page.getByRole("alert")).toHaveText(retry);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(retry);
   await expect(email).toHaveValue(recipient);
   await send.click();
   await expect(page.getByRole("heading", { name: "Invite sent" })).toBeVisible();
