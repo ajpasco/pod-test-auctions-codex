@@ -40,6 +40,8 @@ Needs STR-1 and STR-5.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for the builder.** Before you hand back `done`, read your whole diff once, as the reviewer will. In your report, name the code and test that meet each acceptance criterion, and list every existing test you changed and what it no longer checks. Compare your screenshots with the mockup for anything missing that a person needs. Fix only what would be critical or high, and list the rest.
+
 **Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
 
 Use one catalog read model across roles, with an explicit public allowlist, stable lot-ID tie break and indexes in [the spec](../docs/spec.md#durable-data-and-transitions). Seed status variants before their transition stories. Extend `uv run python -m app.seed --load-test` to the 100,000-listing fixture and verify the production refusal.
