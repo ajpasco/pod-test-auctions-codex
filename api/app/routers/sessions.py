@@ -132,4 +132,7 @@ async def sign_out(
     await revoke_session(session, principal)
     response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, secure=True, httponly=True, samesite="lax")
+    response.delete_cookie(
+        SIGN_IN_CONTEXT_COOKIE, secure=True, httponly=True, samesite="lax"
+    )
     return response
