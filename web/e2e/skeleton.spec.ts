@@ -36,12 +36,12 @@ test("registered writes preserve the session, origin, CSRF and JSON body", async
   try {
     for (const [method, path, data] of [
       ["PUT", "/api/settings/preferences", { outbid: true, ending_soon: false, lost: true, unsold: false, payment_received: true, unpaid: false }],
-      ["PATCH", `/api/listings/${id}`, { title: "Fixture", description: "Fixture", category: "Design", location: "NY", condition: "Used", start_price_cents: 1000 }],
+      ["PATCH", `/api/listings/${id}`, { title: "Fixture", description: "Fixture", category: "Design", location: "NY", price: "10.00", duration: "3", start: "now", photos: [{ content_type: "image/png", size_bytes: 100 }] }],
       ["DELETE", `/api/admin/listings/${id}`, { reason: "Local test" }],
     ] as const) {
       const upstream = await request.fetch(new URL(path, webSettings().apiHost).href, { method, headers, data });
       const forwarded = await request.fetch(path, { method, headers, data });
-      expect(upstream.status()).toBe(503);
+      expect(upstream.status()).toBe(method === "PATCH" ? 404 : 503);
       expect(forwarded.status()).toBe(upstream.status());
       expect(await forwarded.json()).toEqual(await upstream.json());
     }
