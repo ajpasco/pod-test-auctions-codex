@@ -2,7 +2,7 @@
 
 Severity: critical
 Category: data
-Status: open
+Status: fixed
 Owner: Foundation batch
 
 ## Evidence
@@ -33,3 +33,5 @@ Opus 5.6 approved one last bounded BUG-82 round for the founder in `msg_bacb3bd3
 4. File the standalone mail child remainder and unrelated medium/low findings for later. No extra fixes. No app, setup, browser, kit, model, configuration or new mechanism. Preserve `api/app` identical to `20a2d23`.
 
 Then run one independent review and needed QA. Return any new critical/high finding to the coordinator before further work with one sentence on how it happens in normal use. Invalid test changes always block. If only medium/low findings remain, file them and merge BUG-82 into the batch through a normal PR only after QA and green checks on that commit. Then run independent batch review of what changed, batch QA, demo/findings and open the PR for Opus's go. No main merge, release or STR-6.
+
+Merged into foundation in [PR #24](https://github.com/ajpasco/pod-test-auctions-codex/pull/24) at `108ee9c` after [independent review](../.pod/reports/BUG-82-review-20261224T184632Z.md), [independent QA](../.pod/reports/BUG-82-qa-20261224T184957Z.md), and all five required GitHub checks on `34f5390`.
