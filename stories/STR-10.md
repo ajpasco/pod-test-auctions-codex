@@ -40,4 +40,6 @@ Recording the final result, subscription delivery and public receipt lookup.
 
 Needs STR-1, STR-2, STR-5, STR-7, STR-8 and STR-9.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use `auctions.bidding.place`, full database-clock precision and one transaction for ordered bid, seal, receipt, price, extension, outbid intent and change signal. Keep original outcomes for authorized retries. Include all REQ-3 AC3 amount limits and messages.

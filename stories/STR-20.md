@@ -27,4 +27,6 @@ Publishing the outside copy and revealing cancelled evidence.
 
 Needs STR-1, STR-16, STR-17 and STR-19.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use [the offline failed sample](../docs/leica-cancellation-failed-sample.json). Keep any independent-publication test substitute local.

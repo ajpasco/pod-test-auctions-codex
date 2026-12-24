@@ -27,3 +27,5 @@ Invite or account deletion behavior.
 ## Notes
 
 Needs STR-1, STR-2 and STR-3.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.

@@ -31,4 +31,6 @@ Provisioning the founder’s repository, credentials or hosting during planning.
 
 Needs STR-1, STR-12, STR-17, STR-19 and STR-20.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Serialize GitHub writes and use an adapter fixture for regression. Use the existing `FINGERPRINT_REPO` and `FINGERPRINT_REPO_TOKEN` settings at release.

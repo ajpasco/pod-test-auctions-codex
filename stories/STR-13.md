@@ -28,3 +28,5 @@ My bids and reminder delivery.
 ## Notes
 
 Needs STR-1, STR-5 and STR-7.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.

@@ -27,3 +27,5 @@ Member edits, member deletion of ratings and any changing of bids.
 ## Notes
 
 Needs STR-1, STR-18 and STR-24.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.

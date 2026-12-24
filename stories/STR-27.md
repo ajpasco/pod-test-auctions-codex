@@ -33,4 +33,6 @@ Selecting or provisioning a host, launching without approval, and changing appro
 
 Needs STR-0, STR-6, STR-7, STR-10, STR-11, STR-12, STR-15, STR-16, STR-17, STR-18, STR-20, STR-21, STR-22, STR-23, STR-25 and STR-26.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Reuse the feature proof scripts and integrated surfaces for [the full published matrix](../docs/prd.md#published-proof-tests), including all acceptance examples in Mockup handoff. Use the full `checks/test` regression on GitHub, including account recovery. Run provider, load, recovery and rollback proofs separately. Use founder-authorized environments and accounts for external proofs and the invited event. The exact-ceiling checkout and provider confirmation-clock semantics are unproven as of planning.

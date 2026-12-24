@@ -28,3 +28,5 @@ Listing and rating moderation decisions.
 ## Notes
 
 Needs STR-1, STR-3 and STR-5.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.

@@ -28,4 +28,6 @@ Computing price, recording close and sending email.
 
 Needs STR-1, STR-7 and STR-10.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use per-instance LISTEN/snapshots and the [approved live flow](../docs/spec.md#one-bid-from-review-to-receipt), including allowlisted HTTPS origin, authenticated HTTP position, 200 ms coalescing, randomized reconnect beginning up to 250 ms and capped at 5 s. Seed recorded results until STR-12 lands.

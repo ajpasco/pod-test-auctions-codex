@@ -29,4 +29,6 @@ Admin moderation and settlement.
 
 Needs STR-1 and STR-8.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use `auctions.lifecycle.activate`, `edit` and `cancel` with the auction row lock and the database clock. Reserve after-commit update and deletion work for the relevant consumers. Bind the worker’s scheduled activation separately from final close so due lots open before bidding and can safely activate under the bid lock.

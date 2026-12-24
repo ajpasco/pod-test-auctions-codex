@@ -33,4 +33,6 @@ Withdrawing accepted bids, cancelling sales and any new account recovery behavio
 
 Needs STR-1, STR-5, STR-9, STR-10, STR-12, STR-14, STR-19, STR-22 and STR-23.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use shared account locking and durable rechecks after cancellation, close, Paid and Unpaid. An authorized retry of a prior accepted bid is a read of its stored outcome, subject to current privacy, with no new obligation. Use lot-scoped detached aliases, and remove identity-bearing audit detail without altering immutable action rows.

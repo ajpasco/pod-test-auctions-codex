@@ -31,4 +31,6 @@ Changing suspension state and resetting passwords.
 
 Needs STR-1.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 This slice owns shared session issuance, validation and revocation. Exercise sign-in with the local seeded admin and sample accounts, including a suspended fixture.

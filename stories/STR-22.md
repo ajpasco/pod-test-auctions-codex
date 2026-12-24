@@ -30,4 +30,6 @@ Marking Paid or Unpaid, rating, payouts and real transactions.
 
 Needs STR-1, STR-5 and STR-12.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use local Stripe fixtures in regular CI. Keep the $1,000,000 ceiling. Provider evidence belongs to STR-27.

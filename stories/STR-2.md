@@ -28,4 +28,6 @@ Feature-specific trigger rules and screens are covered by the producer stories.
 
 Needs STR-1.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use the [send claim and reconciliation contract](../docs/spec.md#checkout-and-email-in-both-tiers). Producers enqueue transactionally and the worker retries, using local provider substitutes during ordinary regression.

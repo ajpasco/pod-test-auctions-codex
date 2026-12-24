@@ -28,4 +28,6 @@ Redeeming an invitation and other admin actions.
 
 Needs STR-1, STR-2 and STR-3.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use the normal sign-in flow for the development admin and local sent-message inspection for the invite.

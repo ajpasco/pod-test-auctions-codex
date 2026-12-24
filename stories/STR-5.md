@@ -31,4 +31,6 @@ Returning sign-in and password recovery.
 
 Needs STR-1, STR-2, STR-3 and STR-4.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use catalog fixtures when exercising the confirmation redirect before STR-7 builds browse.

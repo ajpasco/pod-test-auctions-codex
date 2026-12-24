@@ -30,4 +30,6 @@ Full closed and cancelled verification calculations.
 
 Needs STR-1, STR-10 and STR-12.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use the approved 33-character bound and keep public export as a single allowlisted representation. Seed a cancelled example for link state until STR-19 and STR-20 land.

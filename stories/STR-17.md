@@ -31,4 +31,6 @@ Cancellation-specific checks and actual GitHub publication.
 
 Needs STR-1, STR-10, STR-12 and STR-16.
 
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
+
 Use the canonical encoding and established hash APIs as specified. The controlled changed-record fixture exercises integrity verification.

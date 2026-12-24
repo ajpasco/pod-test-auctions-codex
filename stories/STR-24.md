@@ -27,3 +27,5 @@ Removing ratings as an admin and delaying deletion for optional ratings.
 ## Notes
 
 Needs STR-1 and STR-23.
+
+**Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
