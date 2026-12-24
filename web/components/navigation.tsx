@@ -6,13 +6,12 @@ import { SignOutButton } from "./account/sign-out-button";
 
 export async function Navigation() {
   const viewer = await readViewer((await cookies()).get(SESSION_COOKIE)?.value);
-  const publicFeatures = [features.browse, features.verifyReceipt];
+  const publicFeatures = [features.browse, features.verifyReceipt, features.sell];
   const available = viewer.state === "member"
     ? [
         ...publicFeatures,
         features.watchlist,
         features.myBids,
-        features.sell,
         features.sellerListings,
         features.receipts,
         features.orders,

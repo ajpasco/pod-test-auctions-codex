@@ -63,6 +63,7 @@ async function request<T>(path: string, method: string, options: RequestOptions,
 export type AccountModeration = { "suspended": boolean; };
 export type AuditAction = { "action": string; "id": string; "occurred_at": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; };
+export type CatalogLot = { "bid_count": number; "can_bid": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "ends_at": string; "id": string; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type CheckoutLink = { "url": string; };
 export type ConfirmationLink = { "auto_confirm": boolean; };
 export type ConfirmationRecipient = { "email": string; };
@@ -91,6 +92,7 @@ export type ReceiptMatch = { "auction_id": string; "sequence": number; "status":
 export type Removal = { "reason": string; };
 export type ResetRequest = { "email": string; };
 export type Resource = { "id": string; };
+export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_error"?: string | null; "query_error"?: string | null; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
 export type TokenInput = { "token": string; };
@@ -121,8 +123,8 @@ export function removeAdminRating(id: string, body: Removal, options: RequestOpt
   return request<void>(`/api/admin/ratings/${encodeURIComponent(id)}`, "DELETE", options, body);
 }
 
-export function getLot(id: string, options: RequestOptions = {}): Promise<PublicLot> {
-  return request<PublicLot>(`/api/auctions/${encodeURIComponent(id)}`, "GET", options);
+export function getLot(id: string, options: RequestOptions = {}): Promise<CatalogLot> {
+  return request<CatalogLot>(`/api/auctions/${encodeURIComponent(id)}`, "GET", options);
 }
 
 export function placeBid(id: string, body: BidSubmission, options: RequestOptions = {}): Promise<PrivateBid> {
@@ -133,8 +135,8 @@ export function getBidPosition(id: string, options: RequestOptions = {}): Promis
   return request<PrivateBid>(`/api/auctions/${encodeURIComponent(id)}/position`, "GET", options);
 }
 
-export function browseCatalog(query: { q?: string | null; category?: string | null; minimum_cents?: number | null; maximum_cents?: number | null; page?: number } = {}, options: RequestOptions = {}): Promise<Array<PublicLot>> {
-  return request<Array<PublicLot>>(withQuery(`/api/catalog`, query), "GET", options);
+export function browseCatalog(query: { q?: string; category?: string; minimum?: string; maximum?: string; status?: "live" | "ending" | "scheduled" | "closed"; sort?: "ending" | "newest" | "most" | "lowest" | "highest"; page?: number } = {}, options: RequestOptions = {}): Promise<Results> {
+  return request<Results>(withQuery(`/api/catalog`, query), "GET", options);
 }
 
 export function previewConfirmation(query: { token?: string } = {}, options: RequestOptions = {}): Promise<ConfirmationLink> {
