@@ -16,6 +16,7 @@ tooling=$(bin/setup tools)
 eval "$tooling"
 settings=$(bin/setup env test)
 eval "$settings"
+export PGHOSTADDR=127.0.0.1
 export NEXT_TELEMETRY_DISABLED=1
 
 log_dir=$(mktemp -d)
