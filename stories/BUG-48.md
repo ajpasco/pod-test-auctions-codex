@@ -1,6 +1,6 @@
 # BUG-48 · Use the same PostgreSQL host and port for mail and readiness
 
-Severity: high
+Severity: medium
 Category: deploy
 Status: open
 Owner: STR-9

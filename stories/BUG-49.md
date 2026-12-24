@@ -1,6 +1,6 @@
 # BUG-49 · Reject invalid PostgreSQL SSL mode without logging its value
 
-Severity: high
+Severity: medium
 Category: deploy
 Status: open
 Owner: STR-9
