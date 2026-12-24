@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 import pytest_asyncio
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import String, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.sessions import SESSION_COOKIE, issue_session
@@ -34,21 +34,40 @@ async def database():
         await engine.dispose()
 
 
-async def create_account(database, *, admin):
-    account = uuid4()
-    async with AsyncSession(database) as session, session.begin():
-        await session.execute(
-            insert(db.users).values(
-                id=account,
-                email=f"{account}@lotline.test",
-                display_name=account.hex[:30],
-                password_hash=account.hex,
-                is_admin=admin,
-                confirmed_at=func.now(),
+@pytest_asyncio.fixture
+async def create_account(database):
+    actors = []
+
+    async def create(*, admin):
+        account = uuid4()
+        actors.append(account)
+        async with AsyncSession(database) as session, session.begin():
+            await session.execute(
+                insert(db.users).values(
+                    id=account,
+                    email=f"{account}@lotline.test",
+                    display_name=account.hex[:30],
+                    password_hash=account.hex,
+                    is_admin=admin,
+                    confirmed_at=func.now(),
+                )
             )
-        )
-        raw = await issue_session(session, account)
-    return account, raw
+            raw = await issue_session(session, account)
+        return account, raw
+
+    try:
+        yield create
+    finally:
+        async with database.begin() as conn:
+            owned = db.notifications.c.user_id.in_(actors)
+            await conn.execute(
+                delete(BaselineMail).where(
+                    BaselineMail.id.in_(
+                        select(db.notifications.c.id.cast(String)).where(owned)
+                    )
+                )
+            )
+            await conn.execute(delete(db.notifications).where(owned))
 
 
 def client_for(database, settings, raw=None):
@@ -111,9 +130,9 @@ async def inbox(settings, database, address):
     ]
 
 
-async def test_admin_issues_one_audited_seven_day_invite(database):
+async def test_admin_issues_one_audited_seven_day_invite(database, create_account):
     settings = Settings.load()
-    actor, raw = await create_account(database, admin=True)
+    actor, raw = await create_account(admin=True)
     payload = submission()
     async with client_for(database, settings, raw) as client:
         await csrf(client)
@@ -150,9 +169,11 @@ async def test_signed_out_invitation_is_refused(database):
     assert response.json() == {"detail": "Sign in required"}
 
 
-async def test_signed_in_member_invitation_has_no_side_effects(database):
+async def test_signed_in_member_invitation_has_no_side_effects(
+    database, create_account
+):
     settings = Settings.load()
-    actor, raw = await create_account(database, admin=False)
+    actor, raw = await create_account(admin=False)
     async with client_for(database, settings, raw) as client:
         await csrf(client)
         response = await client.post(ENDPOINT, json=submission())
@@ -161,9 +182,9 @@ async def test_signed_in_member_invitation_has_no_side_effects(database):
     assert await records(database, actor) == ([], [], [])
 
 
-async def test_csrf_and_invalid_addresses_never_issue_invites(database):
+async def test_csrf_and_invalid_addresses_never_issue_invites(database, create_account):
     settings = Settings.load()
-    actor, raw = await create_account(database, admin=True)
+    actor, raw = await create_account(admin=True)
     domain = "b" * 63 + "." + "c" * 63 + "." + "d" * 57 + ".test"
     longest = "a" * 63 + "@" + domain
     assert len(longest) == 254
@@ -180,9 +201,11 @@ async def test_csrf_and_invalid_addresses_never_issue_invites(database):
         ).status_code == 204
 
 
-async def test_concurrent_replay_and_daily_limit_across_app_instances(database):
+async def test_concurrent_replay_and_daily_limit_across_app_instances(
+    database, create_account
+):
     settings = Settings.load()
-    actor, raw = await create_account(database, admin=True)
+    actor, raw = await create_account(admin=True)
     async with (
         client_for(database, settings, raw) as first,
         client_for(database, settings, raw) as second,
@@ -223,10 +246,10 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(database):
     assert all(recipients.count(invite.email) == 1 for invite in invited)
 
 
-async def test_rotated_queued_invite_can_be_reissued_by_admin(database):
+async def test_rotated_queued_invite_can_be_reissued_by_admin(database, create_account):
     settings = Settings.load()
     rotated = replace(settings, csrf_secret=uuid4().hex + uuid4().hex)
-    actor, raw = await create_account(database, admin=True)
+    actor, raw = await create_account(admin=True)
     original = submission()
     async with client_for(database, settings, raw) as client:
         await csrf(client)
@@ -252,7 +275,11 @@ async def test_rotated_queued_invite_can_be_reissued_by_admin(database):
     assert token not in repr((invited, notices, actions))
 
 
-async def test_local_fixture_refreshes_after_expiry_and_inbox_cleanup(database):
+async def test_local_fixture_refreshes_after_expiry_and_inbox_cleanup(
+    database, monkeypatch
+):
+    monkeypatch.setattr(fixture, "FIXTURE_ISSUER", f"{uuid4()}@lotline.test")
+    monkeypatch.setattr(fixture, "FIXTURE_RECIPIENT", f"{uuid4()}@lotline.test")
     settings = Settings.load()
     first = await fixture.seed(settings, database)
     assert await fixture.seed(settings, database) == first
