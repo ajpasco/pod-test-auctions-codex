@@ -62,7 +62,7 @@ test("phone registration can be corrected in place and confirmation opens Browse
   await expect(submit).toBeInViewport({ ratio: 1 });
   await fill(page, "D!");
   await submit.click();
-  await expect(page.getByRole("alert")).toHaveText("Enter 2–30 letters, numbers or spaces.");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Enter 2–30 letters, numbers or spaces.");
   await expect(submit).toBeInViewport({ ratio: 1 });
   await expect(page.locator('[name="email"]')).toHaveValue(invite.email);
   await expect(page.locator('[name="password"]')).toHaveValue(password);
@@ -85,7 +85,7 @@ test("phone registration can be corrected in place and confirmation opens Browse
   await expect(page).toHaveURL(/\/browse$/);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.goto(invite.url);
-  await expect(page.getByRole("alert")).toHaveText("This invite is unavailable. Ask an admin for a new one.");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("This invite is unavailable. Ask an admin for a new one.");
 });
 
 test("an unusable confirmation signs in and reaches the assembled resend operation", async ({ page }) => {
