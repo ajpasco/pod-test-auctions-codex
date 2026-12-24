@@ -17,7 +17,11 @@ test.beforeAll(async () => {
 async function submit(page: Page, email: string, value = password) {
   await page.getByLabel("Email", { exact: false }).fill(email);
   await page.getByLabel("Password", { exact: false }).fill(value);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith("/api/session/sign-in") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Sign in", exact: true }).click(),
+  ]);
 }
 
 test("a member signs in to Browse and signs out from the navigation", async ({ page, context }) => {
@@ -61,7 +65,7 @@ test("invalid, empty and wrong credentials show recoverable feedback on phone", 
   await page.goto("/sign-in");
   for (const [email, value] of [["", ""], ["not-an-email", password], [member, "wrong-password"]]) {
     await submit(page, email, value);
-    await expect(page.getByRole("alert")).toHaveText(incorrect);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(incorrect);
     await expect(page.getByLabel("Email", { exact: false })).toHaveValue(email);
     await expect(page.getByLabel("Password", { exact: false })).toHaveValue(value);
     await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
@@ -76,11 +80,11 @@ test("five wrong passwords pause the next attempt and offer reset", async ({ pag
   const address = `pause-${crypto.randomUUID()}@lotline.test`;
   for (let attempt = 0; attempt < 5; attempt++) {
     await submit(page, address, "wrong-password");
-    await expect(page.getByRole("alert")).toHaveText(incorrect);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(incorrect);
   }
   await submit(page, address);
   await expect(page.getByRole("heading", { name: "Sign-in paused" })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveText("Try signing in again in 15 minutes.");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Try signing in again in 15 minutes.");
   await expect(page.getByRole("link", { name: "Reset password" })).toHaveAttribute("href", "/reset");
 });
 
@@ -90,7 +94,7 @@ test("protected pages prompt sign-in and suspended members can Browse publicly",
     await expect(page).toHaveURL(/\/sign-in$/);
   }
   await submit(page, suspended);
-  await expect(page.getByRole("alert")).toHaveText("This account is suspended.");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("This account is suspended.");
   await expect(page.getByRole("heading", { name: "Account suspended" })).toBeVisible();
   await page.getByRole("link", { name: "Browse signed out" }).click();
   await expect(page).toHaveURL(/\/browse$/);
