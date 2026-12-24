@@ -71,7 +71,7 @@ export type ErrorDetail = { "detail": string; };
 export type Example = { "id": string; "title": string; };
 export type HTTPValidationError = { "detail"?: Array<ValidationError>; };
 export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unavailable"; "worker_age_seconds": number | null; };
-export type InviteMember = { "email": string; };
+export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "token": string; };
 export type ListingDraft = { "category": string; "condition": string; "description": string; "duration_seconds"?: number | null; "location": string; "start_price_cents": number; "starts_at"?: string | null; "title": string; };
 export type PasswordReset = { "password": string; "token": string; };
@@ -106,7 +106,7 @@ export function listAdminAudit(options: RequestOptions = {}): Promise<Array<Audi
   return request<Array<AuditAction>>(`/api/admin/audit`, "GET", options);
 }
 
-export function inviteMember(body: InviteMember, options: RequestOptions = {}): Promise<void> {
+export function inviteMember(body: InviteSubmission, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/admin/invites`, "POST", options, body);
 }
 

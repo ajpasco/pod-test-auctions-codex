@@ -1,6 +1,7 @@
 """Recheck current state and render links using trusted identifiers."""
 
 from datetime import timedelta
+from html import escape
 from typing import Any
 from urllib.parse import urlencode
 from uuid import UUID
@@ -15,7 +16,11 @@ from app.notify.providers import Message
 from app.settings import ConfigurationError, Settings, email
 
 ACCOUNT_MESSAGES = {
-    "invite": ("/join", "You’re invited to Lotline", "Accept your Lotline invitation."),
+    "invite": (
+        "/join",
+        "You’re invited to Lotline",
+        "You’ve been invited to join Lotline. This invitation can be used once within seven days.",
+    ),
     "confirmation": (
         "/confirm",
         "Confirm your Lotline email",
@@ -114,7 +119,50 @@ async def eligible_message(
         recipient = email(recipient, "mail recipient", production=settings.production)
     except ConfigurationError:
         return None
-    return Message(recipient, subject, f"{description}\n\n{settings.app_host}{path}")
+    destination = f"{settings.app_host}{path}"
+    body = f"{description}\n\n{destination}"
+    if kind == "invite":
+        sender = settings.mail_from or "notifications@lotline.test"
+        return Message(
+            recipient,
+            subject,
+            body,
+            invite_html(subject, description, destination, sender),
+        )
+    return Message(recipient, subject, body)
+
+
+def invite_html(subject: str, description: str, destination: str, sender: str) -> str:
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{escape(subject)}</title>
+  <style>
+    a:hover {{ box-shadow: inset 0 0 0 2px currentColor; }}
+    a:focus-visible {{ outline: 3px solid #164da8; outline-offset: 3px; }}
+    @media (max-width: 670px) {{ .card {{ padding: 16px !important; }} }}
+    @media (prefers-color-scheme: dark) {{
+      body {{ background: #151516 !important; color: #fbf8f4 !important; }}
+      .card {{ background: #222224 !important; border-color: #626068 !important; }}
+      .sender {{ color: #c2bec0 !important; }}
+      a:focus-visible {{ outline-color: #b3cdff; }}
+    }}
+  </style>
+</head>
+<body style="margin:0;background:#f5f4f1;color:#171719;font:16px/1.5 Geist,Arial,sans-serif">
+  <div style="max-width:472px;margin:0 auto;padding:32px 16px">
+    <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;letter-spacing:-.045em">{escape(subject)}</h1>
+    <div class="card" style="padding:24px;background:#fff;border:1px solid #d5d2ce;border-radius:16px">
+      <p class="sender" style="margin:0 0 16px;color:#69696e;font-size:14px;overflow-wrap:anywhere">From Lotline · {escape(sender)}</p>
+      <p style="margin:0 0 16px">{escape(description)}</p>
+      <a href="{escape(destination)}"
+         style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:700;line-height:44px;text-align:center;text-decoration:none">Accept invite</a>
+    </div>
+  </div>
+</body>
+</html>"""
 
 
 async def auction_path(

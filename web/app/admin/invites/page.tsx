@@ -1,3 +1,5 @@
-import { reservedPage } from "../../../components/shared/reserved-page";
+import { InviteForm } from "../../../components/admin/invite-form";
 
-export default reservedPage();
+export default function InvitePage() {
+  return <InviteForm />;
+}

@@ -10,9 +10,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.engine import create_database
-from app.db.features import notifications
+from app.db.features import notifications, users
 from app.db.models import BaselineAccount, BaselineMail, BaselineRecord, BaselineSession
-from app.fixtures.mail import FIXTURE_NOTIFICATION_KEY
+from app.fixtures.invites import FIXTURE_ISSUER, FIXTURE_RECIPIENT
 from app.settings import ConfigurationError, Settings
 
 READER = "reader@lotline.test"
@@ -71,14 +71,16 @@ async def inspect_mail(
                 BaselineMail.recipient,
                 BaselineMail.subject,
                 BaselineMail.body,
-                notifications.c.id.is_not(None).label("is_fixture"),
+                BaselineMail.html_body,
+                (users.c.email == FIXTURE_ISSUER).label("is_fixture"),
             )
             .outerjoin(
                 notifications,
                 (BaselineMail.id == notifications.c.id.cast(String))
                 & (notifications.c.kind == "invite")
-                & (notifications.c.event_key == FIXTURE_NOTIFICATION_KEY),
+                & (BaselineMail.recipient == FIXTURE_RECIPIENT),
             )
+            .outerjoin(users, users.c.id == notifications.c.user_id)
             .order_by(BaselineMail.id)
         )
         messages = []
@@ -88,6 +90,8 @@ async def inspect_mail(
                 "subject": row.subject,
                 "body": row.body,
             }
+            if row.html_body is not None:
+                message["html_body"] = row.html_body
             if row.is_fixture:
                 message["label"] = "Lotline mail fixture"
             messages.append(message)

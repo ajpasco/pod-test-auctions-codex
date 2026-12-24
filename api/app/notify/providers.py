@@ -21,6 +21,7 @@ class Message:
     recipient: str
     subject: str
     body: str
+    html_body: str | None = None
 
 
 class Refused(Exception):
@@ -57,21 +58,21 @@ class Postmark:
         self.sender = sender
 
     async def send(self, identifier: UUID, message: Message) -> str:
+        payload: dict[str, object] = {
+            "From": self.sender,
+            "To": message.recipient,
+            "Subject": message.subject,
+            "TextBody": message.body,
+            "MessageStream": "outbound",
+            "TrackOpens": False,
+            "TrackLinks": "None",
+            "Metadata": {METADATA_KEY: str(identifier)},
+        }
+        if message.html_body is not None:
+            payload["HtmlBody"] = message.html_body
         try:
             async with asyncio.timeout(8):
-                response = await self.client.post(
-                    "/email",
-                    json={
-                        "From": self.sender,
-                        "To": message.recipient,
-                        "Subject": message.subject,
-                        "TextBody": message.body,
-                        "MessageStream": "outbound",
-                        "TrackOpens": False,
-                        "TrackLinks": "None",
-                        "Metadata": {METADATA_KEY: str(identifier)},
-                    },
-                )
+                response = await self.client.post("/email", json=payload)
             # Postmark documents these statuses as request refusals.
             if response.status_code in {401, 413, 415, 422, 429}:
                 raise Refused
@@ -128,6 +129,7 @@ class LocalMail:
                     recipient=message.recipient,
                     subject=message.subject,
                     body=message.body,
+                    html_body=message.html_body,
                 )
                 .on_conflict_do_nothing(index_elements=[BaselineMail.id])
             )

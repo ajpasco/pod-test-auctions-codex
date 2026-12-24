@@ -17,7 +17,7 @@ eval "$(bin/setup env)"
 
 Setup configures the repository hooks, installs from both lockfiles, starts this worktree’s PostgreSQL and migrates it. The seed uses `ADMIN_EMAIL` for the development admin, adds a separate sample reader and creates one sample sent message in the local inbox. Override `ADMIN_EMAIL` in your shell before loading the environment.
 
-With the worker running, queue a sample invitation with `(cd api && uv run python -m app.fixtures.mail)`. Run the `app.seed --mail` command above again after the worker’s next poll and look for `lotline-mail-fixture@lotline.test` with a join link in its message body.
+With the worker running, queue a sample invitation with `(cd api && uv run python -m app.fixtures.mail)`. Run the `app.seed --mail` command above again after the worker’s next poll and look for `lotline-mail-fixture@lotline.test`. Newly delivered invitations include an **Accept invite** link in `html_body` and the same join URL in the plain-text `body`. Rerun the fixture to refresh the sample after the link expires or the local inbox is cleared.
 
 Run each command in a separate terminal after loading `eval "$(bin/setup env)"` in that terminal.
 
@@ -27,7 +27,7 @@ Run each command in a separate terminal after loading `eval "$(bin/setup env)"` 
 npm --prefix web run dev -- --hostname 127.0.0.1 --port "$WEB_PORT"
 ```
 
-Load sign-in accounts with `(cd api && uv run python -m app.fixtures.login)`. At `$APP_HOST/sign-in`, use `ADMIN_EMAIL` or `login-reader@lotline.test` with the local fixture passphrase `local-lotline-passphrase`. Both open Browse and can sign out there. The admin has an Admin link. Use `login-suspended@lotline.test` with the same fixture passphrase to see the suspended account screen. Open `/orders` after signing out to see the sign-in prompt.
+Load sign-in accounts with `(cd api && uv run python -m app.fixtures.login)`. At `$APP_HOST/sign-in`, use `ADMIN_EMAIL` or `login-reader@lotline.test` with the local fixture passphrase `local-lotline-passphrase`. Both open Browse and can sign out there. Under **Admin**, choose **Invite member**, enter a local address such as `newmember@lotline.test` and send the invite. With the worker running, inspect the join link for that address using `app.seed --mail`. Use `login-suspended@lotline.test` with the same fixture passphrase to see the suspended account screen. Open `/orders` after signing out to see the sign-in prompt.
 
 Open `$APP_HOST`. The sample record form checks the current session and keeps the label, display selection and attachment in the browser. Setup also applies the feature and queue schema. Feature fixtures are staged with their owning stories.
 
