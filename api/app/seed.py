@@ -71,6 +71,7 @@ async def inspect_mail(
                 BaselineMail.recipient,
                 BaselineMail.subject,
                 BaselineMail.body,
+                BaselineMail.html_body,
                 (users.c.email == FIXTURE_ISSUER).label("is_fixture"),
             )
             .outerjoin(
@@ -89,6 +90,8 @@ async def inspect_mail(
                 "subject": row.subject,
                 "body": row.body,
             }
+            if row.html_body is not None:
+                message["html_body"] = row.html_body
             if row.is_fixture:
                 message["label"] = "Lotline mail fixture"
             messages.append(message)
