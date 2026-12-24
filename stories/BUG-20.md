@@ -2,7 +2,7 @@
 
 Severity: low
 Category: visual
-Status: open
+Status: fixed
 
 ## Finding
 
@@ -21,3 +21,7 @@ The founder deferred this correction to the frozen mockup. The applicable produc
 ## Acceptance
 
 - At 390 × 844 CSS pixels, keep Create account visibly reachable with the failed form and its validation messages. Preserve typed values as required and let the applicant submit the corrected form.
+
+## Merged product verification
+
+[Independent STR-5 QA](../.pod/reports/STR-5-qa-20261224T164725Z.md) verified Create account stays reachable at 390 × 844 before and after validation. The applicant corrected the form in place with other values preserved. [PR #20](https://github.com/ajpasco/pod-test-auctions-codex/pull/20) merged the product result into foundation.

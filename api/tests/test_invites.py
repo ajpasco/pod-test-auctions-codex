@@ -1,7 +1,6 @@
 import asyncio
 from dataclasses import replace
 from datetime import timedelta
-from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -203,7 +202,7 @@ async def test_csrf_and_invalid_addresses_never_issue_invites(database, create_a
 
 
 async def test_concurrent_replay_and_daily_limit_across_app_instances(
-    database, create_account
+    database, create_account, monkeypatch
 ):
     settings = Settings.load()
     actor, raw = await create_account(admin=True)
@@ -231,18 +230,27 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(
 
     invited, notices, actions = await records(database, actor)
     assert len(invited) == len(notices) == len(actions) == 20
-    provider = LocalMail(database)
-    send = AsyncMock(wraps=provider.send)
-    provider.send = send
-    for notice in notices:
-        await asyncio.gather(
-            deliver_notification(database, settings, provider, notice.id),
-            deliver_notification(database, settings, provider, notice.id),
-        )
-    assert send.await_count == len(notices)
-    assert {call.args[0] for call in send.await_args_list} == {
-        notice.id for notice in notices
-    }
+    sent_ids = []
+    send = LocalMail.send
+
+    async def record_send(provider, identifier, message):
+        sent_ids.append(identifier)
+        return await send(provider, identifier, message)
+
+    monkeypatch.setattr(LocalMail, "send", record_send)
+    deliveries = [
+        deliver_notification(database, settings, LocalMail(database), notice.id)
+        for notice in notices
+    ]
+    await asyncio.gather(
+        *deliveries,
+        *(
+            deliver_notification(database, settings, LocalMail(database), notice.id)
+            for notice in notices
+        ),
+    )
+    assert len(sent_ids) == len(notices)
+    assert set(sent_ids) == {notice.id for notice in notices}
     mail = await inspect_mail(settings, database)
     recipients = [entry["recipient"] for entry in mail]
     assert all(recipients.count(invite.email) == 1 for invite in invited)
