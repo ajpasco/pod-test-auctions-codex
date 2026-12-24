@@ -1,6 +1,7 @@
 import asyncio
 import subprocess
 import sys
+from contextlib import suppress
 from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
@@ -10,8 +11,10 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
+from procrastinate import PsycopgConnector
 from sqlalchemy import String, delete, func, insert, select, update
 
+from app import worker
 from app.db import features as db
 from app.db.engine import create_database
 from app.db.models import BaselineMail
@@ -519,3 +522,59 @@ async def test_lost_acceptance_is_reconciled_once_after_worker_restart(
         ("history", str(identifier)),
         ("history", str(identifier)),
     ]
+
+
+async def test_worker_recovers_after_a_failed_sweep_defer(
+    database, monkeypatch, caplog
+):
+    settings = Settings.load()
+    async with database.begin() as conn:
+        first, _, _ = await outbid(conn)
+
+    execute = PsycopgConnector.execute_query_one_async
+    interrupted = False
+
+    async def interrupt_first_defer(connector, query, **arguments):
+        nonlocal interrupted
+        if "defer_timestamp" in arguments and not interrupted:
+            interrupted = True
+            # Drop only the deferral connection in the isolated PostgreSQL database.
+            return await execute(
+                connector, "SELECT pg_terminate_backend(pg_backend_pid())"
+            )
+        return await execute(connector, query, **arguments)
+
+    sends = []
+    send = providers.LocalMail.send
+
+    async def count_send(provider, identifier, message):
+        sends.append(identifier)
+        return await send(provider, identifier, message)
+
+    monkeypatch.setattr(
+        PsycopgConnector, "execute_query_one_async", interrupt_first_defer
+    )
+    monkeypatch.setattr(providers.LocalMail, "send", count_send)
+    running = asyncio.create_task(worker.run(settings))
+
+    async def wait_until_sent(identifier):
+        async with asyncio.timeout(20):
+            while (await state(database, identifier)).sent_at is None:
+                if running.done():
+                    await running
+                    pytest.fail("Worker exited before delivering queued mail")
+                await asyncio.sleep(0.05)
+
+    try:
+        await wait_until_sent(first)
+        assert interrupted
+        assert "mail_worker_failed" in caplog.text
+        async with database.begin() as conn:
+            second, _, _ = await outbid(conn)
+        await wait_until_sent(second)
+        assert not running.done()
+        assert sends == [first, second]
+    finally:
+        running.cancel()
+        with suppress(asyncio.CancelledError):
+            await running
