@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from time import monotonic
+from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -16,12 +17,49 @@ from app.dependencies import database_for, settings_for
 from app.errors import SAFE_FAILURE
 from app.health import Health, read_health
 from app.monitoring import configure_monitoring, record
+from app.routers import (
+    admin_accounts,
+    admin_audit,
+    admin_invites,
+    admin_listings,
+    admin_ratings,
+    bids,
+    catalog,
+    checkout,
+    confirmation,
+    deletion,
+    join,
+    listings,
+    live,
+    my_bids,
+    notifications,
+    orders,
+    password_reset,
+    position,
+    preferences,
+    profiles,
+    ratings,
+    receipts,
+    seller_listings,
+    sessions,
+    stripe_events,
+    verification,
+    watches,
+)
 from app.routers.example import router
 from app.settings import Settings
 
 
 class AlertProbe(RuntimeError):
     """A local fault used to exercise the sanitized HTTP error boundary."""
+
+
+class LotlineAPI(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        schema = super().openapi()
+        # OpenAPI describes HTTP. Keep the WebSocket contract in a vendor extension.
+        schema["x-websockets"] = live.SOCKET_CONTRACTS
+        return schema
 
 
 class Version(BaseModel):
@@ -44,7 +82,7 @@ def create_app(
             if database is None:
                 await engine.dispose()
 
-    app = FastAPI(
+    app = LotlineAPI(
         title="Lotline API",
         lifespan=lifespan,
         docs_url=None,
@@ -54,6 +92,36 @@ def create_app(
     app.state.settings = settings
     app.state.database = database
     app.include_router(router)
+    for feature in (
+        admin_accounts,
+        admin_audit,
+        admin_invites,
+        admin_listings,
+        admin_ratings,
+        bids,
+        catalog,
+        checkout,
+        confirmation,
+        deletion,
+        join,
+        listings,
+        live,
+        my_bids,
+        notifications,
+        orders,
+        password_reset,
+        position,
+        preferences,
+        profiles,
+        ratings,
+        receipts,
+        seller_listings,
+        sessions,
+        stripe_events,
+        verification,
+        watches,
+    ):
+        app.include_router(feature.router)
 
     @app.middleware("http")
     async def request_metadata(

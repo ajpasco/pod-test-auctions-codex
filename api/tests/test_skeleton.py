@@ -3,14 +3,16 @@ import importlib
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, text
+from sqlalchemy import insert, inspect, text
 from sqlalchemy.exc import DBAPIError
 
+from app.db import features
 from app.db.engine import create_database
 from app.generate_client import generate
 from app.main import create_app
@@ -110,28 +112,89 @@ async def test_feature_revision_round_trip_preserves_baseline(database):
 @pytest.mark.parametrize("verb", ["UPDATE", "DELETE"])
 async def test_postgres_refuses_mutation_of_immutable_evidence(database, table, verb):
     async with database.begin() as conn:
-        # Statement triggers are independent of whether matching history exists.
-        assert table in await conn.run_sync(
-            lambda sync: inspect(sync).get_table_names()
-        )
         statements = {
-            ("bids", "UPDATE"): "UPDATE bids SET id=id WHERE false",
-            ("bids", "DELETE"): "DELETE FROM bids WHERE false",
-            ("log_entries", "UPDATE"): "UPDATE log_entries SET id=id WHERE false",
-            ("log_entries", "DELETE"): "DELETE FROM log_entries WHERE false",
+            ("bids", "UPDATE"): "UPDATE bids SET id=id",
+            ("bids", "DELETE"): "DELETE FROM bids",
+            ("log_entries", "UPDATE"): "UPDATE log_entries SET id=id",
+            ("log_entries", "DELETE"): "DELETE FROM log_entries",
             ("admin_actions", "UPDATE"): "UPDATE admin_actions SET id=id",
             ("admin_actions", "DELETE"): "DELETE FROM admin_actions",
         }
-        if table == "admin_actions":
-            await conn.execute(
-                text("""
-                INSERT INTO admin_actions (id, actor_ref, target_ref, action)
-                VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'fixture')
-            """)
-            )
-        statement = statements[table]
-        with pytest.raises(DBAPIError, match="append-only"):
-            await conn.execute(text(statement))
+        async with conn.begin_nested():
+            if table == "admin_actions":
+                await conn.execute(
+                    insert(features.admin_actions).values(
+                        id=uuid4(),
+                        actor_ref=uuid4(),
+                        target_ref=uuid4(),
+                        action="fixture",
+                    )
+                )
+            else:
+                listing, auction = uuid4(), uuid4()
+                await conn.execute(
+                    insert(features.listings).values(
+                        id=listing,
+                        title="Fixture",
+                        description="Fixture",
+                        category="Design",
+                        location="NY",
+                        condition="Used",
+                        start_price_cents=1000,
+                        status="published",
+                    )
+                )
+                await conn.execute(
+                    insert(features.auctions).values(
+                        id=auction,
+                        listing_id=listing,
+                        status="live",
+                        starts_at=text("now()"),
+                        ends_at=text("now() + interval '1 hour'"),
+                        current_price_cents=1000,
+                        seller_number=0,
+                    )
+                )
+                if table == "bids":
+                    await conn.execute(
+                        insert(features.auction_bidders).values(
+                            id=uuid4(),
+                            auction_id=auction,
+                            bidder_number=1,
+                        )
+                    )
+                    await conn.execute(
+                        insert(features.bids).values(
+                            id=uuid4(),
+                            auction_id=auction,
+                            bidder_number=1,
+                            sequence=1,
+                            client_token=uuid4(),
+                            maximum_cents=1500,
+                            accepted_price_cents=1000,
+                            accepted_at=text("now()"),
+                            end_at_acceptance=text("now() + interval '1 hour'"),
+                            lead_at_acceptance=True,
+                        )
+                    )
+                else:
+                    await conn.execute(
+                        insert(features.log_entries).values(
+                            id=uuid4(),
+                            auction_id=auction,
+                            sequence=1,
+                            occurred_at=text("now()"),
+                            kind="opening",
+                            payload={},
+                            previous_fingerprint="0" * 64,
+                            fingerprint="a" * 64,
+                        )
+                    )
+            with pytest.raises(DBAPIError, match="append-only"):
+                async with conn.begin_nested():
+                    await conn.execute(text(statements[table, verb]))
+        # Roll back the fixture rows as a unit, even after the trigger rejected the statement.
+        await conn.rollback()
 
 
 async def test_retry_and_retention_constraints(database):
@@ -235,7 +298,7 @@ def test_feature_contracts_and_fixtures_are_registered():
     [
         ("GET", "/api/orders/8824b797-169b-406f-80d2-79bff26687a8"),
         ("PATCH", "/api/listings/8824b797-169b-406f-80d2-79bff26687a8"),
-        ("DELETE", "/api/admin/accounts/8824b797-169b-406f-80d2-79bff26687a8"),
+        ("DELETE", "/api/admin/listings/8824b797-169b-406f-80d2-79bff26687a8"),
     ],
 )
 async def test_private_contracts_require_a_session(database, method, path):
@@ -258,7 +321,9 @@ async def test_setup_hooks_and_actual_database_revision(database):
         )
         assert (
             await conn.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0001_features"
+            == ScriptDirectory.from_config(
+                Config(str(API / "alembic.ini"))
+            ).get_current_head()
         )
 
 
