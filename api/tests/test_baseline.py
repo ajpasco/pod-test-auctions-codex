@@ -33,6 +33,7 @@ def production():
             "API_HOST": "https://api.market.com",
             "DATABASE_URL": "postgresql://service@db.internal/lotline",
             "BUILD_SHA": "a" * 40,
+            "WORKER_DEPLOYMENT_ID": "releaseFixture01234567",
             "MAIL_FROM": "notifications@market.com",
             "SUPPORT_EMAIL": "support@market.com",
             "ADMIN_EMAIL": "owner@market.com",
@@ -76,6 +77,9 @@ def test_production_rejects_invalid_alert_email(production, email):
         ("POSTMARK_API_TOKEN", None),
         ("SUPPORT_EMAIL", "broken"),
         ("R2_BUCKET", "market-images"),
+        ("WORKER_DEPLOYMENT_ID", None),
+        ("WORKER_DEPLOYMENT_ID", ""),
+        ("WORKER_DEPLOYMENT_ID", "wrong-length"),
     ],
 )
 def test_production_rejects_other_invalid_settings(production, key, bad):
@@ -141,6 +145,19 @@ async def test_owner_session_scope_cookie_csrf_and_seed():
 
             csrf = (await client.get("/api/session/csrf")).json()["csrf_token"]
             assert (await client.post("/api/session/sign-out")).status_code == 403
+            assert (
+                await client.post(
+                    "/api/session/sign-out", headers={"Origin": settings.app_host}
+                )
+            ).status_code == 403
+            client.cookies.set("lotline_session", owner)
+            assert (
+                await client.post(
+                    "/api/session/sign-out",
+                    headers={"Origin": settings.app_host, "X-CSRF-Token": csrf},
+                )
+            ).status_code == 403
+            client.cookies.set("lotline_session", other)
             assert (
                 await client.post(
                     "/api/session/sign-out",

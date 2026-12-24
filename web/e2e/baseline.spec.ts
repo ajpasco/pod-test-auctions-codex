@@ -35,3 +35,15 @@ test("synthetic web failure returns a safe response", async ({ request }) => {
   expect(await response.json()).toEqual({ detail: "That didn’t go through. Try again." });
   expect(response.headers()["x-request-id"]).toMatch(/^[a-f\d-]{36}$/);
 });
+
+test("same-origin API sign-out preserves CSRF and the session cookie response", async ({ request }) => {
+  const cookie = { Cookie: `lotline_session=${baselineSession()}` };
+  const csrf = await request.get("/api/session/csrf", { headers: cookie });
+  expect(csrf.status()).toBe(200);
+  const response = await request.post("/api/session/sign-out", {
+    headers: { ...cookie, Origin: webSettings().appHost, "X-CSRF-Token": (await csrf.json()).csrf_token },
+  });
+  expect(response.status()).toBe(204);
+  expect(response.headers()["set-cookie"]).toMatch(/lotline_session=.*HttpOnly.*Secure/i);
+  expect((await request.get("/api/example", { headers: cookie })).status()).toBe(401);
+});

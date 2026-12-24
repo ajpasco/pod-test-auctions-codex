@@ -36,6 +36,9 @@ if name == "curl":
     target = args[-1]
     if target.endswith("/healthz"):
         sys.exit(0 if len(list(Path(setting("FAKE_PIDS")).iterdir())) == 3 else 1)
+    if "/api/example?" in target:
+        print(503)
+        sys.exit(0)
     print(500)
 if name in ("uvicorn", "python") or (name == "node" and "start" in args):
     print('{"operation": "alert_probe"}' if name == "uvicorn" else '{"operation":"alert_probe"}', flush=True)
@@ -166,6 +169,23 @@ def test_setup_stops_on_dependency_install_failure(tmp_path, commands, failed_to
     result = run(["bash", "bin/setup"], cwd=tmp_path, env=env)
     assert result.returncode == 9
     assert not any(line.startswith("docker ") for line in log.read_text().splitlines())
+
+
+def test_setup_enables_hooks_installs_dependencies_and_migrates(tmp_path, commands):
+    env, log, _, _ = commands
+    assert run(["git", "init", "-q"], cwd=tmp_path, env=env).returncode == 0
+    write_executable(tmp_path / "bin/setup", (ROOT / "bin/setup").read_text())
+    result = run(["bash", "bin/setup"], cwd=tmp_path, env=env)
+    assert result.returncode == 0, result.stderr
+    hooks = run(["git", "config", "--get", "core.hooksPath"], cwd=tmp_path, env=env)
+    assert hooks.stdout.strip() == "hooks"
+    assert log.read_text().splitlines()[1:] == [
+        "uv python install 3.14",
+        "uv sync --locked",
+        "npm --prefix web ci --no-audit",
+        "docker compose up -d --wait postgres",
+        "uv run alembic upgrade head",
+    ]
 
 
 def test_rules_reject_direct_api_fetches_in_tracked_and_untracked_files(tmp_path):

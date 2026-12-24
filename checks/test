@@ -112,3 +112,15 @@ if grep -Eq 'private-token|private@example\.com|120030' "$log_dir"/*.log; then
     exit 1
 fi
 npm --prefix web run test:e2e
+
+# Exercise the browser-facing API path with its actual upstream offline.
+kill "${pids[0]}"
+wait "${pids[0]}" || true
+unset 'pids[0]'
+outage_status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
+    "$APP_HOST/api/example?token=private-token&email=private%40sample.test")
+if grep -Eq 'private-token|private(%40|@)sample\.test' "$log_dir/web.log"; then
+    printf 'Unexpected private value in web upstream failure logs.\n' >&2
+    exit 1
+fi
+[[ $outage_status == 503 ]] || { printf 'Web did not return 503 for an upstream outage.\n' >&2; exit 1; }

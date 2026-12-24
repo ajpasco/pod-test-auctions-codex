@@ -47,3 +47,36 @@ async def test_candidate_readiness_requires_its_own_release_heartbeat(monkeypatc
         assert await status(old) == 200
     finally:
         await database.dispose()
+
+
+async def test_same_sha_replacement_requires_its_own_heartbeat(monkeypatch):
+    monkeypatch.setenv("BUILD_SHA", token_hex(20))
+    old_deployment_id = token_hex(11)
+    replacement_deployment_id = token_hex(11)
+    monkeypatch.setenv("WORKER_DEPLOYMENT_ID", old_deployment_id)
+    old = Settings.load()
+    monkeypatch.setenv("WORKER_DEPLOYMENT_ID", replacement_deployment_id)
+    replacement = Settings.load()
+    database = create_database(old)
+
+    async def status(settings):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app(settings, database)),
+            base_url="http://localhost",
+        ) as client:
+            response = await client.get("/healthz")
+            assert response.json()["database"] == "ok"
+            assert (await client.get("/version")).json() == {"sha": old.build_sha}
+            return response.status_code
+
+    try:
+        monkeypatch.setenv("WORKER_DEPLOYMENT_ID", old_deployment_id)
+        await heartbeat(database)
+        assert await status(old) == 200
+        assert await status(replacement) == 503
+        monkeypatch.setenv("WORKER_DEPLOYMENT_ID", replacement_deployment_id)
+        await heartbeat(database)
+        assert await status(replacement) == 200
+        assert await status(old) == 200
+    finally:
+        await database.dispose()

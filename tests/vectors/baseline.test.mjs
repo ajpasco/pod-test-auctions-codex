@@ -10,6 +10,11 @@ test("web startup validates production settings and Chromium is the single brows
     import { webSettings, playwrightBrowser } from "./lib/env.ts";
     assert.equal(playwrightBrowser(), "chromium");
     assert.equal(webSettings().alertEmail, "alerts@market.com");
+    const longestLabel = "a".repeat(63);
+    const valid = "alerts@" + longestLabel + ".market.com";
+    assert.equal(webSettings((name) => name === "SENTRY_ALERT_EMAIL" ? valid : process.env[name]).alertEmail, valid);
+    const tooLong = "alerts@market." + longestLabel + "a.com";
+    assert.throws(() => webSettings((name) => name === "SENTRY_ALERT_EMAIL" ? tooLong : process.env[name]), /SENTRY_ALERT_EMAIL/);
     for (const invalid of [undefined, "", " ", "alerts@example.com", "bad@host"]) {
       const read = (name) => name === "SENTRY_ALERT_EMAIL" ? invalid : process.env[name];
       assert.throws(() => webSettings(read), /SENTRY_ALERT_EMAIL/);
