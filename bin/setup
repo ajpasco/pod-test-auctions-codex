@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+cd "$root"
+
+environment() {
+    local mode=$1 worktree_id port database
+    worktree_id=$(printf '%s' "$root" | cksum)
+    worktree_id=${worktree_id%% *}
+    port=${POD_PORT:-$((20000 + worktree_id % 500 * 10))}
+    if [[ ! $port =~ ^[1-9][0-9]{3,4}$ ]] || ((port < 1024 || port + 9 > 65535 ||
+        (port <= 26999 && port + 9 >= 25000) || (port <= 54329 && port + 9 >= 54329))); then
+        printf 'POD_PORT must start a usable block of ten ports outside the reserved ranges.\n' >&2
+        return 1
+    fi
+    database=${POD_DATABASE:-lotline_${worktree_id}}
+    if [[ ! $database =~ ^[a-z][a-z0-9_]{0,49}$ || $database == postgres || $database == template[01] ]]; then
+        printf 'POD_DATABASE must name an isolated database.\n' >&2
+        return 1
+    fi
+    if [[ $mode == development ]]; then
+        database=${database}_dev
+        port=$((port + 5))
+    fi
+    printf 'export %s=%q\n' \
+        APP_ENV "$mode" \
+        COMPOSE_PROJECT_NAME "lotline-${worktree_id}-${mode}" \
+        LOTLINE_DATABASE "$database" LOTLINE_DB_PORT "$port" \
+        WEB_PORT "$((port + 1))" API_PORT "$((port + 2))" \
+        APP_HOST "http://127.0.0.1:$((port + 1))" API_HOST "http://127.0.0.1:$((port + 2))" \
+        DATABASE_URL "postgresql://lotline:lotline@127.0.0.1:$port/$database" \
+        BUILD_SHA "$(git rev-parse HEAD)" ADMIN_EMAIL "${ADMIN_EMAIL:-admin@lotline.test}"
+}
+
+tools() {
+    local cache="$root/.pod/baseline/tools" platform arch version=v24.16.0 archive
+    mkdir -p "$cache"
+    if ! node -e 'process.exit(process.release.lts && Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' 2>/dev/null; then
+        case "$(uname -s)" in
+            Linux) platform=linux ;;
+            Darwin) platform=darwin ;;
+            *) printf 'Install Node.js LTS for this platform.\n' >&2; return 1 ;;
+        esac
+        case "$(uname -m)" in
+            x86_64) arch=x64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) printf 'Install Node.js LTS for this architecture.\n' >&2; return 1 ;;
+        esac
+        archive=node-$version-$platform-$arch
+        if [[ ! -x $cache/$archive/bin/node ]]; then
+            (
+                cd "$cache"
+                curl -fsSLO "https://nodejs.org/dist/$version/$archive.tar.gz"
+                curl -fsSLo "$archive.sha" "https://nodejs.org/dist/$version/SHASUMS256.txt"
+                awk -v archive="$archive.tar.gz" '$2 == archive { print; found=1 } END { exit !found }' "$archive.sha" |
+                    shasum -a 256 -c -
+                tar -xzf "$archive.tar.gz"
+                rm -f "$archive.tar.gz" "$archive.sha"
+            ) >&2
+        fi
+        export PATH="$cache/$archive/bin:$PATH"
+    fi
+    if ! command -v uv >/dev/null; then
+        if [[ ! -x $cache/uv ]]; then
+            curl -fsSL https://astral.sh/uv/0.13.8/install.sh -o "$cache/uv-install.sh"
+            UV_UNMANAGED_INSTALL="$cache" sh "$cache/uv-install.sh" >&2
+            rm -f "$cache/uv-install.sh"
+        fi
+        export PATH="$cache:$PATH"
+    fi
+    (cd api && uv python install 3.14 && uv sync --locked) >&2
+    npm --prefix web ci --no-audit >&2
+    printf 'export PATH=%q\n' "$PATH"
+}
+
+case "${1:-setup}" in
+    tools) tools ;;
+    env)
+        mode=${2:-development}
+        [[ $mode == development || $mode == test ]] || exit 2
+        environment "$mode"
+        ;;
+    setup)
+        if [[ ${APP_ENV:-} == production ]]; then
+            printf 'bin/setup starts an isolated development database.\n' >&2
+            exit 1
+        fi
+        git config core.hooksPath hooks
+        tooling=$(tools)
+        eval "$tooling"
+        settings=$(environment development)
+        eval "$settings"
+        docker compose up -d --wait postgres
+        (cd api && uv run alembic upgrade head)
+        printf 'Load the development environment with: eval "$(bin/setup env)"\n'
+        ;;
+    *) printf 'Usage: bin/setup [setup|tools|env [development|test]]\n' >&2; exit 2 ;;
+esac

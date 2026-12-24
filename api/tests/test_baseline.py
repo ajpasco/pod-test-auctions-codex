@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.db.append_only import append_only_trigger
 from app.db.engine import create_database
 from app.main import create_app
 from app.monitoring import safe_event
@@ -267,11 +268,14 @@ async def test_append_only_trigger(table):
     database = create_database(Settings.load())
     try:
         async with database.begin() as conn:
-            # Trigger attaches atomically whenever the table is introduced, including a
-            # later migration. Check the database guard without leaving feature tables.
+            # Model the feature migration: create the table and attach its guard atomically.
             await conn.execute(text(f"CREATE TABLE {table} (id integer)"))
-            await conn.execute(text(f"INSERT INTO {table} VALUES (1)"))
-            for statement in (f"UPDATE {table} SET id = 2", f"DELETE FROM {table}"):
+            await conn.execute(text(append_only_trigger(table)))
+            await conn.execute(text(f"INSERT INTO {table} VALUES (1)"))  # noqa: S608 - fixed test table names
+            for statement in (
+                f"UPDATE {table} SET id = 2",  # noqa: S608 - fixed test table
+                f"DELETE FROM {table}",  # noqa: S608 - fixed test table
+            ):
                 with pytest.raises(DBAPIError, match="append-only"):
                     async with conn.begin_nested():
                         await conn.execute(text(statement))

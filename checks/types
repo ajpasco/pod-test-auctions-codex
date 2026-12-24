@@ -1,3 +1,11 @@
 #!/usr/bin/env bash
-printf "fill in checks/types\n" >&2
-exit 1
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+tooling=$(bin/setup tools)
+eval "$tooling"
+(
+    cd api
+    uv run mypy --strict app
+    uv run python -m app.generate_client --check ../web/lib/api.ts
+)
+npm --prefix web run typecheck

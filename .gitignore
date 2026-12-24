@@ -1,2 +1,16 @@
 .pod/screenshots/
 .DS_Store
+.env*
+!.env.example
+.pod/baseline/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/

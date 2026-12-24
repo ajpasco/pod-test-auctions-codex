@@ -1,0 +1,14 @@
+:root {
+  color-scheme: light dark;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  margin-inline: auto;
+  max-inline-size: 64rem;
+  padding: 2rem 1rem;
+}
