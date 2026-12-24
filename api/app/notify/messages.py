@@ -15,7 +15,11 @@ from app.notify.providers import Message
 from app.settings import ConfigurationError, Settings, email
 
 ACCOUNT_MESSAGES = {
-    "invite": ("/join", "You’re invited to Lotline", "Accept your Lotline invitation."),
+    "invite": (
+        "/join",
+        "You’re invited to Lotline",
+        "You’ve been invited to join Lotline. This invitation can be used once within seven days.",
+    ),
     "confirmation": (
         "/confirm",
         "Confirm your Lotline email",
