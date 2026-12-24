@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "$0")/.."
+if [[ -x api/.venv/bin/python ]]; then
+    python=api/.venv/bin/python
+else
+    python=python3.14
+fi
+exec "$python" - <<'PY'
+import ast
+import os
+import re
+import subprocess
+from pathlib import Path
+
+paths = subprocess.check_output(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+).split(b"\0")
+failed = False
+
+
+def report(path, line, message):
+    global failed
+    print(f"{path}:{line}: {message}")
+    failed = True
+
+
+def check_pattern(path, source, pattern, message, flags=0):
+    for match in re.finditer(pattern, source, flags):
+        report(path, source.count("\n", 0, match.start()) + 1, message)
+
+
+def review_python(path, source):
+    if path != "api/app/settings.py":
+        check_pattern(path, source, r"\bos\s*\.\s*(?:environ|getenv)\b", "Read settings in app/settings.py")
+        check_pattern(path, source, r"\bfrom\s+os\s+import\s+.*\b(?:environ|getenv)\b", "Read settings in app/settings.py")
+    if path.startswith("api/app/auctions/"):
+        check_pattern(path, source, r"\bdatetime\s*\.\s*(?:now|utcnow)\s*\(", "Use the database clock")
+    if path.startswith("api/app/routers/"):
+        check_pattern(path, source, r"(?m)^\s*(?:from|import)\s+postmark\b", "Queue mail outside routers")
+    if path.startswith("api/app/"):
+        check_pattern(
+            path, source,
+            r"\b(?:UPDATE|DELETE\s+FROM)\s+(?:log_entries|admin_actions)\b|"
+            r"\b(?:LogEntry|AdminAction)\s*\.\s*delete\s*\(|"
+            r"\bdelete\s*\(\s*(?:LogEntry|AdminAction)\b",
+            "Keep logs and admin actions append-only", re.I,
+        )
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.ExceptHandler) and (
+                node.type is None
+                or isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"}
+            ):
+                report(path, node.lineno, "Handle named failures")
+    if "/db/" in path or "/alembic/" in path:
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Assign):
+                cents = any(isinstance(name, ast.Name) and name.id.endswith("_cents") for name in node.targets)
+                expressions = ast.walk(node.value) if cents else ()
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id.endswith("_cents"):
+                expressions = ast.walk(node.value) if node.value else ()
+            elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and (
+                isinstance(node.args[0].value, str) and node.args[0].value.endswith("_cents")
+            ):
+                expressions = ast.walk(node)
+            else:
+                continue
+            if any(
+                isinstance(item, ast.Name) and item.id in {"Float", "Numeric"}
+                or isinstance(item, ast.Attribute) and item.attr in {"Float", "Numeric"}
+                for item in expressions
+            ):
+                report(path, node.lineno, "Store cents as BigInteger")
+
+
+def review_web(path, source):
+    if path != "web/lib/api.ts":
+        check_pattern(
+            path, source,
+            r"\bfetch\s*\([^;]*?[\x27\x22\x60]"
+            r"(?:(?:[a-zA-Z][\w+.-]*:)?//[^/\s\x27\x22\x60]+|\$\{[^}\n]+\})?/api/",
+            "Use the generated API client",
+        )
+    if path != "web/lib/live.ts":
+        check_pattern(path, source, r"\bnew\s+WebSocket\s*\(", "Open sockets in lib/live.ts")
+    if path != "web/lib/format.ts":
+        check_pattern(path, source, r"\bIntl\s*\.\s*(?:NumberFormat|DateTimeFormat)|\.\s*toFixed\s*\(", "Format in lib/format.ts")
+    if path not in {"web/next.config.ts", "web/lib/env.ts"}:
+        check_pattern(path, source, r"\bprocess\s*(?:\.\s*env\b|\[\s*[\"\x27]env[\"\x27]\s*\])", "Read settings in lib/env.ts")
+
+
+for entry in sorted(set(paths) - {b""}):
+    path = os.fsdecode(entry)
+    source = Path(path)
+    if not source.is_file():
+        continue
+    if path.startswith("api/") and source.suffix == ".py":
+        review_python(path, source.read_text())
+    if path.startswith("web/") and source.suffix in {".ts", ".tsx", ".js", ".mjs", ".jsx", ".cjs"}:
+        review_web(path, source.read_text())
+
+raise SystemExit(int(failed))
+PY

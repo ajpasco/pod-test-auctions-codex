@@ -1,3 +1,126 @@
 #!/usr/bin/env bash
-printf "fill in checks/test\n" >&2
-exit 1
+set -euo pipefail
+
+cd -- "$(dirname -- "$0")/.."
+root=$(pwd -P)
+if [[ ${APP_ENV:-} == production ]]; then
+    printf 'checks/test requires an isolated test environment.\n' >&2
+    exit 1
+fi
+choice=$(sed -n 's/^Full tests on: //p' docs/spec.md)
+case "$choice" in
+    GitHub|"this computer") ;;
+    *) printf 'Invalid Full tests on: setting in docs/spec.md.\n' >&2; exit 1 ;;
+esac
+tooling=$(bin/setup tools)
+eval "$tooling"
+settings=$(bin/setup env test)
+eval "$settings"
+export NEXT_TELEMETRY_DISABLED=1
+
+log_dir=$(mktemp -d)
+pids=()
+database_started=no
+cleanup() {
+    local status=$? pid
+    trap - EXIT
+    for pid in ${pids[@]+"${pids[@]}"}; do
+        kill "$pid" 2>/dev/null || true
+    done
+    for pid in ${pids[@]+"${pids[@]}"}; do
+        wait "$pid" 2>/dev/null || true
+    done
+    if [[ $database_started == yes ]]; then
+        docker compose down --volumes --remove-orphans || { if ((status == 0)); then status=1; fi; }
+    fi
+    if ((status != 0)); then
+        for file in "$log_dir"/*.log; do
+            [[ -f $file ]] && { printf '\n%s\n' "$file" >&2; tail -60 "$file" >&2; }
+        done
+    fi
+    rm -rf -- "$log_dir"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+database_started=yes
+docker compose down --volumes --remove-orphans
+docker compose up -d --wait postgres
+(
+    cd api
+    uv run alembic upgrade head
+    uv run alembic downgrade base
+    uv run alembic upgrade head
+    uv run pytest
+)
+node --test "tools/verifier/**/*.test.mjs" "tests/vectors/**/*.test.mjs"
+npm --prefix web run build
+
+if [[ ${GITHUB_ACTIONS:-} == true && $choice == 'this computer' ]]; then
+    printf '%s\n' 'Slow tests skipped on GitHub; they run on this computer before each merge.'
+    exit 0
+fi
+
+if [[ $(uname -s) == Linux ]]; then
+    (cd web && ./node_modules/.bin/playwright install --with-deps chromium)
+else
+    (cd web && ./node_modules/.bin/playwright install chromium)
+fi
+(cd api && uv run python -m app.seed)
+BASELINE_SESSION=$(cd api && uv run python -m app.seed --session)
+export BASELINE_SESSION
+(
+    cd api
+    exec "$root/api/.venv/bin/uvicorn" app.main:app --port "$API_PORT" --no-access-log
+) >"$log_dir/api.log" 2>&1 &
+pids+=("$!")
+(
+    cd api
+    exec "$root/api/.venv/bin/python" -m app.worker
+) >"$log_dir/worker.log" 2>&1 &
+pids+=("$!")
+(
+    cd web
+    exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$WEB_PORT"
+) >"$log_dir/web.log" 2>&1 &
+pids+=("$!")
+
+ready=no
+for ((attempt=0; attempt<60; attempt++)); do
+    if curl -fsS --max-time 2 "$API_HOST/healthz" >/dev/null 2>&1 &&
+        curl -fsS --max-time 2 "$APP_HOST/healthz" >/dev/null 2>&1; then
+        ready=yes
+        break
+    fi
+    for pid in ${pids[@]+"${pids[@]}"}; do
+        kill -0 "$pid" 2>/dev/null || exit 1
+    done
+    sleep 1
+done
+[[ $ready == yes ]] || { printf 'Web or API readiness timed out.\n' >&2; exit 1; }
+
+[[ $(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$APP_HOST/__local/error?token=private-token") == 500 ]]
+[[ $(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$API_HOST/__local/error?token=private-token") == 500 ]]
+(cd api && uv run python -m app.worker --probe-error) >"$log_dir/worker-probe.log" 2>&1
+grep -q '"operation":"alert_probe"' "$log_dir/web.log"
+grep -q '"operation": "alert_probe"' "$log_dir/api.log"
+grep -q '"service": "worker".*"operation": "alert_probe"' "$log_dir/worker-probe.log"
+if grep -Eq 'private-token|private@example\.com|120030' "$log_dir"/*.log; then
+    printf 'Unexpected private value in a process log.\n' >&2
+    exit 1
+fi
+npm --prefix web run test:e2e
+
+# Exercise the browser-facing API path with its actual upstream offline.
+kill "${pids[0]}"
+wait "${pids[0]}" || true
+unset 'pids[0]'
+outage_status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
+    "$APP_HOST/api/example?token=private-token&email=private%40sample.test")
+if grep -Eq 'private-token|private(%40|@)sample\.test' "$log_dir/web.log"; then
+    printf 'Unexpected private value in web upstream failure logs.\n' >&2
+    exit 1
+fi
+[[ $outage_status == 503 ]] || { printf 'Web did not return 503 for an upstream outage.\n' >&2; exit 1; }

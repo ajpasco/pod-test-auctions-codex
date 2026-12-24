@@ -1,0 +1,29 @@
+# STR-24: Rate the other party after payment
+Requirements: REQ-8, REQ-9, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/ratings.py api/app/routers/profiles.py api/app/ratings/submit.py api/app/ratings/privacy.py api/app/ratings/public_profile.py api/app/fixtures/ratings.py api/tests/test_ratings.py web/app/(account)/orders/** web/app/(public)/profiles/** web/components/profile/ratings.tsx web/components/orders/rating-form.tsx web/lib/api.ts web/e2e/ratings.spec.ts
+
+## What
+
+- After payment each party can give the other one permanent 1–5 star rating with an optional plain-text comment up to 500 characters. Show confirmation and preserve fields for correction.
+- Reject a comment linking a bidder or pseudonym to a lot or an account. Show the documented prompt and let the user retry or submit stars alone.
+- Public profiles show the visible average, count and latest 20 visible comments without links to pseudonyms or private orders.
+- Mockup screens include [rate seller](../docs/mockup.html#rate-seller), [rate buyer](../docs/mockup.html#rate-buyer), [rating error](../docs/mockup.html#rating-error), [rating private comment](../docs/mockup.html#rating-private-comment), [rated](../docs/mockup.html#rated), [profile](../docs/mockup.html#profile).
+
+## Out of scope
+
+Removing ratings as an admin and delaying deletion for optional ratings.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Paid parties each rate once | works | Show confirmation and update the correct public aggregates. |
+| Unpaid, unrelated, duplicate, bad stars, too-long or identifying comment | fails properly | Refuse the prohibited write, preserve input and allow retry or stars alone as appropriate. |
+| Two tab submits and more than 20 visible comments | edge | Keep one rating per party and show accurate count and average with only the latest 20. |
+| Ratings validation, permanence and discreet retry | fails properly | Empty, fractional, zero or six stars show “Choose 1–5 stars.” A 501-character comment shows “Enter up to 500 characters.” Allow 1 and 5 stars and an absent or 500-character plain-text comment. Reject bidder name/lot associations, receipt codes and pseudonym-account links with “Remove bidder names, receipt codes and details that identify a bidder in an auction.” Keep the draft private and allow correction or stars alone. A member cannot change or remove an accepted rating. |
+
+## Notes
+
+Needs STR-1 and STR-23.

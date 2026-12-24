@@ -1,0 +1,36 @@
+# STR-27: Collect the published launch proofs
+Requirements: REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-7, REQ-8, REQ-9, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14
+Visible: no
+Product: no
+Files: README.md docs/runbooks/launch.md docs/runbooks/operations.md docs/proofs/** bin/backup bin/restore bin/deployed-commit bin/live-check load/** tests/proofs/**
+
+## What
+
+- An operator can run the PRD’s published proof matrix against isolated data. Publish the pod-works scorecard, cost, pull requests, proof scripts and results, including failures.
+- Record measured page and bid latency, search at 100,000 listings and live update latency under 1,000 viewers and 50 bids per second. Exercise the distinct 200-bid last-second rush and restart across close.
+- Prove restore from the nightly backup, rollback within ten minutes without losing accepted bids, zero high-severity scan findings and alert delivery to the monitored inbox within five minutes. Document daily backup, pre-launch and monthly restore, separate staging and production and the 99.5% monthly uptime target.
+- Use hosted test cards and authorized provider access to verify both near-ceiling and exact-ceiling amounts and whether the signed success timestamp establishes confirmation time. Record incompatibility or ambiguity for the founder. Require zero failed proofs, verification of every closed lot and one invited live event before launch.
+
+## Out of scope
+
+Selecting or provisioning a host, launching without approval, and changing approved pricing or payment rules.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Run the published proof matrix and invited event | works | All named PRD proofs carry reproducible inputs, commands and recorded outcomes. Every closed log verifies. |
+| Load and healthy deployment rehearsal | works | Page p95 ≤ 2 s, bid p95 ≤ 500 ms, search p95 ≤ 1 s and live update delay ≤ 1 s, with every accepted bid preserved. |
+| Cross-account permission proof | fails properly | With two controlled accounts, check public listing reads against unauthorized listing edits and cancellations, and exercise direct reads and writes against the other party’s order, email and settings. Public listings remain readable. Every private read and unauthorized write is refused with no other-account data or mutation. |
+| Scan finding, provider incompatibility, alert failure or failed recovery | fails properly | Record the actual failure and hold launch. Escalate any payment boundary ambiguity or incompatibility to the founder. |
+| Actual winning prices $999,999.99 and $1,000,000.00 | edge | Use two equal maxima per lot. Expect 99,999,999 and 100,000,000 cents respectively in one charge each, a 5,000,000-cent fee and seller amounts of 94,999,999 and 95,000,000 cents. Record whether the provider supports both amounts through actual hosted test cards. |
+| Rollback and restore in isolation | edge | Restore matching keys and referenced photos, disable outbound actions during restore, reconcile deletions and verify every closed log. Roll back binaries against compatible schema without rewinding accepted bids. |
+| Actual provider confirmation timestamp | edge | On separate test orders use provider confirmation evidence just before, at and just after the cutoff, including fractional creation and renewed Checkout. Delay delivery past expiry. Only the timely confirmation corrects to Paid once. Compare signed event creation with authoritative provider confirmation and record each separately from arrival. If the distinction cannot be established, escalate and hold launch. |
+| Restore, rollback and no-downtime deployment evidence | works | Restore the previous night’s private backup to isolated data with outbound actions disabled and check every closed log. Perform the compatible migration and rolling handoff with old processes available through readiness, heartbeat and socket catch-up. Roll back a deliberately broken release within ten minutes and compare accepted bids and recorded results before and after. |
+| Alert delivery and uptime evidence | works | Trigger distinct synthetic errors from web, API and worker. The monitored team inbox gets all three within five minutes. Document repeat checks after routing changes, monthly restore and health monitoring for the 99.5% monthly uptime target. |
+
+## Notes
+
+Needs STR-0, STR-6, STR-7, STR-10, STR-11, STR-12, STR-15, STR-16, STR-17, STR-18, STR-20, STR-21, STR-22, STR-23, STR-25 and STR-26.
+
+Reuse the feature proof scripts and integrated surfaces for [the full published matrix](../docs/prd.md#published-proof-tests), including all acceptance examples in Mockup handoff. Use the full `checks/test` regression on GitHub, including account recovery. Run provider, load, recovery and rollback proofs separately. Use founder-authorized environments and accounts for external proofs and the invited event. The exact-ceiling checkout and provider confirmation-clock semantics are unproven as of planning.

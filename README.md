@@ -1,0 +1,46 @@
+# Lotline
+
+Lotline is an invite-only US auction site for collectors and independent sellers. Visitors can browse public listings and audit closed auctions. Invited members can bid and sell. This foundation includes a private sample record that exercises the same web, API and PostgreSQL path.
+
+## Local setup
+
+Install Git, Docker with Compose v2, a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
+
+Run setup and seed from the repository root.
+
+```sh
+bin/setup
+eval "$(bin/setup env)"
+(cd api && uv run python -m app.seed)
+(cd api && uv run python -m app.seed --mail)
+```
+
+Setup configures the repository hooks, installs from both lockfiles, starts this worktree’s PostgreSQL and migrates it. The seed uses `ADMIN_EMAIL` for the development admin, adds a separate sample reader and creates one sample sent message in the local inbox. Override `ADMIN_EMAIL` in your shell before loading the environment.
+
+Run each command in a separate terminal after loading `eval "$(bin/setup env)"` in that terminal.
+
+```sh
+(cd api && uv run uvicorn app.main:app --host 127.0.0.1 --port "$API_PORT" --no-access-log)
+(cd api && uv run python -m app.worker)
+npm --prefix web run dev -- --hostname 127.0.0.1 --port "$WEB_PORT"
+```
+
+Open `$APP_HOST`. To view the private worked example, issue a development session with `(cd api && uv run python -m app.seed --session)` and set the returned value as the `lotline_session` cookie for the local web origin in browser devtools. Keep that value local. To read the other sample account, pass `reader@lotline.test` to `--session`. Use `docker compose down` from a shell with the environment loaded to stop the local database. Add `--volumes` only to discard its sample data.
+
+`bin/setup env` derives a port block, project name and database from the absolute worktree path. An orchestrator can reserve a block with `POD_PORT` and a test database with `POD_DATABASE`. Development uses the second half of the block and a separate database and volume. Ports 54329 and 25000–26999 are reserved. If the default block is already in use, supply a free block for this worktree. Both apps and the worker require an explicit `APP_ENV`. Local setup exports it along with `APP_HOST`, `API_HOST`, `DATABASE_URL`, `BUILD_SHA`, `WEB_PORT` and `API_PORT`. `PLAYWRIGHT_BROWSER` defaults to `chromium`. The full suite creates its own `BASELINE_SESSION`.
+
+## Checks
+
+```sh
+checks/test
+checks/lint
+checks/types
+```
+
+Run from the root. The regression resets the isolated test database, exercises the migration round trip, runs Python and Node contracts, builds the web app and runs Chromium against the API, worker and built web app. The current `Full tests on:` choice in `docs/spec.md` runs the full suite on GitHub. The kit also checks secrets and locks earlier tests in pull requests.
+
+After API changes, regenerate the typed web client with `(cd api && uv run python -m app.generate_client ../web/lib/api.ts)`.
+
+## Founder-managed release
+
+The founder operates staging and production. Stamp the candidate Python artifact and build the web app from the same approved commit. Set a fresh `WORKER_DEPLOYMENT_ID` on the candidate API and worker for each production rollout so readiness confirms the replacement worker, including when the commit SHA matches a previous deployment. See the [launch runbook](docs/runbooks/launch.md) for production settings, initial admin, release preparation and five-minute alert verification. The [operations runbook](docs/runbooks/operations.md) covers health, private R2 backup, restore and rollback. The release launcher’s deployment checks are disabled by the current release configuration.

@@ -1,0 +1,29 @@
+# STR-25: Remove an abusive rating with an audit record
+Requirements: REQ-9, REQ-11, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/admin_ratings.py api/app/admin/ratings.py api/app/ratings/public_profile.py api/app/fixtures/admin_ratings.py api/tests/test_admin_ratings.py web/app/admin/ratings/** web/components/admin/remove-rating.tsx web/components/profile/ratings.tsx web/lib/api.ts web/e2e/admin-ratings.spec.ts
+
+## What
+
+- An admin sees the selected rating’s identifier, rater, rated account, date, stars and exact comment, where supplied, before removal.
+- Removing the rating updates the public average, count and comment list and appends the administrative action. This is also the path for an existing comment that identifies an auction bidder.
+- An unavailable or already-removed rating has a clear outcome. Restricted details stay in Admin.
+- Mockup screens include [admin rating](../docs/mockup.html#admin-rating), [admin audit](../docs/mockup.html#admin-audit), [profile](../docs/mockup.html#profile), [rating private comment](../docs/mockup.html#rating-private-comment).
+
+## Out of scope
+
+Member edits, member deletion of ratings and any changing of bids.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Remove the selected abusive rating | works | Private preview identifies it precisely, the public aggregates exclude it and one audit entry is saved. |
+| Non-admin attempt or unavailable record | fails properly | Return the authorized refusal or unavailable state without exposing the restricted preview. |
+| Concurrent removals and mixed public evidence | edge | Only one removal is recorded. Profiles, public logs, downloads and emails together disclose no bidder identity link through the moderated material. |
+| Moderation preview and public recalculation | works | Before removal show the exact rating ID, rater, rated account, date, stars and supplied comment. Remove the identifying rating and verify the recomputed public average, count and latest 20 visible comments, plus a single audit record. Public profile links and metadata do not disclose the bidder/lot association. |
+
+## Notes
+
+Needs STR-1, STR-18 and STR-24.
