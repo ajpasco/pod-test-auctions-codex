@@ -41,7 +41,6 @@ environment() {
         BUILD_SHA "$(git rev-parse HEAD)" ADMIN_EMAIL "${ADMIN_EMAIL:-admin@lotline.test}"
 }
 
-
 test_stack() {
     local action=$1 mode=$2 settings volume volumes ownership=
     local -a compose
@@ -49,12 +48,15 @@ test_stack() {
     settings=$(environment "$mode")
     eval "$settings"
     volume=${COMPOSE_PROJECT_NAME}_postgres
+    export LOTLINE_DB_NETWORK_MODE=bridge
     # Use the checked-in stack regardless of inherited Compose files or overrides.
     compose=(docker compose --env-file /dev/null -f "$root/compose.yaml"
         --project-directory "$root" -p "$COMPOSE_PROJECT_NAME")
     volumes=$(docker volume ls --format '{{.Name}}')
     if grep -Fxq "$volume" <<<"$volumes"; then
-        ownership=$(docker volume inspect --format             '{{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.volume"}} {{index .Labels "io.lotline.disposable-project"}}'             "$volume")
+        ownership=$(docker volume inspect --format \
+            '{{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.volume"}} {{index .Labels "io.lotline.disposable-project"}}' \
+            "$volume")
         if [[ $ownership != "$COMPOSE_PROJECT_NAME postgres $LOTLINE_TEST_DATABASE_ID" ]]; then
             printf 'Refusing to use or remove unverified test volume %s.\n' "$volume" >&2
             return 1
@@ -137,7 +139,7 @@ case "${1:-setup}" in
             docker compose up -d --wait postgres
         fi
         (cd api && uv run alembic upgrade head)
-        printf 'Load the development environment with: eval "$(bin/setup env)"\n'
+        printf 'Load the development environment with: eval "$(bin/setup env %s)"\n' "$mode"
         ;;
     *) printf 'Usage: bin/setup [setup [test-development]|tools|env [development|test|test-development]|test-up|test-down]\n' >&2; exit 2 ;;
 esac

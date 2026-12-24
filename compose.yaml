@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:18.7
+    network_mode: ${LOTLINE_DB_NETWORK_MODE:-}
     environment:
       POSTGRES_USER: lotline
       POSTGRES_PASSWORD: lotline
