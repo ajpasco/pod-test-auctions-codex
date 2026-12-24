@@ -323,7 +323,7 @@ async def test_setup_hooks_and_actual_database_revision(database):
         )
         assert (
             await conn.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0001_features"
+            == "0002_mail_delivery"
         )
 
 
