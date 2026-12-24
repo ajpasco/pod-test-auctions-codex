@@ -21,6 +21,7 @@ export NEXT_TELEMETRY_DISABLED=1
 log_dir=$(mktemp -d)
 pids=()
 database_started=no
+development_started=no
 cleanup() {
     local status=$? pid
     trap - EXIT
@@ -31,7 +32,10 @@ cleanup() {
         wait "$pid" 2>/dev/null || true
     done
     if [[ $database_started == yes ]]; then
-        docker compose down --volumes --remove-orphans || { if ((status == 0)); then status=1; fi; }
+        bin/setup test-down || { if ((status == 0)); then status=1; fi; }
+    fi
+    if [[ $development_started == yes ]]; then
+        bin/setup test-down test-development || { if ((status == 0)); then status=1; fi; }
     fi
     if ((status != 0)); then
         for file in "$log_dir"/*.log; do
@@ -45,9 +49,21 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+development_started=yes
+bin/setup test-down test-development
+bin/setup setup test-development
+(
+    settings=$(bin/setup env test-development)
+    eval "$settings"
+    cd api
+    uv run pytest tests/test_skeleton.py::test_setup_hooks_and_actual_database_revision
+)
+bin/setup test-down test-development
+development_started=no
+
 database_started=yes
-docker compose down --volumes --remove-orphans
-docker compose up -d --wait postgres
+bin/setup test-down
+bin/setup test-up
 (
     cd api
     uv run alembic upgrade head

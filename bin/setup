@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 cd "$root"
 
 environment() {
-    local mode=$1 worktree_id port database test_database_id=
+    local mode=$1 worktree_id port database project app_env=$1 test_database_id=
     worktree_id=$(printf '%s' "$root" | cksum)
     worktree_id=${worktree_id%% *}
     port=${POD_PORT:-$((20000 + worktree_id % 500 * 10))}
@@ -19,21 +19,55 @@ environment() {
         printf 'POD_DATABASE must name an isolated database.\n' >&2
         return 1
     fi
-    if [[ $mode == development ]]; then
+    if [[ $mode == development || $mode == test-development ]]; then
+        app_env=development
         database=${database}_dev
         port=$((port + 5))
-    else
-        test_database_id=lotline-${worktree_id}-test
+    fi
+    project=lotline-${worktree_id}-${mode}
+    if [[ $mode != development ]]; then
+        test_database_id=$(printf '%s' "$root" | shasum -a 256)
+        test_database_id=lotline-${test_database_id%% *}-${mode}
+        project=$test_database_id
     fi
     printf 'export %s=%q\n' \
-        APP_ENV "$mode" \
-        COMPOSE_PROJECT_NAME "lotline-${worktree_id}-${mode}" \
+        APP_ENV "$app_env" \
+        COMPOSE_PROJECT_NAME "$project" \
         LOTLINE_DATABASE "$database" LOTLINE_DB_PORT "$port" \
         LOTLINE_TEST_DATABASE_ID "$test_database_id" \
         WEB_PORT "$((port + 1))" API_PORT "$((port + 2))" \
         APP_HOST "http://127.0.0.1:$((port + 1))" API_HOST "http://127.0.0.1:$((port + 2))" \
         DATABASE_URL "postgresql://lotline:lotline@127.0.0.1:$port/$database" \
         BUILD_SHA "$(git rev-parse HEAD)" ADMIN_EMAIL "${ADMIN_EMAIL:-admin@lotline.test}"
+}
+
+
+test_stack() {
+    local action=$1 mode=$2 settings volume volumes ownership=
+    local -a compose
+    [[ $mode == test || $mode == test-development ]] || return 2
+    settings=$(environment "$mode")
+    eval "$settings"
+    volume=${COMPOSE_PROJECT_NAME}_postgres
+    # Use the checked-in stack regardless of inherited Compose files or overrides.
+    compose=(docker compose --env-file /dev/null -f "$root/compose.yaml"
+        --project-directory "$root" -p "$COMPOSE_PROJECT_NAME")
+    volumes=$(docker volume ls --format '{{.Name}}')
+    if grep -Fxq "$volume" <<<"$volumes"; then
+        ownership=$(docker volume inspect --format             '{{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.volume"}} {{index .Labels "io.lotline.disposable-project"}}'             "$volume")
+        if [[ $ownership != "$COMPOSE_PROJECT_NAME postgres $LOTLINE_TEST_DATABASE_ID" ]]; then
+            printf 'Refusing to use or remove unverified test volume %s.\n' "$volume" >&2
+            return 1
+        fi
+    fi
+    if [[ $action == test-up ]]; then
+        "${compose[@]}" up -d --wait postgres
+    else
+        "${compose[@]}" down
+        if [[ -n $ownership ]]; then
+            docker volume rm "$volume"
+        fi
+    fi
 }
 
 tools() {
@@ -81,9 +115,10 @@ case "${1:-setup}" in
     tools) tools ;;
     env)
         mode=${2:-development}
-        [[ $mode == development || $mode == test ]] || exit 2
+        [[ $mode == development || $mode == test || $mode == test-development ]] || exit 2
         environment "$mode"
         ;;
+    test-up|test-down) test_stack "$1" "${2:-test}" ;;
     setup)
         if [[ ${APP_ENV:-} == production ]]; then
             printf 'bin/setup starts an isolated development database.\n' >&2
@@ -92,11 +127,17 @@ case "${1:-setup}" in
         git config core.hooksPath hooks
         tooling=$("$root/bin/setup" tools)
         eval "$tooling"
-        settings=$(environment development)
+        mode=${2:-development}
+        [[ $mode == development || $mode == test-development ]] || exit 2
+        settings=$(environment "$mode")
         eval "$settings"
-        docker compose up -d --wait postgres
+        if [[ $mode == test-development ]]; then
+            test_stack test-up "$mode"
+        else
+            docker compose up -d --wait postgres
+        fi
         (cd api && uv run alembic upgrade head)
         printf 'Load the development environment with: eval "$(bin/setup env)"\n'
         ;;
-    *) printf 'Usage: bin/setup [setup|tools|env [development|test]]\n' >&2; exit 2 ;;
+    *) printf 'Usage: bin/setup [setup [test-development]|tools|env [development|test|test-development]|test-up|test-down]\n' >&2; exit 2 ;;
 esac

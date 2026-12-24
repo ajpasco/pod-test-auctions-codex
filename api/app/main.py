@@ -1,12 +1,14 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from time import monotonic
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
+from psycopg import AsyncConnection
+from psycopg.rows import TupleRow
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -214,7 +216,10 @@ def create_app(
         try:
             target = TestDatabase.load(configured)
             async with database_for(request).connect() as connection:
-                return await target.verify(connection)
+                raw = await connection.get_raw_connection()
+                return await target.verify(
+                    cast(AsyncConnection[TupleRow], raw.driver_connection)
+                )
         except ConfigurationError, SQLAlchemyError:
             raise HTTPException(503, "Test database unavailable") from None
 

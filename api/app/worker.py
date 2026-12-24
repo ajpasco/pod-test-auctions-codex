@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database, database_url
+from app.db.isolation import TestDatabase, guarded
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
 from app.monitoring import configure_monitoring, record
@@ -106,9 +107,16 @@ def mail_queue_conninfo(settings: Settings) -> str:
 
 
 async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> None:
-    app = procrastinate.App(
-        connector=procrastinate.PsycopgConnector(conninfo=conninfo),
-    )
+    if guarded(settings):
+        target = TestDatabase.load(settings)
+        connector = procrastinate.PsycopgConnector(
+            conninfo=conninfo,
+            kwargs={"hostaddr": "127.0.0.1"},
+            configure=target.verify_new_connection,
+        )
+    else:
+        connector = procrastinate.PsycopgConnector(conninfo=conninfo)
+    app = procrastinate.App(connector=connector)
     async with mail_provider(settings, database) as provider:
 
         async def process_mail(timestamp: int) -> None:

@@ -20,6 +20,8 @@ services:
       - postgres:/var/lib/postgresql
 volumes:
   postgres:
+    labels:
+      io.lotline.disposable-project: ${LOTLINE_TEST_DATABASE_ID:-}
 
 configs:
   database_identity:
