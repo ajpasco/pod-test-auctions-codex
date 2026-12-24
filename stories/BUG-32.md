@@ -20,3 +20,5 @@ The web validator accepts an all-numeric top-level domain. It can let an operato
 Owning step is STR-0 production settings validation, before the operator enables alert routing.
 
 Reproduced the web/API rejection mismatch for an invalid numeric top-level domain using synthetic settings. The founder rated the current configuration medium. [STR-0 independent QA](../.pod/reports/STR-0-qa-20261224T041850Z.md)
+
+The [STR-0-only batch QA](../.pod/reports/lotline-run2-baseline-qa-20261224T154415Z.md) reproduced the numeric-domain mismatch with a synthetic value. The API refused it and the web accepted it.
