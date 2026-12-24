@@ -26,7 +26,7 @@ INVALID_EMAIL = "Enter a valid email address."
 
 
 @pytest_asyncio.fixture
-async def database():
+async def database(isolated_database):
     engine = create_database(Settings.load())
     try:
         yield engine

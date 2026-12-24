@@ -34,7 +34,7 @@ API = Path(__file__).resolve().parents[1]
 
 
 @pytest_asyncio.fixture
-async def database(monkeypatch):
+async def database(monkeypatch, isolated_database):
     monkeypatch.setattr(logger, "propagate", True)
     engine = create_database(Settings.load())
     try:

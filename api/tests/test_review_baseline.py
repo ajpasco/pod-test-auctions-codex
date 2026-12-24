@@ -22,6 +22,7 @@ async def test_api_startup_rejects_missing_or_blank_mode(monkeypatch, mode):
             pytest.fail("API accepted an implicit environment")
 
 
+@pytest.mark.usefixtures("isolated_database")
 async def test_candidate_readiness_requires_its_own_release_heartbeat(monkeypatch):
     monkeypatch.setenv("BUILD_SHA", token_hex(20))
     old = Settings.load()
@@ -49,6 +50,7 @@ async def test_candidate_readiness_requires_its_own_release_heartbeat(monkeypatc
         await database.dispose()
 
 
+@pytest.mark.usefixtures("isolated_database")
 async def test_same_sha_replacement_requires_its_own_heartbeat(monkeypatch):
     monkeypatch.setenv("BUILD_SHA", token_hex(20))
     old_deployment_id = token_hex(11)

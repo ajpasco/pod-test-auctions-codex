@@ -29,7 +29,7 @@ ORDER = "/api/orders/8824b797-169b-406f-80d2-79bff26687a8"
 
 
 @pytest.fixture
-async def service():
+async def service(isolated_database):
     settings = Settings.load()
     database = create_database(settings)
     app = create_app(settings, database)

@@ -59,7 +59,7 @@ TABLES = {
 
 
 @pytest.fixture
-async def database():
+async def database(isolated_database):
     engine = create_database(Settings.load())
     try:
         yield engine
