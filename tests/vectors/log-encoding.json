@@ -1,0 +1,16 @@
+{
+  "event": {
+    "kind": "opening",
+    "sequence": 1,
+    "occurred_at": "2026-01-01T00:00:00.000000Z",
+    "title": "Caf\u00e9 \"A\"",
+    "auction_id": "00000000-0000-0000-0000-000000000001",
+    "seller_number": 0,
+    "rule_version": 1,
+    "start_price_cents": 12345,
+    "starts_at": "2026-01-01T00:00:00.000000Z",
+    "ends_at": "2026-01-02T00:00:00.000000Z"
+  },
+  "canonical": "{\"auction_id\":\"00000000-0000-0000-0000-000000000001\",\"ends_at\":\"2026-01-02T00:00:00.000000Z\",\"kind\":\"opening\",\"occurred_at\":\"2026-01-01T00:00:00.000000Z\",\"rule_version\":1,\"seller_number\":0,\"sequence\":1,\"start_price_cents\":12345,\"starts_at\":\"2026-01-01T00:00:00.000000Z\",\"title\":\"Caf\u00e9 \\\"A\\\"\"}",
+  "digest": "e3639e518b2b9aff4549924fff70daee2b776aa72aabed8a7d2af9844ce75802"
+}

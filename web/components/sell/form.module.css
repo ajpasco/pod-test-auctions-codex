@@ -1,0 +1,63 @@
+.sell {
+  overflow-wrap: anywhere;
+}
+.sell .form {
+  max-width: none;
+  margin-top: 24px;
+}
+.sell fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.sell small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.sell input,
+.sell select,
+.sell textarea {
+  font-weight: 400;
+}
+.sell section {
+  margin: auto;
+}
+.sell dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.sell dt {
+  color: var(--muted);
+}
+.sell dd {
+  margin: 0;
+  text-align: right;
+}
+.submit {
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+}
+@media (max-width: 700px) {
+  .sell fieldset {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .submit {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 0;
+  }
+  .sell input,
+  .sell select,
+  .sell textarea {
+    scroll-margin-bottom: 96px;
+  }
+}

@@ -60,3 +60,11 @@ After API changes, regenerate the typed web client with `(cd api && uv run pytho
 ## Founder-managed release
 
 The founder operates staging and production. Stamp the candidate Python artifact and build the web app from the same approved commit. Set a fresh `WORKER_DEPLOYMENT_ID` on the candidate API and worker for each production rollout so readiness confirms the replacement worker, including when the commit SHA matches a previous deployment. See the [launch runbook](docs/runbooks/launch.md) for production settings, initial admin, release preparation and five-minute alert verification. The [operations runbook](docs/runbooks/operations.md) covers health, private R2 backup, restore and rollback. The release launcher’s deployment checks are disabled by the current release configuration.
+
+### Preview and publish a listing
+
+Run the API, worker and web app with the same local environment and sample seed. Sign in as `catalog-confirmed@lotline.test` with `local-lotline-passphrase`. Choose Sell, enter a title, description, category and price, and select one or more JPEG, PNG or HEIC photos. Try Schedule for tomorrow, Preview listing, Edit listing and change the time. Publish and follow View public listing. Choose Start now on a new draft for a live example. Local uploads use the API origin and a database-specific folder under the system temporary directory. Use sample photos only.
+
+For production set `R2_ACCOUNT_ID` on the web server as well as the API and worker. Use the same private and public R2 bucket settings on both Python services. Configure private bucket CORS to allow only the exact `APP_HOST` origin for PUT and GET with Content-Type, and allow GET from that origin on `R2_PUBLIC_BASE_URL`. Keep public access disabled on the private bucket. Original upload URLs expire in five minutes. The worker stages cleaned previews privately and releases only WebP variants after publication.
+
+For a pair of offline sample images, run `uv run python -m app.fixtures.sell` in `api` with the local environment. Select sunrise.png followed by sunset.png from the printed folder and list them as “Coastal print pair” under Art.

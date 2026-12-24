@@ -1,7 +1,8 @@
 from datetime import datetime
 
 from pydantic import BaseModel
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.sessions import Principal
@@ -17,6 +18,9 @@ class CatalogLot(PublicLot):
     starts_at: datetime
     start_price_cents: int
     photo: str | None
+    images: list[str] | None
+    duration_seconds: int | None
+    can_manage: bool
     watching: bool
     can_bid: bool
 
@@ -39,6 +43,11 @@ async def read(
         .where(p.listing_id == listing.id, p.public_key.is_not(None))
         .order_by(p.position)
         .limit(1)
+        .scalar_subquery()
+    )
+    images = (
+        select(func.array_agg(aggregate_order_by(p.public_key, p.position)))
+        .where(p.listing_id == listing.id, p.public_key.is_not(None))
         .scalar_subquery()
     )
     member = viewer.id if viewer and not viewer.suspended else None
@@ -65,6 +74,15 @@ async def read(
             listing.condition,
             listing.location,
             listing.start_price_cents,
+            images.label("images"),
+            listing.duration_seconds,
+            (
+                listing.seller_id.is_not(None)
+                & listing.seller_id.is_not_distinct_from(member)
+                & (a.bid_count == 0)
+                & a.status.in_(("scheduled", "live"))
+                & (a.ends_at > await db_now(session))
+            ).label("can_manage"),
             photo.label("photo"),
             watching.label("watching"),
             (
