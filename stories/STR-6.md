@@ -1,0 +1,28 @@
+# STR-6: Reset a forgotten password
+Requirements: REQ-1, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/password_reset.py api/app/accounts/password_reset.py api/app/fixtures/password_reset.py api/tests/test_password_reset.py web/app/(account)/reset/** web/components/account/reset-form.tsx web/lib/api.ts web/e2e/password-reset.spec.ts
+
+## What
+
+- A user requests a reset from sign-in and receives the same acknowledgment for any valid email. An eligible account gets a one-hour single-use reset link.
+- Set a new 12–128 character password with matching confirmation. Keep a usable retry beside corrections and offer a fresh link for an unusable token.
+- The user can then sign in with the new password.
+- Mockup screens include [reset request](../docs/mockup.html#reset-request), [reset sent](../docs/mockup.html#reset-sent), [reset email error](../docs/mockup.html#reset-email-error), [reset](../docs/mockup.html#reset), [reset password error](../docs/mockup.html#reset-password-error), [reset expired](../docs/mockup.html#reset-expired), [email reset](../docs/mockup.html#email-reset).
+
+## Out of scope
+
+Invite or account deletion behavior.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Valid reset then sign-in | works | The new password authenticates and the former password fails. |
+| Malformed email, mismatched confirmation or unusable token | fails properly | Show the PRD’s corrective message and preserve the appropriate editable values. |
+| Unknown email, concurrent redemption and exact expiry | edge | Acknowledgment stays neutral, only one use is accepted and an expired token cannot change the password. |
+
+## Notes
+
+Needs STR-1, STR-2 and STR-3.

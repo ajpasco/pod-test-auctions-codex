@@ -1,0 +1,30 @@
+# STR-22: Open a winner’s order and hosted test checkout
+Requirements: REQ-4, REQ-8, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/orders.py api/app/routers/checkout.py api/app/payments/orders.py api/app/payments/checkout.py api/app/payments/stripe_client.py api/app/fixtures/checkout.py api/tests/test_checkout.py web/app/(account)/orders/** web/app/(public)/lots/** web/components/orders/order-summary.tsx web/components/auction/result.tsx web/lib/api.ts web/e2e/checkout.spec.ts
+
+## What
+
+- Only the winner sees the buyer checkout action. The two authorized order parties can see their respective order with lot, closing price and deadline. A visitor sees the public result and verification.
+- Open hosted Stripe Checkout in test mode. Invalid payment details are handled there. A cancelled checkout returns to the matching order. A submitted checkout shows pending until provider confirmation or expiry.
+- Reuse an open session. Reconcile uncertain creation and renew an expired session while the original order window is open, preserving the price and deadline. Keep card data with the provider.
+- Mockup screens include [order due](../docs/mockup.html#order-due), [seller due](../docs/mockup.html#seller-due), [checkout](../docs/mockup.html#checkout), [checkout cancelled](../docs/mockup.html#checkout-cancelled), [checkout error](../docs/mockup.html#checkout-error), [checkout pending](../docs/mockup.html#checkout-pending), [order access required](../docs/mockup.html#order-access-required).
+
+## Out of scope
+
+Marking Paid or Unpaid, rating, payouts and real transactions.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Winner and seller view a sold lot and order | works | Winner can reach hosted test checkout. Seller sees their own order and amount without buyer checkout. Public viewers see no order details. |
+| Signed-out, unrelated account, expired order or provider error | fails properly | Prompt sign-in or deny as applicable. No hosted checkout link or protected amount escapes. Keep the order and retry available when eligible. |
+| Concurrent open, renewal after 24 hours and first access in last minute | edge | Reuse per-order creation and idempotency. Allow the shorter order window with the provider minimum session lifetime, recheck the cutoff before returning the link, and never move the original deadline. |
+
+## Notes
+
+Needs STR-1, STR-5 and STR-12.
+
+Use local Stripe fixtures in regular CI. Keep the $1,000,000 ceiling. Provider evidence belongs to STR-27.

@@ -1,0 +1,28 @@
+# STR-18: Suspend or restore an account and view the audit
+Requirements: REQ-1, REQ-11, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/admin_accounts.py api/app/routers/admin_audit.py api/app/admin/accounts.py api/app/admin/audit.py api/app/accounts/sessions.py api/app/fixtures/admin_accounts.py api/tests/test_admin_accounts.py web/app/admin/accounts/** web/app/admin/audit/** web/components/admin/account-search.tsx web/components/admin/audit-list.tsx web/components/navigation.tsx web/lib/api.ts web/e2e/admin-accounts.spec.ts
+
+## What
+
+- Admins search accounts, inspect a matching result and suspend or restore access. Suspended members see the restriction and cannot make protected changes.
+- Admins can read the append-only history of actions with actor, target, time and the required private reason when applicable.
+- Search shows a helpful empty state only when there are no matches. Reject input above 100 characters with the documented validation.
+- Mockup screens include [admin](../docs/mockup.html#admin), [admin empty](../docs/mockup.html#admin-empty), [admin accounts](../docs/mockup.html#admin-accounts), [admin suspend](../docs/mockup.html#admin-suspend), [admin restore](../docs/mockup.html#admin-restore), [admin audit](../docs/mockup.html#admin-audit), [admin search error](../docs/mockup.html#admin-search-error).
+
+## Out of scope
+
+Listing and rating moderation decisions.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Find, suspend and restore a member | works | Only the chosen account changes and each action is audited. |
+| Member reads Admin or suspended member makes a protected request | fails properly | Refuse access and expose no restricted history or account data. |
+| Concurrent action and already-issued session | edge | Suspension takes effect on protected paths and does not undo accepted bids. Retry creates no duplicate state change or audit. |
+
+## Notes
+
+Needs STR-1, STR-3 and STR-5.

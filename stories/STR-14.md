@@ -1,0 +1,28 @@
+# STR-14: Follow personal bid positions
+Requirements: REQ-5, REQ-7, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/my_bids.py api/app/auctions/my_bids.py api/app/fixtures/my_bids.py api/tests/test_my_bids.py web/app/(account)/my-bids/** web/components/auction/my-bids-list.tsx web/components/navigation.tsx web/lib/api.ts web/e2e/my-bids.spec.ts
+
+## What
+
+- A member opens My bids to see each auction they entered and their own Leading, Outbid, Won or Lost status. Links open the same current lot.
+- Use existing private-position updates so a live change appears on open bidder views. An empty list gives a route back to Browse.
+- After a failed or stale request keep the account boundary and show a usable retry.
+- Mockup screens include [my bids](../docs/mockup.html#my-bids), [no bids](../docs/mockup.html#no-bids), [deletion leica](../docs/mockup.html#deletion-leica).
+
+## Out of scope
+
+Saved-receipt lookup and other members’ bid collections.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Live and finished participation | works | Each entered auction appears once with the right status and lot link. |
+| Other member or expired session | fails properly | No private entries or maximums leak. |
+| A missed change and empty account | edge | Status catches up when reopened or reconnected, and an empty account sees the specified empty state. |
+
+## Notes
+
+Needs STR-1, STR-10, STR-11 and STR-12.

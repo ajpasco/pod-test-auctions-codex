@@ -1,0 +1,30 @@
+# STR-9: Manage a listing before its first bid
+Requirements: REQ-2, REQ-4, REQ-10, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: api/app/routers/seller_listings.py api/app/listings/manage.py api/app/auctions/lifecycle.py api/app/auctions/activation.py api/app/auctions/jobs.py api/app/fixtures/seller_management.py api/app/worker.py api/tests/test_seller_management.py web/app/(sell)/seller-listings/** web/app/(public)/lots/** web/components/sell/manage-listing.tsx web/components/navigation.tsx web/lib/api.ts web/e2e/seller-management.spec.ts
+
+## What
+
+- From Seller listings or the matching public lot, an owner can edit or cancel a Scheduled or Live listing before its first accepted bid. The existing details and photos are carried into edit.
+- Scheduled lots become Live when due. Changing a listing to Start now affects only the selected draft or lot. Cancellation updates that public lot to Cancelled and makes bidding unavailable.
+- After the first accepted bid, show the admin-only cancellation message. Record changes to binding opening terms so later checks can replay the correct start and price.
+- Mockup screens include [seller listings](../docs/mockup.html#seller-listings), [seller cancel](../docs/mockup.html#seller-cancel), [seller cancelled](../docs/mockup.html#seller-cancelled), [seller bids](../docs/mockup.html#seller-bids), [scheduled published](../docs/mockup.html#scheduled-published).
+
+## Out of scope
+
+Admin moderation and settlement.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| Activate, edit and cancel eligible lots | works | Only the selected lot changes and its correct public state and terms persist. |
+| Non-owner, after first bid or at and after cutoff | fails properly | No terms or outcome change. Show the applicable refusal. |
+| Conflicting locks for first bid or close | edge | Edits or cancellation and competing transitions have one consistent outcome. Cover real bid/close integration in the stories that implement them. |
+
+## Notes
+
+Needs STR-1 and STR-8.
+
+Use `auctions.lifecycle.activate`, `edit` and `cancel` with the auction row lock and the database clock. Reserve after-commit update and deletion work for the relevant consumers. Bind the worker’s scheduled activation separately from final close so due lots open before bidding and can safely activate under the bid lock.
