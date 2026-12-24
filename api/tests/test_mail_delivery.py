@@ -275,7 +275,7 @@ async def test_unknown_send_stays_claimed_even_without_provider_match(
     database, caplog, mode
 ):
     settings = Settings.load()
-    address = f"private-delivery-{uuid4()}@example.test"
+    address = "private-delivery@example.test"
     async with database.begin() as conn:
         identifier, _, _ = await outbid(conn, email=address)
     stub = PostmarkStub()
