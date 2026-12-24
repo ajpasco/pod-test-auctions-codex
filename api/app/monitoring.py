@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import sentry_sdk
 
+from app.build_info import load_artifact_settings
 from app.settings import Settings
 
 if TYPE_CHECKING:
@@ -96,7 +97,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("service", choices=["api", "worker"])
     args = parser.parse_args()
-    configure_monitoring(Settings.load())
+    configure_monitoring(load_artifact_settings())
     record(
         args.service, "alert_probe", request_id=str(uuid4()), status=500, duration_ms=0
     )

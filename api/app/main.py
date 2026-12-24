@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.build_info import load_artifact_settings
 from app.db.engine import create_database
 from app.dependencies import database_for, settings_for
 from app.errors import SAFE_FAILURE
@@ -32,7 +33,7 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        configured = settings or Settings.load()
+        configured = settings or load_artifact_settings()
         engine = database or create_database(configured)
         application.state.settings = configured
         application.state.database = engine

@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.build_info import load_artifact_settings
 from app.db.engine import create_database
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
@@ -17,7 +18,7 @@ from app.settings import Settings
 
 
 async def heartbeat(database: AsyncEngine, settings: Settings | None = None) -> None:
-    worker_key = (settings or Settings.load()).worker_heartbeat_key
+    worker_key = (settings or load_artifact_settings()).worker_heartbeat_key
     async with database.begin() as conn:
         await conn.execute(
             insert(WorkerHeartbeat)
@@ -60,7 +61,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe-error", action="store_true")
     args = parser.parse_args()
-    configured = Settings.load()
+    configured = load_artifact_settings()
     configure_monitoring(configured)
     if args.probe_error:
         configured.require_local()

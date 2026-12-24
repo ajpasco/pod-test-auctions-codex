@@ -3,6 +3,7 @@
 .env*
 !.env.example
 .pod/baseline/
+api/app/_built_revision.txt
 __pycache__/
 .venv/
 .pytest_cache/
