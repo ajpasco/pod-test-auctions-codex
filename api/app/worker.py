@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 import procrastinate
 from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
 from psycopg import OperationalError, ProgrammingError
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, timeout_from_conninfo
 from psycopg_pool import PoolTimeout
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
@@ -92,12 +92,20 @@ async def open_mail_queue(app: procrastinate.App) -> AsyncIterator[None]:
         await app.close_async()
 
 
-async def run_mail(database: AsyncEngine, settings: Settings) -> None:
+def mail_queue_conninfo(settings: Settings) -> str:
     url = database_url(settings, "postgresql").render_as_string(hide_password=False)
     try:
-        conninfo = make_conninfo(url)
+        options = conninfo_to_dict(url)
     except ProgrammingError:
         raise ConfigurationError("Invalid DATABASE_URL") from None
+    try:
+        timeout_from_conninfo(options)
+    except ProgrammingError:
+        raise ConfigurationError("Invalid connect_timeout in DATABASE_URL") from None
+    return url
+
+
+async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> None:
     app = procrastinate.App(
         connector=procrastinate.PsycopgConnector(conninfo=conninfo),
     )
@@ -162,6 +170,8 @@ async def run_mail(database: AsyncEngine, settings: Settings) -> None:
 
 
 async def run(settings: Settings) -> None:
+    # The heartbeat engine uses its own timeout, so validate the queue before either starts.
+    conninfo = mail_queue_conninfo(settings)
     database = create_database(settings)
     stopping = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -170,7 +180,7 @@ async def run(settings: Settings) -> None:
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(heartbeat_loop(database, settings, stopping))
-            mail_task = group.create_task(run_mail(database, settings))
+            mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
             mail_task.cancel()
     finally:
