@@ -15,6 +15,7 @@ from app.db.engine import create_database
 from app.db.models import BaselineMail
 from app.fixtures import invites as fixture
 from app.main import create_app
+from app.notify import providers
 from app.notify.jobs import deliver_notification
 from app.notify.outbox import token_hash
 from app.notify.providers import LocalMail
@@ -230,6 +231,15 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(
 
     invited, notices, actions = await records(database, actor)
     assert len(invited) == len(notices) == len(actions) == 20
+
+    # Count attempts before inbox deduplication across all provider instances.
+    sent_ids = []
+
+    class LocalMail(providers.LocalMail):
+        async def send(self, identifier, message):
+            sent_ids.append(identifier)
+            return await super().send(identifier, message)
+
     deliveries = [
         deliver_notification(database, settings, LocalMail(database), notice.id)
         for notice in notices
@@ -241,6 +251,8 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(
             for notice in notices
         ),
     )
+    assert len(sent_ids) == len(notices)
+    assert set(sent_ids) == {notice.id for notice in notices}
     mail = await inspect_mail(settings, database)
     recipients = [entry["recipient"] for entry in mail]
     assert all(recipients.count(invite.email) == 1 for invite in invited)
