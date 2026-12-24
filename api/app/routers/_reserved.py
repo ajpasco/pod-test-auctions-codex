@@ -1,18 +1,13 @@
 from typing import Any, Never
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import select
 
-from app.db.models import BaselineAccount
-from app.dependencies import CurrentUser, DatabaseSession, current_user, require_csrf
+from app.dependencies import CurrentUser, current_user, require_csrf
 from app.errors import ErrorDetail
 
 
-async def require_admin(session: DatabaseSession, principal: CurrentUser) -> None:
-    is_admin = await session.scalar(
-        select(BaselineAccount.is_admin).where(BaselineAccount.id == principal.id)
-    )
-    if not is_admin:
+async def require_admin(principal: CurrentUser) -> None:
+    if not principal.is_admin:
         raise HTTPException(403, "Administrator access required")
 
 

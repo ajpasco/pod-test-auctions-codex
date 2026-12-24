@@ -1,12 +1,32 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { features } from "../lib/feature-availability";
+import { readViewer, SESSION_COOKIE } from "../lib/session";
+import { SignOutButton } from "./account/sign-out-button";
 
-export function Navigation() {
-  const links = Object.values(features).filter((feature) => feature.enabled);
-  if (!links.length) return null;
+export async function Navigation() {
+  const viewer = await readViewer((await cookies()).get(SESSION_COOKIE)?.value);
+  const publicFeatures = [features.browse, features.verifyReceipt];
+  const available = viewer.state === "member"
+    ? [
+        ...publicFeatures,
+        features.watchlist,
+        features.myBids,
+        features.sell,
+        features.sellerListings,
+        features.receipts,
+        features.orders,
+        { ...features.settings, label: "Account" },
+        ...(viewer.member.is_admin ? [features.admin] : []),
+      ]
+    : [...publicFeatures, features.signIn];
+
   return (
     <nav className="actions" aria-label="Main navigation">
-      {links.map(({ href, label }) => <Link className="action" key={href} href={href}>{label}</Link>)}
+      {available.filter(({ enabled }) => enabled).map(({ href, label }) => (
+        <Link className="action" key={href} href={href}>{label}</Link>
+      ))}
+      {viewer.state === "member" && <SignOutButton />}
     </nav>
   );
 }

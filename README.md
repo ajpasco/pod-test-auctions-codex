@@ -27,6 +27,8 @@ Run each command in a separate terminal after loading `eval "$(bin/setup env)"` 
 npm --prefix web run dev -- --hostname 127.0.0.1 --port "$WEB_PORT"
 ```
 
+Load sign-in accounts with `(cd api && uv run python -m app.fixtures.login)`. At `$APP_HOST/sign-in`, use `ADMIN_EMAIL` or `login-reader@lotline.test` with the local fixture passphrase `local-lotline-passphrase`. Both open Browse and can sign out there. The admin has an Admin link. Use `login-suspended@lotline.test` with the same fixture passphrase to see the suspended account screen. Open `/orders` after signing out to see the sign-in prompt.
+
 Open `$APP_HOST`. The sample record form checks the current session and keeps the label, display selection and attachment in the browser. Setup also applies the feature and queue schema. Feature fixtures are staged with their owning stories.
 
 To view the private worked example, issue a development session with `(cd api && uv run python -m app.seed --session)` and set the returned value as the `lotline_session` cookie for the local web origin in browser devtools. Keep that value local. To read the other sample account, pass `reader@lotline.test` to `--session`. Use `docker compose down` from a shell with the environment loaded to stop the local database. Add `--volumes` only to discard its sample data.
