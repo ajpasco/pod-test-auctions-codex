@@ -1,4 +1,19 @@
+Chosen tier: Medium
+Chosen stack: Next.js with TypeScript, FastAPI with Python, one PostgreSQL database
+Chosen host: none yet
+Full tests on: GitHub
+
 # Lotline architecture options
+
+## Founder’s chosen-tier decisions
+
+The delegated founder selected Medium on December 23, 2026 in Orca `msg_0b05ae158bfa`. The founder handles deployment. The approved PRD and supplied technical constraints stand, and the published capacity and cost figures are planning estimates.
+
+All founder-only settings and secrets listed below are pending until before release. No provisioning or spend is approved.
+
+Keep the approved $1,000,000 bid ceiling. Name a proof of a winning price at exactly $1,000,000.00 through hosted USD test-card Checkout, alongside a $999,999.99 comparison. Stripe’s card limits and PaymentIntent reference differ. Mark the boundary unproven until observed and bring any incompatibility to the founder before relying on it. No cap change, split charge, live transaction or external service call for this proof during planning.
+
+Carry the comparison corrections into engineering, including Checkout renewal without extending the original payment deadline and reconciliation before retrying uncertain email sends.
 
 | Tier | Architecture | Stack | Estimated capacity | Build time in AI hours, A / B | Monthly outside services at pilot use |
 | --- | --- | --- | --- | --- | --- |
