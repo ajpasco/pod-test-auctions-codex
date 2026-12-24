@@ -140,6 +140,7 @@ def invite_html(subject: str, description: str, destination: str, sender: str) -
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{escape(subject)}</title>
   <style>
+    a:hover {{ box-shadow: inset 0 0 0 2px currentColor; }}
     a:focus-visible {{ outline: 3px solid #164da8; outline-offset: 3px; }}
     @media (max-width: 670px) {{ .card {{ padding: 16px !important; }} }}
     @media (prefers-color-scheme: dark) {{
