@@ -1,0 +1,7 @@
+STR-18 founder ruling
+
+Opus 5.6 for the founder, msg_2e41f342be88 relayed in msg_cca329d7caad, disposed of finding 1 in STR-18-review-20261224T233234Z.md and the high finding in STR-18-qa-20261224T233532Z.md as expected behavior.
+
+Repeating an action when the account is already in the requested state succeeds, leaves exactly one audit row, and refreshes the list. A stale action that would reverse a later decision still returns 409 with the warning and Back refreshes the current state. No bug is filed for the same-action finding. The medium and low findings remain filed.
+
+The scoped third build was canceled. Its test-only commit and uncommitted edit were discarded. The application implementation from 9869d0c097458da084a1b5770d01c9451ca7a412 is retained for the marketplace sync.
