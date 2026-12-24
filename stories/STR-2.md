@@ -19,8 +19,10 @@ Feature-specific trigger rules and screens are covered by the producer stories.
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
 | Committed notification | works | One qualifying message with the right link is delivered. |
-| Provider timeout or ambiguous send | fails properly | Reconcile via provider records before a resend, retain unresolved work and alert according to the spec. |
+| Provider timeout or ambiguous send | fails properly | Reconcile via provider records before a resend, retain unresolved work and alert after ten minutes if unresolved. |
 | Crash or concurrent worker plus suppression | edge | Committed unsent mail is recovered, a sent event is not repeated, and deleted recipients and stale unsent notices are suppressed. |
+| Mandatory, optional and account message dispatch | works | A qualifying Won, Sold or Listing removed message is delivered regardless of optional preferences. The current setting controls each optional type. Invite, confirmation and reset mail bypass auction preferences and the link points to the same account action, lot or order. |
+| Claim unresolved after a send | edge | If the provider may have accepted an attempt, reconcile metadata and keep the claim without a second send while the outcome is unknown. Alert after ten minutes if unresolved. Recovered delivery is recorded once. |
 
 ## Notes
 

@@ -27,6 +27,9 @@ Feature data and stubs belong to STR-1. The founder manages deployment. Hosting,
 | Missing, blank or invalid production settings, unhealthy dependencies or local-only command in production | fails properly | Startup or readiness fails safely as applicable. Sample seeding, load fixtures and mail inspection refuse production. |
 | Founder switches Full tests on to this computer | edge | Only with `GITHUB_ACTIONS=true` and that exact setting, skip Chromium and print the approved notice. The current GitHub setting runs everything. |
 | Release fixtures | edge | Backup must confirm private storage, mismatched `/version` SHAs fail, and live-check requires both health endpoints and verifies the newest closed log when present. |
+| Health, heartbeat and safe error logs | works | Both apps report health and a common built SHA. Unavailable PostgreSQL fails API readiness. A worker heartbeat every 10 seconds is reported stale after 30 seconds. Synthetic web, API and worker errors record safe request metadata and omit emails, tokens, private bid values and query data. |
+| Refuse invalid production settings | fails properly | Both settings modules reject a missing, blank, placeholder or malformed SENTRY_ALERT_EMAIL. Reject live Stripe credentials and keep server-only settings out of browser payloads. |
+| README fresh-clone and operator walkthrough | works | A new developer can identify purpose, audience, prerequisites and variable names, load isolated sample data, start all processes and run checks. The operator can find backup, release, rollback, initial-admin and five-minute alert procedures. |
 
 ## Notes
 

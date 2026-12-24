@@ -20,8 +20,8 @@ Publishing the outside copy and revealing cancelled evidence.
 | Case | Kind (works / fails properly / edge) | Expected |
 | --- | --- | --- |
 | Valid cancellation with bids | works | Both verifiers agree and only applicable checks run. There is no settlement or revealed evidence. |
-| Use the distinct failed sealed Leica sample | fails properly | Both show Check failed for the recorded mismatch, retain the recorded fingerprint and allow download. |
 | Failed or unavailable outside copy | edge | Local logs remain readable and sealed, with no maximums, salts, bidder identities or private reason. |
+| Browser and standalone download the same failed sealed JSON | fails properly | Both offline mismatch views export the distinct failed Leica sample with the same recorded fingerprint and cancellation result. Differences from the passing sample include the failed final fingerprint check. In both views show “Check failed,” separate cancellation and integrity outcomes and “Not applicable” for reveal, winner and price. Local history and JSON remain readable even when the independent copy is unavailable. No maximum or salt is in either downloaded record. |
 
 ## Notes
 

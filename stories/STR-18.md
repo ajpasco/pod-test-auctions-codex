@@ -22,6 +22,8 @@ Listing and rating moderation decisions.
 | Find, suspend and restore a member | works | Only the chosen account changes and each action is audited. |
 | Member reads Admin or suspended member makes a protected request | fails properly | Refuse access and expose no restricted history or account data. |
 | Concurrent action and already-issued session | edge | Suspension takes effect on protected paths and does not undo accepted bids. Retry creates no duplicate state change or audit. |
+| Admin results, no match and maximum query length | works | A query matching Dylan shows only Dylan when Avery is also seeded, with usable actions on Dylan’s row. An unmatched query shows the empty state instead of results. An empty or 100-character query is accepted, and 101 characters shows “Enter up to 100 characters” with editable input. Check at 390 and 1280 CSS pixels. |
+| Admin audit fields and access | works | Suspend and restore the selected account. Each immutable audit row contains actor, action, target and time, plus the entered reason when required. The holder or an authorized admin can see the account email, and a public profile or other member cannot. |
 
 ## Notes
 

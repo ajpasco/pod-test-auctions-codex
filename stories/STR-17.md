@@ -9,7 +9,7 @@ Files: api/app/routers/verification.py api/app/log/export.py api/app/fixtures/ve
 - Visitors can open a sold or unsold lot’s evidence page and download the public JSON. Show title, recorded final fingerprint and separate results for sequence/integrity, reveal matching, winner/price replay, cutoff and seller exclusion.
 - Run the same versioned checks in the browser and open-source Node verifier. If any applicable check fails, show Check failed and keep the log inspectable and downloadable.
 - Show outside publication status independently of local results. Explain the scope of accepted-record evidence using the PRD’s verification language.
-- Mockup screens include [verify closed](../docs/mockup.html#verify-closed), [verify porsche](../docs/mockup.html#verify-porsche), [verify unsold](../docs/mockup.html#verify-unsold), [verify mismatch](../docs/mockup.html#verify-mismatch), [revealed log](../docs/mockup.html#revealed-log), [standalone verifier](../docs/mockup.html#standalone-verifier), [failing log](../docs/mockup.html#failing-log).
+- Mockup screens include [verify closed](../docs/mockup.html#verify-closed), [verify porsche](../docs/mockup.html#verify-porsche), [verify unsold](../docs/mockup.html#verify-unsold), [verify mismatch](../docs/mockup.html#verify-mismatch), [revealed log](../docs/mockup.html#revealed-log), [standalone verifier](../docs/mockup.html#standalone-verifier), [failing log](../docs/mockup.html#failing-log), [lamp settlement](../docs/mockup.html#leader-settled).
 
 ## Out of scope
 
@@ -22,6 +22,9 @@ Cancellation-specific checks and actual GitHub publication.
 | Valid sold and unsold vectors | works | Browser and Node results agree. The Technics nine-entry fixture closes at $775 from $790 and $770 maxima. The Porsche and lamp replay their recorded prices. |
 | One changed bid in an isolated fixture | fails properly | Both verifiers identify the affected check and entry. All required result rows and recorded fingerprint remain visible and the JSON remains accessible. |
 | Tie, leader raise, cutoff and seller marker vectors | edge | Use the rule version in the record. Replay caps and extensions and report separate checks, without exposing identity links. |
+| Lamp closed evidence at $105.00 | works | Close the three-bid lamp tie and leader-raise fixture. Show Vintage Studio Desk Lamp, recorded final fingerprint and separate results for order and integrity, reveal matches, winner and price replay, cutoff and seller exclusion. Replay $105.00. Browser and standalone agree. With an isolated failed check or unavailable publication, keep the same auction title, recorded fingerprint, all checks and inspectable downloadable local JSON. |
+| Failed closed log labels revealed maximums | fails properly | In a failed Technics closed check show “Check failed,” all applicable check results and the recorded fingerprint. Inspect ordered events and clearly labeled revealed maximums. Download the same local JSON and verify that the standalone tool identifies the affected entry. The cancellation fixture stays sealed under STR-20. |
+| Interpretation of closed evidence | works | Browser and standalone documentation identify the original rule version and scope as accepted records and recorded outcome. Explain that the record cannot establish account collusion, refused bids or internal maximum access. |
 
 ## Notes
 

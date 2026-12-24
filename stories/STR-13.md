@@ -22,6 +22,7 @@ My bids and reminder delivery.
 | Save from card, reload and remove in Watchlist | works | Persistence and every visible watch state agree. |
 | Signed-out or cross-account operation | fails properly | No other watch state is visible or changed. |
 | Repeated save or removal and empty list | edge | There is at most one saved lot per member and the last removal returns the empty state. |
+| Unwatch Hasselblad from Watchlist | works | Save Hasselblad from the catalog, reload, unwatch it with the Watchlist card control, then open its catalog card and lot detail. It disappears from Watchlist and both public-lot surfaces show the same unsaved state. |
 
 ## Notes
 

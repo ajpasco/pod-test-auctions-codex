@@ -22,6 +22,7 @@ Removing ratings as an admin and delaying deletion for optional ratings.
 | Paid parties each rate once | works | Show confirmation and update the correct public aggregates. |
 | Unpaid, unrelated, duplicate, bad stars, too-long or identifying comment | fails properly | Refuse the prohibited write, preserve input and allow retry or stars alone as appropriate. |
 | Two tab submits and more than 20 visible comments | edge | Keep one rating per party and show accurate count and average with only the latest 20. |
+| Ratings validation, permanence and discreet retry | fails properly | Empty, fractional, zero or six stars show “Choose 1–5 stars.” A 501-character comment shows “Enter up to 500 characters.” Allow 1 and 5 stars and an absent or 500-character plain-text comment. Reject bidder name/lot associations, receipt codes and pseudonym-account links with “Remove bidder names, receipt codes and details that identify a bidder in an auction.” Keep the draft private and allow correction or stars alone. A member cannot change or remove an accepted rating. |
 
 ## Notes
 

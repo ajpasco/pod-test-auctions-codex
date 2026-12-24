@@ -22,6 +22,7 @@ Invite or account deletion behavior.
 | Valid reset then sign-in | works | The new password authenticates and the former password fails. |
 | Malformed email, mismatched confirmation or unusable token | fails properly | Show the PRD’s corrective message and preserve the appropriate editable values. |
 | Unknown email, concurrent redemption and exact expiry | edge | Acknowledgment stays neutral, only one use is accepted and an expired token cannot change the password. |
+| Reset form validation and links | fails properly | Empty, malformed or over-254-character email shows “Enter a valid email address.” Correcting it can submit. Accept matching 12- and 128-character passwords. Short, long and mismatched entries get the same checks and messages as registration. An expired, consumed or malformed link shows “Request a new reset link.” |
 
 ## Notes
 

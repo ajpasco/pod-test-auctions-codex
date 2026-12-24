@@ -22,6 +22,7 @@ Saved-receipt lookup and other members’ bid collections.
 | Live and finished participation | works | Each entered auction appears once with the right status and lot link. |
 | Other member or expired session | fails properly | No private entries or maximums leak. |
 | A missed change and empty account | edge | Status catches up when reopened or reconnected, and an empty account sees the specified empty state. |
+| One entry per entered auction and empty My bids | works | Seed several accepted bids on one lot and other lots that are live or finished. Show each entered auction once with the member’s correct Leading, Outbid, Won or Lost state and a link to that lot. No entries shows the empty state with Browse. |
 
 ## Notes
 

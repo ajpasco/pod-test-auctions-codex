@@ -22,6 +22,7 @@ Redeeming an invitation and other admin actions.
 | Valid admin invite | works | A single logged invite and message identify the intended address and expiry. |
 | Member access, invalid email or timed-out submission | fails properly | No unauthorized invite. Validation or retry stays beside the retained email. |
 | Concurrent invitations at daily limit and replayed send | edge | Only the permitted invites are recorded and the same notification is delivered once. |
+| Invite address validation | fails properly | Empty, malformed and longer-than-254-character addresses show “Enter a valid email address” beside the retained input. Correction can send an invite. The 20th invite in the day is allowed and the 21st is refused with no mail or audit for it. |
 
 ## Notes
 

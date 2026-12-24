@@ -22,6 +22,10 @@ Returning sign-in and password recovery.
 | Valid invitation then confirmation | works | One member is created and a single confirmation changes their eligibility and opens Browse. |
 | Expired, consumed, wrong-address or duplicate registration | fails properly | Refuse the write with the specific or neutral recovery message and keep editable input. |
 | Concurrent redemption or replay of an old confirmation | edge | Only one redemption succeeds. An unconfirmed member can browse and a stale confirmation link reaches resend without exposing private data. |
+| Registration name and email boundaries | fails properly | Accept 2 and 30 letters, numbers or spaces. Empty, 1 and 31 characters or forbidden characters show “Enter 2–30 letters, numbers or spaces.” A duplicate name shows “This name is already taken.” Accept a valid invited email up to 254 characters after normalization. Invalid and overlong addresses show “Enter a valid email address,” a nonmatch shows “Enter the email address on your invite,” and an unavailable registration email gives neutral recovery. |
+| Registration passwords and unused invite deadline | edge | Accept lengths 12 and 128. Lengths 11 and 129 show “Enter 12–128 characters”, and unequal entries show “Passwords must match.” A valid unused invite works just before seven days. At expiry and following use show “This invite is unavailable. Ask an admin for a new one.” |
+| Unconfirmed actions and unusable confirmation | fails properly | Browse and public detail remain reachable. Bid and sell attempts show “Confirm your email to bid or sell” with resend. An unusable link prompts sign-in when needed and then offers resend. A successful confirmation enters Browse signed in. |
+| Phone registration correction | works | At 390 × 844 CSS pixels Create account is visibly reachable with fields and errors. Correct invalid input in place and submit with other editable values preserved. |
 
 ## Notes
 

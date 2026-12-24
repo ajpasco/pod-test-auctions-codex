@@ -2,7 +2,7 @@
 Requirements: REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-7, REQ-8, REQ-9, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14
 Visible: no
 Product: no
-Files: api/alembic/versions/0001_features.py api/app/db/** api/app/main.py api/app/routers/** api/app/seed.py api/app/fixtures/** api/app/worker.py api/app/**/jobs.py api/tests/test_skeleton.py web/app/** web/components/navigation.tsx web/lib/api.ts web/lib/format.ts web/lib/feature-availability.ts web/e2e/skeleton.spec.ts
+Files: api/alembic/versions/0001_features.py api/app/db/** api/app/main.py api/app/routers/** api/app/seed.py api/app/fixtures/** api/app/worker.py api/app/**/jobs.py api/tests/test_skeleton.py web/app/** web/components/navigation.tsx web/components/shared/** web/app/globals.css web/lib/action-state.ts web/lib/api.ts web/lib/format.ts web/lib/feature-availability.ts web/e2e/skeleton.spec.ts web/e2e/shared-ui.spec.ts tests/vectors/format.test.mjs
 
 ## What
 
@@ -22,9 +22,15 @@ Completed feature behavior, real provider traffic and sample data for features s
 | Fresh and baseline databases | works | Upgrade and downgrade cover all feature tables, indexes, keys and job tables. |
 | Attempt to alter immutable history with a controlled fixture | fails properly | PostgreSQL refuses edits to bid evidence and admin history. |
 | Stubs and generated contract | edge | The planner can inspect registered routes, feature fixture entry points, and deterministic generation. Permanent tests check schema, access boundaries and registration rather than transient stubs or menu visibility. |
+| Unexpected failure and the ten-second cutoff | fails properly | A shared form action that fails unexpectedly shows “That didn’t go through. Try again.” A held response shows progress before 10 seconds and the same message at 10 seconds. Typed values, selected options and files the browser retains survive, and retry can succeed with them. |
+| Pending confirmation and validation recovery | edge | Click and repeat by keyboard during a held action. Progress is perceptible and one confirmation is sent. For a known validation or business refusal, show its specific message, place the next submit or review action beside the retained editable values and let a corrected submission succeed. |
+| Keyboard, focus and reduced motion | works | Tab and Shift+Tab move through named controls in reading order with visible focus. Enter and Space activate appropriate controls. Escape dismisses an open dialog or menu and restores trigger focus. An announced pending or validation state is understandable without color. Reduced-motion preference removes nonessential animation. |
+| Device theme and Lotline typography | works | The device’s light and dark preferences select the corresponding Lotline palette on load and update when preference changes. Geist is used and price and timer digits have equal advance widths. |
+| Standalone actions at phone width | edge | At 390 × 844 CSS pixels, standalone action hit areas measure at least 44 × 44 CSS pixels, with at least 8 CSS pixels between adjacent actions. |
+| USD, counts, local time and countdowns | edge | Format 123450 cents as $1,234.50 and 1234 as 1,234. The same December instant displays Dec 20, 7:05 PM EST in New York and Dec 20, 4:05 PM PST in Los Angeles. Show 2d 4h for a multi-day countdown and 12m 30s below one hour, including seconds just below the hour boundary. |
 
 ## Notes
 
 Needs STR-0.
 
-Include users, invites, confirmation and reset tokens, sessions, rate limits, preferences, listings and photos, auctions, watches, auction bidders and standings, bids, seals, receipts, log entries, orders and Checkout session references, payment events and settlements, ratings, admin actions with separable private data, notifications, published fingerprints, worker heartbeat and Procrastinate state. Include the uniqueness and indexes in [the durable data design](../docs/spec.md#durable-data-and-transitions). Reserve durable close/cancel/payment/deletion handoff records and feature-local jobs. The launch fixtures grow in their owning feature stories.
+Include users, invites, confirmation and reset tokens, sessions, rate limits, preferences, listings and photos, auctions, watches, auction bidders and standings, bids, seals, receipts, log entries, orders and Checkout session references, payment events and settlements, ratings, admin actions with separable private data, notifications, published fingerprints, worker heartbeat and Procrastinate state. Include the uniqueness and indexes in [the durable data design](../docs/spec.md#durable-data-and-transitions). Reserve durable close/cancel/payment/deletion handoff records and feature-local jobs. The launch fixtures grow in their owning feature stories. STR-1 owns stable shared action, formatting and accessibility checks on the shell and the baseline example. Feature stories reuse these conventions and test their own state transitions. In each visible slice check keyboard and focus through the changed controls, device theme and phone target sizes through the changed layout, and shared formatting on the values it displays.
