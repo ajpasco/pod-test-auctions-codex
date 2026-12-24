@@ -34,3 +34,8 @@ Needs STR-1.
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
 This slice owns shared session issuance, validation and revocation. Exercise sign-in with the local seeded admin and sample accounts, including a suspended fixture.
+
+### Related backlog evidence
+
+- [BUG-16](BUG-16.md), sign-in portion. Use the existing desktop sign-in matrix row to verify at 1280 CSS pixels that the heading aligns with its form and the reset action remains reachable in the same group. Record the result and desktop capture. The bid-review portion stays open for STR-10.
+- [BUG-38](BUG-38.md), typed request validation on the active sign-in route. For a malformed request that reaches request-schema validation, verify its actual 422 response against the generated route contract and correct any divergence within this scope. Preserve the documented sign-in feedback and status behavior for invalid credentials. Record the observed response and contract result.
