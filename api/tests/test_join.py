@@ -26,7 +26,7 @@ CONFIRM_SUBJECT = "Confirm your Lotline email"
 
 
 @pytest_asyncio.fixture
-async def setup(isolated_database):
+async def setup():
     settings = Settings.load()
     engine = create_database(settings)
     issuer = uuid4()

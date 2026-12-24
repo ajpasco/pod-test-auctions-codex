@@ -103,7 +103,6 @@ async def test_local_tools_refuse_production(production):
         await database.dispose()
 
 
-@pytest.mark.usefixtures("isolated_database")
 async def test_owner_session_scope_cookie_csrf_and_seed():
     settings = Settings.load()
     database = create_database(settings)
@@ -184,7 +183,6 @@ async def test_owner_session_scope_cookie_csrf_and_seed():
         await database.dispose()
 
 
-@pytest.mark.usefixtures("isolated_database")
 async def test_health_heartbeat_and_failed_database(caplog, monkeypatch):
     assert await _health_with_database(caplog)
     monkeypatch.setenv(
@@ -283,7 +281,6 @@ def test_sentry_filters_payloads():
 
 
 @pytest.mark.parametrize("table", ["log_entries", "admin_actions"])
-@pytest.mark.usefixtures("isolated_database")
 async def test_append_only_trigger(table):
     database = create_database(Settings.load())
     try:
