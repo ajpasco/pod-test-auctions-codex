@@ -31,3 +31,9 @@ Needs STR-1, STR-2 and STR-3.
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
 Use the normal sign-in flow for the development admin and local sent-message inspection for the invite.
+
+### Related backlog evidence
+
+- [BUG-39](BUG-39.md), admin portion. Verify the assembled admin invitation endpoint refuses a signed-in non-admin and records no invite, notification or audit row. Keep signed-out refusal as a separate check. Live WebSocket registration stays with STR-11.
+- [BUG-45](BUG-45.md), invite portion. Use a local synthetic signing configuration to exercise mail queued before rotation and dispatched afterward. Verify the pending invite is delivered safely or is recoverable by the existing authorized reissue flow. Keep invalid links out of the local inbox and raw tokens out of persisted data. Confirmation and reset remain with STR-5 and STR-6.
+- [BUG-46](BUG-46.md), development invite fixture. Rerun the invitation fixture after expiry and after clearing the isolated inbox. Verify a fresh usable local invitation and preserve real-event deduplication.

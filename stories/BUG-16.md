@@ -33,3 +33,7 @@ The founder deferred this correction to the frozen mockup. The applicable produc
 ## Acceptance
 
 - At 1280 CSS pixels, align the heading with the corresponding lot review or sign-in form so the action and its context read as one group.
+
+## Partial verification
+
+STR-3 QA confirmed that the sign-in heading and form both begin at x=404 at 1280 CSS pixels and the reset link is reachable. [QA report](../.pod/reports/STR-3-qa-20261224T142811Z.md). This portion merged in [PR #7](https://github.com/ajpasco/pod-test-auctions-codex/pull/7). The bid-review portion stays open for STR-10.

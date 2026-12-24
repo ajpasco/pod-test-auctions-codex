@@ -2,7 +2,7 @@
 
 Severity: medium
 Category: prd
-Status: open
+Status: fixed
 
 ## Evidence
 
@@ -15,3 +15,7 @@ The [STR-1 independent review](../.pod/reports/STR-1-review-20261224T044632Z.md)
 ## Independent QA evidence
 
 Independently confirmed the generated schema and current 422 response shape disagree. Retained medium with the assigned account API owner. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)
+
+## Merged verification
+
+STR-3 exercised the first active typed account route. Independent QA verified that a numeric password receives 422 with a string error detail matching the generated sign-in contract and that wrong credentials receive 401. [QA report](../.pod/reports/STR-3-qa-20261224T142811Z.md). Merged into the foundation batch in [PR #7](https://github.com/ajpasco/pod-test-auctions-codex/pull/7).
