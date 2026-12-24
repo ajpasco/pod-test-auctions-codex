@@ -43,3 +43,20 @@ Apply all REQ-2 AC1 limits and messages. Use short-lived private R2 PUTs, origin
 The STR-8 activation owns the `Test-change` for its corresponding listing write that currently expects 503 in `web/e2e/skeleton.spec.ts`. Preserve authenticated forwarding and response-equivalence assertions. Follow the normal locked-test rules when activating the route.
 
 - [BUG-64](BUG-64.md), upload portion. Allow the configured upload origin in the browser policy and verify a real browser upload with isolated fixtures. Keep other origins excluded.
+- [BUG-42](BUG-42.md). Verify every retained draft field and attachment after timeout retry, the corrected field after validation retry, and accessible feedback and duplicate prevention.
+
+### Founder-approved repair
+
+Opus 5.6 approved one repair round for the founder in `msg_d99467740e5b`, relayed in `msg_e0e403fc8ee6`. Use the independent STR-8 review and QA reports as evidence.
+
+- Keep REQ-12’s ten-second limit on ordinary calls. Let an upload continue while it is making progress. On retry, send only the photos that did not arrive.
+- Publish the version the seller previewed. If the draft has changed, refuse to publish and show the updated preview. Keep the change limited to that check and recovery.
+- Record an unexpected photo processing failure, let the seller replace that photo, and allow later jobs to proceed.
+
+Keep the current management link destinations for STR-9 to exercise. STR-9 owns the destination pages. BUG-109 through BUG-115 stay in the backlog. Keep the dependency audit and `checks/lint` intact while the founder considers Pillow.
+
+1. Exactly put back `97b3132` in its own commit. Use the normal `Test-change:` and `Restores:` trailers and verify `web/e2e/skeleton.spec.ts` matches blob `e4f2fe1a0042c42d03d82a06d46b49e10ca6f1e8`.
+2. Follow the put-back with a single separate activation `Test-change:` that changes only what cannot hold for the live PATCH route. Keep the other locked checks. The `Why:` line must explain that request body coverage moves and name the new proof. Follow the repository’s remaining trailer requirements.
+3. Put the forwarding proof in a new test file. Send a distinctive update to an owned draft through each host and read back the saved fields. Keep existing authenticated forwarding and response-equivalence checks. Commit any new tests before the corresponding application repairs.
+
+Run targeted and full verification. Report the Pillow audit result separately from product evidence for the one independent review and QA that follow.
