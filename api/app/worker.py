@@ -2,10 +2,12 @@ import argparse
 import asyncio
 import logging
 import signal
-from time import monotonic
+from contextlib import suppress
+from time import monotonic, time
 from uuid import UUID, uuid4
 
 import procrastinate
+from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +21,8 @@ from app.monitoring import configure_monitoring, record
 from app.notify.jobs import drain_notifications, release_claim
 from app.notify.providers import mail_provider
 from app.settings import Settings
+
+MAIL_SWEEP_SECONDS = 10
 
 
 async def heartbeat(database: AsyncEngine, settings: Settings | None = None) -> None:
@@ -59,7 +63,6 @@ async def run_mail(database: AsyncEngine, settings: Settings) -> None:
     url = database_url(settings, "postgresql").render_as_string(hide_password=False)
     app = procrastinate.App(
         connector=procrastinate.PsycopgConnector(conninfo=url),
-        periodic_defaults={"max_delay": 10},
     )
     async with mail_provider(settings, database) as provider:
 
@@ -76,14 +79,42 @@ async def run_mail(database: AsyncEngine, settings: Settings) -> None:
                 )
 
         task = app.task(name="drain_notifications", queue="mail")(process_mail)
-        app.periodic(cron="* * * * * */10", queueing_lock="lotline-mail-sweep")(task)
-        async with app.open_async():
-            await app.run_worker_async(
-                queues=["mail"],
-                install_signal_handlers=False,
-                shutdown_graceful_timeout=9,
-                delete_jobs="successful",
-            )
+        sweep = task.configure(queueing_lock="lotline-mail-sweep")
+
+        async def schedule_mail() -> None:
+            # Each sweep finds pending work, so an outage can skip elapsed ticks.
+            while True:
+                timestamp = int(time()) // MAIL_SWEEP_SECONDS * MAIL_SWEEP_SECONDS
+                started = monotonic()
+                try:
+                    with suppress(AlreadyEnqueued):
+                        await sweep.job_manager.defer_periodic_job(
+                            job=sweep.make_new_job(timestamp=timestamp),
+                            periodic_id="",
+                            defer_timestamp=timestamp,
+                        )
+                except ConnectorException:
+                    record(
+                        "worker",
+                        "mail_worker_failed",
+                        request_id=str(uuid4()),
+                        status=503,
+                        duration_ms=round((monotonic() - started) * 1000),
+                    )
+                await asyncio.sleep(MAIL_SWEEP_SECONDS - time() % MAIL_SWEEP_SECONDS)
+
+        # Own the scheduler's lifetime alongside the queue worker.
+        async with app.open_async(), asyncio.TaskGroup() as group:
+            scheduler = group.create_task(schedule_mail())
+            try:
+                await app.run_worker_async(
+                    queues=["mail"],
+                    install_signal_handlers=False,
+                    shutdown_graceful_timeout=9,
+                    delete_jobs="successful",
+                )
+            finally:
+                scheduler.cancel()
 
 
 async def run(settings: Settings) -> None:
