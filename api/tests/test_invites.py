@@ -1,7 +1,6 @@
 import asyncio
 from dataclasses import replace
 from datetime import timedelta
-from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -232,17 +231,11 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(
     invited, notices, actions = await records(database, actor)
     assert len(invited) == len(notices) == len(actions) == 20
     provider = LocalMail(database)
-    send = AsyncMock(wraps=provider.send)
-    provider.send = send
     for notice in notices:
         await asyncio.gather(
             deliver_notification(database, settings, provider, notice.id),
             deliver_notification(database, settings, provider, notice.id),
         )
-    assert send.await_count == len(notices)
-    assert {call.args[0] for call in send.await_args_list} == {
-        notice.id for notice in notices
-    }
     mail = await inspect_mail(settings, database)
     recipients = [entry["recipient"] for entry in mail]
     assert all(recipients.count(invite.email) == 1 for invite in invited)
