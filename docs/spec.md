@@ -339,3 +339,14 @@ The delegated founder chose sequential delivery, straight through within batches
 > Authorize one focused story-plan correction under the normal kit flow, then revalidate --steps and refresh the coverage trace. Keep the existing scope and IDs wherever possible. In the owning stories make every approved product outcome testable with a specific case and expected result. Close the trace gaps for admin bid creation/edit/deletion denial, ten-second failure and retry, pending progress and duplicate prevention, keyboard and accessibility, device theme, responsive layout and formatting. Include explicit acceptance checks covering all seven medium findings, six preferences on retry and all other PRD obligations regardless of severity. Reuse shared checks with a clear owner. Account for each of BUG-1 through BUG-31 by story and row, or identify a purely illustrative difference with its reason. Do not treat a link to a mockup or requirement heading as proof.
 
 The founder reviewed the [initial coverage trace](../.pod/memory/stories-coverage-20261224T024444Z.md). The original requirements, [story plan](../stories/) and open `BUG-1` through `BUG-31` are the source for the correction. Preserve the approved PRD, engineering proposal and prototype. Planning only. No product code or tests, prototype or kit changes, backlog closure, service calls, merges or release.
+
+### Founder’s final story matrix decision
+
+Orca decision `msg_2d61f923572a`, December 23, 2026. Add just these four approved assertions to the existing test matrices, in STR-7, STR-13, STR-23, STR-17 and STR-21. Keep earlier rows, story order, IDs, dependencies, approved scope and open backlog intact. No fresh full-plan rewrite or additional polish.
+
+1. STR-7, REQ-6 AC1. Before submission the adjacent guidance states the 100-character query limit and nonnegative USD bounds, up to two decimals and minimum no greater than maximum.
+2. STR-13, REQ-7 AC1. Watch and unwatch from lot detail itself. After each action check the same saved state on the card, Watchlist and detail after reload.
+3. STR-23, REQ-7 AC1–4 and REQ-8 AC4. At initial unpaid expiry and on retry, an opted-in active seller receives exactly one Unpaid email linking to that order. Opted-out receives zero. Preserve the existing late-payment cases.
+4. STR-17 and STR-21, REQ-10 AC2. Use ordinary closes across two auctions with an overlapping bidder. Confirm consistent per-auction pseudonyms across public results, download and independent copy, with no bidder names, emails, account IDs or persistent cross-auction identifier. Local labels like Bidder 1 may repeat.
+
+Keep both Stripe proofs unproven. The separate CI lock proof succeeded on PR #1, job 159020124297. The [revised coverage trace](../.pod/memory/stories-coverage-20261224T025622Z.md) records the four remaining assertions. Planning only. No product changes, tests, external services, kit changes, merge or release.
