@@ -36,3 +36,6 @@ Needs STR-1 and STR-8.
 **Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
 
 Use `auctions.lifecycle.activate`, `edit` and `cancel` with the auction row lock and the database clock. Reserve after-commit update and deletion work for the relevant consumers. Bind the worker’s scheduled activation separately from final close so due lots open before bidding and can safely activate under the bid lock.
+
+- Follow both STR-8 publication confirmation management links and the owner link on the public lot. Verify that each opens the right listing and shows its eligible actions. If STR-9 is omitted from this batch, hide those links before the batch goes to main.
+- [BUG-120](BUG-120.md). In the existing worker change, limit photo processing to one running job as well as keeping the queueing lock. Verify that account email can use the other slot while photo storage is slow.
