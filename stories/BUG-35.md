@@ -20,6 +20,8 @@ Owning step is STR-0 development logging, before anyone introduces sensitive dat
 
 Reproduced raw synthetic query data in the development log. The founder rated the current isolated configuration medium. No production outage regression was reported. [STR-0 independent QA](../.pod/reports/STR-0-qa-20261224T041850Z.md)
 
+The [STR-0-only batch QA](../.pod/reports/lotline-run2-baseline-qa-20261224T154415Z.md) reproduced the development access-log behavior with a dummy query value. This refers to the STR-0 baseline; later foundation acceptance is separate.
+
 ## Independent QA evidence
 
 Confirmed that the dev forwarding and production outage paths omitted synthetic query values while returning the expected behavior. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)
