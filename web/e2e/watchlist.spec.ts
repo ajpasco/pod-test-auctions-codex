@@ -20,7 +20,7 @@ for (const [term, detail] of [["Hasselblad", false], ["Leica", true]] as const) 
     if (!detail) {
       await page.route("**/api/watchlist/*", route => route.fulfill({ status: 503 }), { times: 1 });
       await toggle.click();
-      await expect(page.getByRole("alert")).toContainText("That didn’t go through. Try again.");
+      await expect(page.locator("article").getByRole("alert")).toContainText("That didn’t go through. Try again.");
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
     }
     await toggle.click();
