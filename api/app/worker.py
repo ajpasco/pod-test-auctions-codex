@@ -2,13 +2,16 @@ import argparse
 import asyncio
 import logging
 import signal
-from contextlib import suppress
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from time import monotonic, time
 from uuid import UUID, uuid4
 
 import procrastinate
 from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
-from psycopg import OperationalError
+from psycopg import OperationalError, ProgrammingError
+from psycopg.conninfo import make_conninfo
+from psycopg_pool import PoolTimeout
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -21,7 +24,7 @@ from app.health import HEARTBEAT_SECONDS
 from app.monitoring import configure_monitoring, record
 from app.notify.jobs import drain_notifications, release_claim
 from app.notify.providers import mail_provider
-from app.settings import Settings
+from app.settings import ConfigurationError, Settings
 
 MAIL_SWEEP_SECONDS = 10
 
@@ -60,10 +63,43 @@ async def heartbeat_loop(
             continue
 
 
+def report_mail_worker_failure(started: float) -> None:
+    record(
+        "worker",
+        "mail_worker_failed",
+        request_id=str(uuid4()),
+        status=503,
+        duration_ms=round((monotonic() - started) * 1000),
+    )
+
+
+@asynccontextmanager
+async def open_mail_queue(app: procrastinate.App) -> AsyncIterator[None]:
+    try:
+        while True:
+            started = monotonic()
+            try:
+                await app.open_async()
+            except PoolTimeout:
+                # The timed-out pool is closed but the connector still holds it.
+                await app.close_async()
+                report_mail_worker_failure(started)
+                await asyncio.sleep(MAIL_SWEEP_SECONDS)
+            else:
+                break
+        yield
+    finally:
+        await app.close_async()
+
+
 async def run_mail(database: AsyncEngine, settings: Settings) -> None:
     url = database_url(settings, "postgresql").render_as_string(hide_password=False)
+    try:
+        conninfo = make_conninfo(url)
+    except ProgrammingError:
+        raise ConfigurationError("Invalid DATABASE_URL") from None
     app = procrastinate.App(
-        connector=procrastinate.PsycopgConnector(conninfo=url),
+        connector=procrastinate.PsycopgConnector(conninfo=conninfo),
     )
     async with mail_provider(settings, database) as provider:
 
@@ -95,17 +131,11 @@ async def run_mail(database: AsyncEngine, settings: Settings) -> None:
                             defer_timestamp=timestamp,
                         )
                 except ConnectorException:
-                    record(
-                        "worker",
-                        "mail_worker_failed",
-                        request_id=str(uuid4()),
-                        status=503,
-                        duration_ms=round((monotonic() - started) * 1000),
-                    )
+                    report_mail_worker_failure(started)
                 await asyncio.sleep(MAIL_SWEEP_SECONDS - time() % MAIL_SWEEP_SECONDS)
 
         # Own the scheduler's lifetime alongside the queue worker.
-        async with app.open_async(), asyncio.TaskGroup() as group:
+        async with open_mail_queue(app), asyncio.TaskGroup() as group:
             scheduler = group.create_task(schedule_mail())
             queue_task = asyncio.current_task()
             try:
@@ -125,13 +155,7 @@ async def run_mail(database: AsyncEngine, settings: Settings) -> None:
                         # A disconnect during Procrastinate shutdown can mask cancellation.
                         if queue_task is not None and queue_task.cancelling():
                             raise asyncio.CancelledError from None
-                        record(
-                            "worker",
-                            "mail_worker_failed",
-                            request_id=str(uuid4()),
-                            status=503,
-                            duration_ms=round((monotonic() - started) * 1000),
-                        )
+                        report_mail_worker_failure(started)
                         await asyncio.sleep(MAIL_SWEEP_SECONDS)
             finally:
                 scheduler.cancel()
