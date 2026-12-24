@@ -47,6 +47,19 @@ checks/types
 
 Run from the root. The regression resets the isolated test database, exercises the migration round trip, runs Python and Node contracts, builds the web app and runs Chromium against the API, worker and built web app. The current `Full tests on:` choice in `docs/spec.md` runs the full suite on GitHub. The kit also checks secrets and locks earlier tests in pull requests.
 
+For a focused database test, prepare the test stack from the repository root.
+
+```bash
+eval "$(bin/setup tools)"
+eval "$(bin/setup env test)"
+docker compose up -d --wait postgres
+(cd api && uv run alembic upgrade head)
+(cd api && uv run pytest tests/test_skeleton.py -k round_trip)
+```
+
+PostgreSQL records the disposable test identity when the test volume is first initialized. If a test volume from an earlier checkout lacks the identity, use a fresh worktree or discard the old test volume with `docker compose down --volumes` after loading the test environment. The focused tests share that disposable database, so run one suite at a time.
+
+
 After API changes, regenerate the typed web client with `(cd api && uv run python -m app.generate_client ../web/lib/api.ts)`.
 
 ## Founder-managed release

@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 cd "$root"
 
 environment() {
-    local mode=$1 worktree_id port database
+    local mode=$1 worktree_id port database test_database_id=
     worktree_id=$(printf '%s' "$root" | cksum)
     worktree_id=${worktree_id%% *}
     port=${POD_PORT:-$((20000 + worktree_id % 500 * 10))}
@@ -22,11 +22,14 @@ environment() {
     if [[ $mode == development ]]; then
         database=${database}_dev
         port=$((port + 5))
+    else
+        test_database_id=lotline-${worktree_id}-test
     fi
     printf 'export %s=%q\n' \
         APP_ENV "$mode" \
         COMPOSE_PROJECT_NAME "lotline-${worktree_id}-${mode}" \
         LOTLINE_DATABASE "$database" LOTLINE_DB_PORT "$port" \
+        LOTLINE_TEST_DATABASE_ID "$test_database_id" \
         WEB_PORT "$((port + 1))" API_PORT "$((port + 2))" \
         APP_HOST "http://127.0.0.1:$((port + 1))" API_HOST "http://127.0.0.1:$((port + 2))" \
         DATABASE_URL "postgresql://lotline:lotline@127.0.0.1:$port/$database" \
