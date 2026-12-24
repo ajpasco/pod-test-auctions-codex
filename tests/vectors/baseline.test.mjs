@@ -33,3 +33,18 @@ test("web startup validates production settings and Chromium is the single brows
   const config = readFileSync(new URL("playwright.config.ts", web), "utf8");
   assert.match(config, /playwrightBrowser\(\)/);
 });
+
+test("web startup requires an explicit environment", () => {
+  const web = new URL("../../web/", import.meta.url);
+  const program = `
+    import assert from "node:assert/strict";
+    import { webSettings } from "./lib/env.ts";
+    for (const mode of [undefined, "", " "]) {
+      assert.throws(() => webSettings((name) => name === "APP_ENV" ? mode : undefined), /APP_ENV/);
+    }
+    for (const mode of ["test", "development"]) {
+      assert.equal(webSettings(() => mode).production, false);
+    }
+  `;
+  execFileSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", program], { cwd: web });
+});
