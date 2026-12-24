@@ -18,3 +18,5 @@ The [STR-0 second independent review](../.pod/reports/STR-0-review-20261224T0344
 The test fixture observes the Alembic invocation but leaves the resulting database revision unverified. Running QA against the local database can verify the behavior independently of the automated assertion. [STR-0 formal review](../.pod/reports/STR-0-review-20261224T041618Z.md)
 
 Owning step is STR-0 fresh-clone setup regression.
+
+[STR-1 independent review](../.pod/reports/STR-1-review-20261224T044632Z.md) found the current database assertion can pass after a separate regression setup migration. Keep STR-1 ownership and assert the real resulting revision and enabled executable hooks in the same isolated documented setup fixture.
