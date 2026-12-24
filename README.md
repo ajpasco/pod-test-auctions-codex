@@ -25,9 +25,7 @@ Run each command in a separate terminal after loading `eval "$(bin/setup env)"` 
 npm --prefix web run dev -- --hostname 127.0.0.1 --port "$WEB_PORT"
 ```
 
-Open `$APP_HOST`. The sample record form checks the current session and keeps the label, display selection and attachment in the browser. Setup also applies the feature and queue schema. Feature fixtures are staged with their owning stories.
-
-To view the private worked example, issue a development session with `(cd api && uv run python -m app.seed --session)` and set the returned value as the `lotline_session` cookie for the local web origin in browser devtools. Keep that value local. To read the other sample account, pass `reader@lotline.test` to `--session`. Use `docker compose down` from a shell with the environment loaded to stop the local database. Add `--volumes` only to discard its sample data.
+Open `$APP_HOST`. To view the private worked example, issue a development session with `(cd api && uv run python -m app.seed --session)` and set the returned value as the `lotline_session` cookie for the local web origin in browser devtools. Keep that value local. To read the other sample account, pass `reader@lotline.test` to `--session`. Use `docker compose down` from a shell with the environment loaded to stop the local database. Add `--volumes` only to discard its sample data.
 
 `bin/setup env` derives a port block, project name and database from the absolute worktree path. An orchestrator can reserve a block with `POD_PORT` and a test database with `POD_DATABASE`. Development uses the second half of the block and a separate database and volume. Ports 54329 and 25000–26999 are reserved. If the default block is already in use, supply a free block for this worktree. Both apps and the worker require an explicit `APP_ENV`. Local setup exports it along with `APP_HOST`, `API_HOST`, `DATABASE_URL`, `BUILD_SHA`, `WEB_PORT` and `API_PORT`. `PLAYWRIGHT_BROWSER` defaults to `chromium`. The full suite creates its own `BASELINE_SESSION`.
 

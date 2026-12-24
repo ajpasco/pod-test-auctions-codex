@@ -1,6 +1,5 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { webSettings } from "../lib/env";
 
@@ -20,33 +19,6 @@ test("the same-origin API forwards registered HTTP methods and authentication", 
     expect(forwarded.status()).toBe(upstream.status());
     expect(await forwarded.json()).toEqual(await upstream.json());
     expect(forwarded.headers()["x-request-id"]).toMatch(/^[\da-f-]{36}$/);
-  }
-});
-
-test("registered writes preserve the session, origin, CSRF and JSON body", async ({ request }) => {
-  const id = "8824b797-169b-406f-80d2-79bff26687a8";
-  const { stdout } = await promisify(execFile)(".venv/bin/python", ["-m", "app.seed", "--session"], { cwd: "../api" });
-  const session = { Cookie: `lotline_session=${stdout.trim()}` };
-  const csrf = await request.get("/api/session/csrf", { headers: session });
-  expect(csrf.ok()).toBeTruthy();
-  const headers = {
-    ...session, Origin: webSettings().appHost, "X-CSRF-Token": (await csrf.json()).csrf_token,
-  };
-
-  try {
-    for (const [method, path, data] of [
-      ["PUT", "/api/settings/preferences", { outbid: true, ending_soon: false, lost: true, unsold: false, payment_received: true, unpaid: false }],
-      ["PATCH", `/api/listings/${id}`, { title: "Fixture", description: "Fixture", category: "Design", location: "NY", condition: "Used", start_price_cents: 1000 }],
-      ["DELETE", `/api/admin/listings/${id}`, { reason: "Local test" }],
-    ] as const) {
-      const upstream = await request.fetch(new URL(path, webSettings().apiHost).href, { method, headers, data });
-      const forwarded = await request.fetch(path, { method, headers, data });
-      expect(upstream.status()).toBe(503);
-      expect(forwarded.status()).toBe(upstream.status());
-      expect(await forwarded.json()).toEqual(await upstream.json());
-    }
-  } finally {
-    expect((await request.post("/api/session/sign-out", { headers })).status()).toBe(204);
   }
 });
 

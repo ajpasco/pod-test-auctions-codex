@@ -5,9 +5,6 @@ const settings = webSettings();
 
 const config: NextConfig = {
   poweredByHeader: false,
-  agentRules: false,
-  experimental: { agentUpgrade: false, agentFeedback: false },
-  logging: { incomingRequests: false },
   env: { LOTLINE_BUILT_SHA: buildSha() },
   async headers() {
     const headers = [

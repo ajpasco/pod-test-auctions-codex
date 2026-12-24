@@ -8,7 +8,6 @@ dependencies = [
     "email-validator>=2.3,<3",
     "fastapi[standard]==0.168.0",
     "httpx>=0.29,<1",
-    "procrastinate==3.5.3",
     "psycopg[binary]>=3.3,<4",
     "sentry-sdk>=2.55,<3",
     "sqlalchemy[asyncio]>=2.0.59,<2.1",

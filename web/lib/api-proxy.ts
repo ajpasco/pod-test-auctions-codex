@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { requestApi } from "./api";
-import { nextDevelopment, webSettings } from "./env";
+import { webSettings } from "./env";
 import { recordWebError } from "./monitoring";
 
 function selectHeaders(source: Headers, names: readonly string[]): Headers {
@@ -18,7 +18,6 @@ export async function forwardApiRequest(request: NextRequest): Promise<Response>
   origin.search = request.nextUrl.search;
   const requestId = crypto.randomUUID();
   const start = performance.now();
-  const duration = () => Math.round(performance.now() - start);
 
   try {
     const options: RequestInit & { duplex: "half" } = {
@@ -35,20 +34,10 @@ export async function forwardApiRequest(request: NextRequest): Promise<Response>
       headers.append("Set-Cookie", cookie);
     }
     const body = upstream.body ? await upstream.arrayBuffer() : null;
-    if (nextDevelopment()) {
-      console.log(JSON.stringify({
-        service: "web",
-        operation: "api_forward",
-        request_id: upstream.headers.get("X-Request-ID") ?? requestId,
-        method: request.method,
-        status: upstream.status,
-        duration_ms: duration(),
-      }));
-    }
     return new Response(body, { status: upstream.status, headers });
   } catch {
     const status = 503;
-    recordWebError("request_failed", requestId, duration(), status);
+    recordWebError("request_failed", requestId, Math.round(performance.now() - start), status);
     return Response.json(
       { detail: "That didn’t go through. Try again." },
       { status, headers: { "X-Request-ID": requestId, "Cache-Control": "private, no-store" } },

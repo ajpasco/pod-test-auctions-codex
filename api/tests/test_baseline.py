@@ -285,8 +285,8 @@ async def test_append_only_trigger(table):
     database = create_database(Settings.load())
     try:
         async with database.begin() as conn:
-            # Shadow the migrated table while exercising the baseline trigger helper.
-            await conn.execute(text(f"CREATE TEMP TABLE {table} (id integer)"))
+            # Model the feature migration: create the table and attach its guard atomically.
+            await conn.execute(text(f"CREATE TABLE {table} (id integer)"))
             await conn.execute(text(append_only_trigger(table)))
             await conn.execute(text(f"INSERT INTO {table} VALUES (1)"))  # noqa: S608 - fixed test table names
             for statement in (

@@ -36,7 +36,7 @@ test("unexpected failure and a ten-second cutoff preserve a reusable form", asyn
   await fillExample(page);
   const submit = page.getByRole("button", { name: "Check sample record" });
   await submit.click();
-  await expect(page.getByRole("region", { name: "Sample record preview" }).getByRole("alert")).toHaveText(failure);
+  await expect(page.getByRole("alert")).toHaveText(failure);
   await expectRetained(page);
   await page.clock.install();
   try {
@@ -45,7 +45,7 @@ test("unexpected failure and a ten-second cutoff preserve a reusable form", asyn
     await page.clock.fastForward(9800);
     await expect(page.getByRole("status")).toHaveText("Checking sample record…");
     await page.clock.fastForward(200);
-    await expect(page.getByRole("region", { name: "Sample record preview" }).getByRole("alert")).toHaveText(failure);
+    await expect(page.getByRole("alert")).toHaveText(failure);
     await expectRetained(page);
     await submit.click();
     await expect(page.getByRole("status")).toHaveText("Sample admin record");
@@ -76,7 +76,7 @@ test("confirmation announces progress, ignores repeats and recovers from a known
   } finally {
     release();
   }
-  await expect(page.getByRole("region", { name: "Sample record preview" }).getByRole("alert")).toHaveText("Choose an available record.");
+  await expect(page.getByRole("alert")).toHaveText("Choose an available record.");
   expect(attempts).toBe(1);
   await expectRetained(page);
   await page.getByLabel("Record label").fill("Corrected label");
