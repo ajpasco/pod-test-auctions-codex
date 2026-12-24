@@ -71,7 +71,7 @@ def client_for(setup, settings=None):
     settings = settings or original
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_app(settings, engine)),
-        base_url=settings.app_host,
+        base_url="https://lotline.test",
         headers={"Origin": settings.app_host},
     )
 
