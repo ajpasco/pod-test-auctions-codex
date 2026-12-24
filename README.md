@@ -4,7 +4,7 @@ Lotline is an invite-only US auction site for collectors and independent sellers
 
 ## Local setup
 
-Install Git, Docker with Compose 2.23.1 or later, a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
+Install Git, Docker with Compose v2, a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
 
 Run setup and seed from the repository root.
 
@@ -46,19 +46,6 @@ checks/types
 ```
 
 Run from the root. The regression resets the isolated test database, exercises the migration round trip, runs Python and Node contracts, builds the web app and runs Chromium against the API, worker and built web app. The current `Full tests on:` choice in `docs/spec.md` runs the full suite on GitHub. The kit also checks secrets and locks earlier tests in pull requests.
-
-For a focused database test, prepare the test stack from the repository root.
-
-```bash
-eval "$(bin/setup tools)"
-eval "$(bin/setup env test)"
-bin/setup test-up
-(cd api && uv run alembic upgrade head)
-(cd api && uv run pytest tests/test_skeleton.py -k round_trip)
-```
-
-PostgreSQL records the disposable test identity when the test volume is first initialized. Use `bin/setup test-down` to stop the test stack and discard its verified volume. The command uses the checked-in Compose file and checks Docker’s volume labels for this worktree. If ownership cannot be verified, use a fresh worktree. The focused tests share that disposable database, so run one suite at a time. The regression also provisions a separate disposable development stack to exercise the setup hooks and migration revision.
-
 
 After API changes, regenerate the typed web client with `(cd api && uv run python -m app.generate_client ../web/lib/api.ts)`.
 

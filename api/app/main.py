@@ -1,14 +1,12 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from time import monotonic
-from typing import Any, cast
+from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, PlainTextResponse
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -17,7 +15,6 @@ from app.accounts.invites import INVALID_INVITE_EMAIL
 from app.accounts.login import INVALID_CREDENTIALS
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database
-from app.db.isolation import IDENTITY_PATH, TestDatabase
 from app.dependencies import database_for, settings_for
 from app.errors import SAFE_FAILURE
 from app.health import Health, read_health
@@ -52,7 +49,7 @@ from app.routers import (
     watches,
 )
 from app.routers.example import router
-from app.settings import ConfigurationError, Settings
+from app.settings import Settings
 
 
 class AlertProbe(RuntimeError):
@@ -207,21 +204,6 @@ def create_app(
     @app.get("/version", operation_id="apiVersion")
     async def version(request: Request) -> Version:
         return Version(sha=settings_for(request).build_sha)
-
-    @app.get(IDENTITY_PATH, include_in_schema=False, response_class=PlainTextResponse)
-    async def test_database_identity(request: Request) -> str:
-        configured = settings_for(request)
-        if configured.environment != "test":
-            raise HTTPException(404, "Unavailable")
-        try:
-            target = TestDatabase.load(configured)
-            async with database_for(request).connect() as connection:
-                raw = await connection.get_raw_connection()
-                return await target.verify(
-                    cast(AsyncConnection[TupleRow], raw.driver_connection)
-                )
-        except ConfigurationError, SQLAlchemyError:
-            raise HTTPException(503, "Test database unavailable") from None
 
     @app.get("/__local/error", include_in_schema=False)
     async def local_error(request: Request) -> None:

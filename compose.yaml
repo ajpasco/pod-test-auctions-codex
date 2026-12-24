@@ -1,19 +1,14 @@
 services:
   postgres:
     image: postgres:18.7
-    network_mode: ${LOTLINE_DB_NETWORK_MODE:-}
     environment:
       POSTGRES_USER: lotline
       POSTGRES_PASSWORD: lotline
       POSTGRES_DB: ${LOTLINE_DATABASE:?Run bin/setup or checks/test}
-      LOTLINE_TEST_DATABASE_ID: ${LOTLINE_TEST_DATABASE_ID:-}
-    configs:
-      - source: database_identity
-        target: /docker-entrypoint-initdb.d/00-test-identity.sql
     ports:
       - "127.0.0.1:${LOTLINE_DB_PORT:?Run bin/setup or checks/test}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lotline -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -U lotline -d \"$$POSTGRES_DB\""]
       interval: 1s
       timeout: 3s
       retries: 30
@@ -21,19 +16,3 @@ services:
       - postgres:/var/lib/postgresql
 volumes:
   postgres:
-    labels:
-      io.lotline.disposable-project: ${LOTLINE_TEST_DATABASE_ID:-}
-
-configs:
-  database_identity:
-    content: |
-      \getenv test_database_id LOTLINE_TEST_DATABASE_ID
-      SELECT pg_catalog.format(
-          'COMMENT ON DATABASE %I IS %L',
-          current_database(),
-          'lotline-test:' || :'test_database_id' || ':' || current_database()
-              || ':' || system_identifier::text
-      )
-      FROM pg_catalog.pg_control_system()
-      WHERE :'test_database_id' <> ''
-      \gexec

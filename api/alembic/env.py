@@ -47,8 +47,7 @@ def run_migrations(connection: Connection | None = None) -> None:
 
 
 async def online() -> None:
-    settings = Settings.load()
-    engine = create_database(settings)
+    engine = create_database(Settings.load())
     try:
         async with engine.connect() as connection:
             await connection.run_sync(run_migrations)
