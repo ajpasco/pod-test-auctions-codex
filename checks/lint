@@ -5,7 +5,7 @@ tooling=$(bin/setup tools)
 eval "$tooling"
 (
     cd api
-    uv run ruff check
+    uv run ruff check --no-cache
     uv run ruff format --check
     # Pillow has no published fixed version yet. The app does not use ImageMath. BUG-127 removes this exception.
     uv run pip-audit --ignore-vuln CVE-2026-137940
