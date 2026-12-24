@@ -55,28 +55,11 @@ async def publish(
         )
     states = [row.state for row in photo_rows]
     if (
-        draft["status"] not in ("draft", "repair")
+        draft["status"] != "draft"
         or not 1 <= len(states) <= 8
         or set(states) != {"ready"}
     ):
         raise HTTPException(422, {"photos": ERROR})
-    if draft["status"] == "repair":
-        lot = (
-            await session.execute(
-                select(auctions).where(auctions.c.listing_id == id).with_for_update()
-            )
-        ).one()
-        await session.execute(
-            update(photos).where(photos.c.listing_id == id).values(state="releasing")
-        )
-        await session.execute(
-            update(listings).where(listings.c.id == id).values(status="releasing")
-        )
-        result = Published(
-            id=lot.id, status=lot.status, starts_at=lot.starts_at, released=False
-        )
-        await session.commit()
-        return result
     now = await db_now(session)
     start = draft["starts_at"] or now
     if draft["starts_at"] and not now < start <= now + timedelta(days=7):

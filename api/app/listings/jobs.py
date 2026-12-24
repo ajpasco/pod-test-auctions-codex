@@ -47,29 +47,44 @@ def process_photo(settings: Settings, id: UUID, key: str, release: bool) -> str:
     try:
         data = storage.load(key)
     except FileNotFoundError:
-        return "invalid"
+        return "waiting"
     except ClientError as error:
         if error.response["Error"]["Code"] in ("NoSuchKey", "404"):
-            return "invalid"
+            return "waiting"
         raise
     try:
         result = convert(data, "image/" + kind, int(size))
     except ValueError:
         return "invalid"
+    except RuntimeError, LookupError, ArithmeticError, TypeError, SystemError:
+        report_failure(id)
+        return "invalid"
     storage.save(target, result)
     return "ready"
+
+
+def report_failure(id: UUID) -> None:
+    record(
+        "worker",
+        "photo_processing_failed",
+        request_id=str(id),
+        status=500,
+        duration_ms=0,
+    )
 
 
 PENDING = photos.c.state.in_(("queued", "releasing"))
 
 
 async def drain(database: AsyncEngine, settings: Settings) -> None:
-    for _ in range(8):
+    deferred: list[UUID] = []
+    completed = 0
+    while completed < 8:
         async with database.begin() as conn:
             row = (
                 await conn.execute(
                     select(photos)
-                    .where(PENDING)
+                    .where(PENDING, photos.c.id.not_in(deferred))
                     .order_by(photos.c.position)
                     .limit(1)
                     .with_for_update(skip_locked=True)
@@ -85,30 +100,11 @@ async def drain(database: AsyncEngine, settings: Settings) -> None:
                     row.original_key,
                     row.state == "releasing",
                 )
-            except (
-                OSError,
-                BotoCoreError,
-                ClientError,
-                RuntimeError,
-                ValueError,
-                LookupError,
-                ArithmeticError,
-                TypeError,
-            ):
-                record(
-                    "worker",
-                    "photo_processing_failed",
-                    request_id=str(row.id),
-                    status=500,
-                    duration_ms=0,
-                )
-                state = "failed"
-                if row.state == "releasing":
-                    await conn.execute(
-                        update(listings)
-                        .where(listings.c.id == row.listing_id)
-                        .values(status="repair")
-                    )
+            except OSError, BotoCoreError, ClientError, RuntimeError, ValueError:
+                report_failure(row.id)
+                deferred.append(row.id)
+                continue
+            completed += 1
             await conn.execute(
                 update(photos)
                 .where(photos.c.id == row.id)

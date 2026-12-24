@@ -174,8 +174,7 @@ async def save(
             raise HTTPException(404, "Draft unavailable")
     await seller_lock(session, user)
     current = await owned(session, user, id) if id else None
-    repairing = current is not None and current["status"] == "repair"
-    if current and not repairing and current["status"] != "draft":
+    if current and current["status"] != "draft":
         raise HTTPException(409, "Listing already published")
     if errors := body.errors(await db_now(session)):
         raise HTTPException(422, errors)
@@ -193,13 +192,6 @@ async def save(
     retained = body.retained if isinstance(body, UpdateDraft) else []
     existing = []
     if id:
-        if repairing and current:
-            # The opening event already exists. Only photos can change.
-            if any(current[k] != v for k, v in values.items()):
-                raise HTTPException(
-                    422,
-                    {"general": "Only photos can change during publication recovery."},
-                )
         if retained:
             existing = list(
                 (
@@ -264,7 +256,7 @@ async def preview(
 ) -> Preview:
     await seller_lock(session, user)
     row = await owned(session, user, id)
-    if row["status"] not in ("draft", "repair"):
+    if row["status"] != "draft":
         raise HTTPException(409, "Listing already published")
     rows = (
         await session.execute(
