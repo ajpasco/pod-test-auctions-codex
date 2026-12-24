@@ -24,7 +24,9 @@ Allow 46 stories, **23–92 hours A or 13–92 elapsed hours B**, and [about $15
 
 Use Next.js as the web front end and HTTP gateway. Split FastAPI into six services with separate PostgreSQL databases and Python workers where needed. Accounts owns membership, permissions, ratings, moderation history and deletion. Catalog owns listings, photos, watches and search. Auctions owns binding listing terms, edits after publication, bids, deadlines, receipts, live updates and the immutable log. Payments owns orders and provider events. Notifications owns preferences and sends. Verification owns independent publication records.
 
-Use each service’s PostgreSQL event table and Procrastinate retries for reliable message delivery without a separate broker subscription. Recipients record processed event IDs. Keep time-critical decisions inside Auctions. Check account restrictions and outstanding obligations synchronously before allowing new work or finishing deletion. Confirm order availability before starting its clock. Search, mail and publication can scale independently of closing. [Stack sources](#stack-sources)
+Services use PostgreSQL event tables and Procrastinate retries. Recipients deduplicate by event ID. Check account restrictions synchronously before new work. [Stack sources](#stack-sources)
+
+Under REQ-14, Auctions records a deletion blocker for both buyer and seller in the transaction that marks the lot Sold. Payments creates one order per sale and starts its clock when available. Auctions clears the blocker only on confirmed Paid or Unpaid. Accounts checks Auctions directly before deletion. A missing order or unavailable check keeps deletion pending. Retry automatically on recovery or settlement.
 
 Assume two instances per web/API service, dedicated workers and separate database capacity for Auctions and Catalog in one US region. The table assumes ten simultaneous pilot-sized audiences on different lots. The same single-lot limits still need proof. Reassess if one database cannot meet bid latency across those lots.
 
@@ -42,6 +44,16 @@ The [approved PRD](prd.md) governs all eight journeys, 14 requirements and publi
 - Allow one rating per party after payment. Reject comments linking bidder identities to lots. Preserve form values and offer safe retries on failure or a ten-second timeout. Apply the Lotline responsive layout, keyboard controls and local fixtures under REQ-12 and REQ-13.
 - Target p95 of two seconds for pages, 500 ms for bids and one second for search over 100,000 listings. Prove one-second public and private updates under the single-lot load and separately exercise 200 submissions from 50 accounts in the last second.
 - Target 99.5% monthly uptime, five-minute alerts, daily backups, restore before launch and monthly, uninterrupted deploys and rollback within ten minutes. Run full tests on GitHub and dependency, secret and security checks on every change. Clear high-severity findings before release. Publish the scorecard, costs, pull requests, scripts and results including failures. Require all launch proofs to pass, every closed lot to verify and an invited live event.
+
+### Checkout and email in both tiers
+
+**Checkout (REQ-8).** Fix the order deadline at 48 hours from order availability. [Stripe Checkout sessions](#provider-sources) last 30 minutes to 24 hours. When the winner opens an order that is still due, reuse its open session. After confirmed expiry, issue a replacement on request for the same order, amount and deadline. Serialize creation per order and reuse a Stripe idempotency key for retries of each creation attempt. Reconcile an uncertain or completed session before offering another payment.
+
+Set session expiry to the earlier of the order deadline and 24 hours from creation. If fewer than 30 minutes remain, allow checkout with Stripe’s minimum lifetime. At the order deadline, block access through Lotline and have the worker explicitly expire every remaining open session, retrying after outages. Recheck before returning the link and expire any session created across the cutoff immediately. Even if a hosted page stays open during recovery, only provider confirmation strictly before the original deadline counts. Check renewal after 24 hours, first access in the last minute and delayed confirmation across expiry.
+
+**Email (REQ-7).** Commit the notification with its triggering event. In Complex, commit the event at its source and let Notifications create the row once on receipt. Enforce uniqueness by recipient, notification kind and event. Recheck eligibility, preferences and order state before sending. Atomically set `claimed_at` only on an unclaimed, unsent row. Only that worker may send. Include an opaque notification ID in message metadata and record the returned message ID and `sent_at` on acceptance.
+
+[Postmark lacks idempotency keys](#provider-sources). Clear the claim for retry only on confirmed refusal. After a timeout or crash, retain the claim and never resend automatically. Alert on uncertainty and flag any claim still unresolved after ten minutes. Reconcile by notification ID in Postmark’s outbound history. Record a match as sent. A missing search result alone leaves the claim pending until an operator confirms non-acceptance. Check both a refusal and a lost response after acceptance during the restart proof.
 
 ## Build estimates
 
@@ -100,6 +112,11 @@ Supply values later through the appropriate environment. Each production process
 - FastAPI, [Release Notes](https://fastapi.tiangolo.com/release-notes/) for 0.168.4, 2026-12-21, [Bigger Applications - Multiple Files](https://fastapi.tiangolo.com/tutorial/bigger-applications/) and [WebSockets](https://fastapi.tiangolo.com/advanced/websockets/), both accessed 2026-12-23.
 - [Procrastinate documentation](https://procrastinate.readthedocs.io/en/stable/), accessed 2026-12-23. PostgreSQL task storage, retries, locks and periodic work.
 - PostgreSQL, [Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html), [Date/Time Functions and Operators](https://www.postgresql.org/docs/current/functions-datetime.html), [NOTIFY](https://www.postgresql.org/docs/current/sql-notify.html) and [Preferred Index Types for Text Search](https://www.postgresql.org/docs/current/textsearch-indexes.html), accessed 2026-12-23.
+
+### Provider sources
+
+- Stripe, [Create a Checkout Session](https://docs.stripe.com/api/checkout/sessions/create), [Expire a Checkout Session](https://docs.stripe.com/api/checkout/sessions/expire) and [Idempotent requests](https://docs.stripe.com/api/idempotent_requests), accessed 2026-12-23.
+- Postmark, [What is an Idempotency Key?](https://postmarkapp.com/support/article/what-is-an-idempotency-key), updated 2025-09-30, and [Messages API](https://postmarkapp.com/developer/api/messages-api), accessed 2026-12-23. The claim and ten-minute alert follow the [founder’s email safeguard](../idea/tech-spec.md#how-the-hard-parts-work).
 
 ### Price sources
 
