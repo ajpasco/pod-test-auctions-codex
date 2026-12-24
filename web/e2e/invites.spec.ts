@@ -96,7 +96,7 @@ test("an admin can find the invite form, correct an email and inspect the delive
   await page.mouse.move(0, 0);
   await page.keyboard.press("Tab");
   await expect(accept).toBeFocused();
-  await expect(accept).toHaveCSS("outline", "rgb(22, 77, 168) solid 3px");
+  await expect(accept).toHaveCSS("outline", "3px solid rgb(22, 77, 168)");
 });
 
 test("an uncertain send retains the address and safely retries the same request", async ({ page }) => {
