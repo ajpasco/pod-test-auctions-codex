@@ -84,7 +84,6 @@ export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": b
 export type PrivateBid = { "auction_id": string; "bid_count": number; "current_price_cents": number; "ends_at": string; "maximum_cents": number; "position": string; "receipt_code": string; };
 export type PrivateOrder = { "auction_id": string; "due_at": string; "final_price_cents": number; "id": string; "status": string; };
 export type PublicEvidence = { "auction_id": string; "entries": Array<Record<string, unknown>>; "fingerprint": string; };
-export type PublicLot = { "bid_count": number; "category": string; "current_price_cents": number; "ends_at": string; "id": string; "location": string; "lot_number": number; "status": string; "title": string; };
 export type PublicProfile = { "display_name": string; "id": string; "rating_count": number; "unpaid_count": number; };
 export type Publication = { "status": string; "url": string | null; };
 export type Rating = { "comment"?: string | null; "stars": number; };
@@ -295,8 +294,8 @@ export function getPublication(id: string, options: RequestOptions = {}): Promis
   return request<Publication>(`/api/verify/lots/${encodeURIComponent(id)}/publication`, "GET", options);
 }
 
-export function listWatches(options: RequestOptions = {}): Promise<Array<PublicLot>> {
-  return request<Array<PublicLot>>(`/api/watchlist`, "GET", options);
+export function listWatches(options: RequestOptions = {}): Promise<Array<CatalogLot>> {
+  return request<Array<CatalogLot>>(`/api/watchlist`, "GET", options);
 }
 
 export function unwatchLot(id: string, options: RequestOptions = {}): Promise<void> {

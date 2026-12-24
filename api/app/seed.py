@@ -14,6 +14,7 @@ from app.db.features import notifications, users
 from app.db.models import BaselineAccount, BaselineMail, BaselineRecord, BaselineSession
 from app.fixtures.catalog import seed as seed_catalog
 from app.fixtures.invites import FIXTURE_ISSUER, FIXTURE_RECIPIENT
+from app.fixtures.watches import seed as seed_watches
 from app.settings import ConfigurationError, Settings
 
 READER = "reader@lotline.test"
@@ -26,6 +27,7 @@ async def seed_local(
     if settings.admin_email == READER:
         raise ConfigurationError("ADMIN_EMAIL must differ from the sample reader")
     await seed_catalog(settings, database, load_test=load_test)
+    await seed_watches(settings, database)
     async with database.begin() as conn:
         for address, is_admin, title in (
             (settings.admin_email, True, "Sample admin record"),

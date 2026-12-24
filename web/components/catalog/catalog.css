@@ -434,3 +434,28 @@ body:has(.catalog) > nav::before {
     grid-template-columns: 1fr auto;
   }
 }
+
+.cards article {
+  position: relative;
+}
+.watch-toggle {
+  gap: 8px;
+}
+.watch-toggle span {
+  font-size: 24px;
+  line-height: 1;
+}
+.watch-toggle.compact {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 0;
+}
+.watch-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.cards .error {
+  margin: 8px;
+  overflow-wrap: anywhere;
+}
