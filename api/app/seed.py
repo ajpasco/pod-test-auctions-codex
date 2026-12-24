@@ -5,12 +5,14 @@ import json
 import secrets
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from sqlalchemy import String, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.engine import create_database
+from app.db.features import notifications
 from app.db.models import BaselineAccount, BaselineMail, BaselineRecord, BaselineSession
+from app.fixtures.mail import FIXTURE_NOTIFICATION_KEY
 from app.settings import ConfigurationError, Settings
 
 READER = "reader@lotline.test"
@@ -66,13 +68,30 @@ async def inspect_mail(
     async with database.connect() as conn:
         rows = await conn.execute(
             select(
-                BaselineMail.recipient, BaselineMail.subject, BaselineMail.body
-            ).order_by(BaselineMail.id)
+                BaselineMail.recipient,
+                BaselineMail.subject,
+                BaselineMail.body,
+                notifications.c.id.is_not(None).label("is_fixture"),
+            )
+            .outerjoin(
+                notifications,
+                (BaselineMail.id == notifications.c.id.cast(String))
+                & (notifications.c.kind == "invite")
+                & (notifications.c.event_key == FIXTURE_NOTIFICATION_KEY),
+            )
+            .order_by(BaselineMail.id)
         )
-        return [
-            {"recipient": row.recipient, "subject": row.subject, "body": row.body}
-            for row in rows
-        ]
+        messages = []
+        for row in rows:
+            message = {
+                "recipient": row.recipient,
+                "subject": row.subject,
+                "body": row.body,
+            }
+            if row.is_fixture:
+                message["label"] = "Lotline mail fixture"
+            messages.append(message)
+        return messages
 
 
 async def issue_session(settings: Settings, database: AsyncEngine, address: str) -> str:

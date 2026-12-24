@@ -10,8 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.engine import create_database
 from app.db.features import users
-from app.notify.outbox import enqueue_account
+from app.notify.outbox import enqueue_account, invite_event_key
 from app.settings import ConfigurationError, Settings
+
+FIXTURE_EVENT_KEY = "local-mail-fixture"
+FIXTURE_RECIPIENT = "lotline-mail-fixture@lotline.test"
+FIXTURE_NOTIFICATION_KEY = invite_event_key(FIXTURE_EVENT_KEY, FIXTURE_RECIPIENT)
 
 
 async def seed(settings: Settings, database: AsyncEngine) -> UUID:
@@ -33,9 +37,9 @@ async def seed(settings: Settings, database: AsyncEngine) -> UUID:
             settings,
             issuer,
             "invite",
-            "local-mail-fixture",
+            FIXTURE_EVENT_KEY,
             func.now() + timedelta(days=7),
-            invite_email="lotline-mail-fixture@lotline.test",
+            invite_email=FIXTURE_RECIPIENT,
         )
 
 

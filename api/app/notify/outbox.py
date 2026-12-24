@@ -36,6 +36,10 @@ def token_hash(token: str) -> str:
     return sha256(token.encode()).hexdigest()
 
 
+def invite_event_key(event_key: str, recipient: str) -> str:
+    return sha256(event_key.encode() + b"\x00" + recipient.lower().encode()).hexdigest()
+
+
 async def _enqueue(
     conn: AsyncConnection,
     user_id: UUID,
@@ -105,9 +109,7 @@ async def enqueue_account(
         )
         # An invitation may target an address with no users row. Keep the address
         # in the invite and qualify its outbox event key by that recipient.
-        event_key = sha256(
-            event_key.encode() + b"\x00" + invite_email.lower().encode()
-        ).hexdigest()
+        event_key = invite_event_key(event_key, invite_email)
     identifier, created = await _enqueue(conn, user_id, kind, event_key, None)
     if created:
         owner = (
