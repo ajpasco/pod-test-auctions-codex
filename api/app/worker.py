@@ -1,19 +1,23 @@
 import argparse
 import asyncio
+import logging
 import signal
 from time import monotonic
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import procrastinate
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.build_info import load_artifact_settings
-from app.db.engine import create_database
+from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
 from app.monitoring import configure_monitoring, record
+from app.notify.jobs import drain_notifications, release_claim
+from app.notify.providers import mail_provider
 from app.settings import Settings
 
 
@@ -30,6 +34,58 @@ async def heartbeat(database: AsyncEngine, settings: Settings | None = None) -> 
         )
 
 
+async def heartbeat_loop(
+    database: AsyncEngine, settings: Settings, stopping: asyncio.Event
+) -> None:
+    while not stopping.is_set():
+        started = monotonic()
+        try:
+            await heartbeat(database, settings)
+        except SQLAlchemyError:
+            record(
+                "worker",
+                "heartbeat_failed",
+                request_id=str(uuid4()),
+                status=503,
+                duration_ms=round((monotonic() - started) * 1000),
+            )
+        try:
+            await asyncio.wait_for(stopping.wait(), timeout=HEARTBEAT_SECONDS)
+        except TimeoutError:
+            continue
+
+
+async def run_mail(database: AsyncEngine, settings: Settings) -> None:
+    url = database_url(settings, "postgresql").render_as_string(hide_password=False)
+    app = procrastinate.App(
+        connector=procrastinate.PsycopgConnector(conninfo=url),
+        periodic_defaults={"max_delay": 10},
+    )
+    async with mail_provider(settings, database) as provider:
+
+        async def process_mail(timestamp: int) -> None:
+            try:
+                await drain_notifications(database, settings, provider)
+            except SQLAlchemyError:
+                record(
+                    "worker",
+                    "mail_worker_failed",
+                    request_id=str(uuid4()),
+                    status=503,
+                    duration_ms=0,
+                )
+
+        task = app.task(name="drain_notifications", queue="mail")(process_mail)
+        app.periodic(cron="* * * * * */10", queueing_lock="lotline-mail-sweep")(task)
+        async with app.open_async():
+            await app.run_worker_async(
+                queues=["mail"],
+                install_signal_handlers=False,
+                shutdown_graceful_timeout=9,
+                delete_jobs="successful",
+            )
+
+
 async def run(settings: Settings) -> None:
     database = create_database(settings)
     stopping = asyncio.Event()
@@ -37,36 +93,53 @@ async def run(settings: Settings) -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stopping.set)
     try:
-        while not stopping.is_set():
-            started = monotonic()
-            try:
-                await heartbeat(database, settings)
-            except SQLAlchemyError:
-                record(
-                    "worker",
-                    "heartbeat_failed",
-                    request_id=str(uuid4()),
-                    status=503,
-                    duration_ms=round((monotonic() - started) * 1000),
-                )
-            try:
-                await asyncio.wait_for(stopping.wait(), timeout=HEARTBEAT_SECONDS)
-            except TimeoutError:
-                continue
+        async with asyncio.TaskGroup() as group:
+            group.create_task(heartbeat_loop(database, settings, stopping))
+            mail_task = group.create_task(run_mail(database, settings))
+            await stopping.wait()
+            mail_task.cancel()
+    finally:
+        await database.dispose()
+
+
+async def recover_mail(settings: Settings, identifier: UUID) -> str:
+    database = create_database(settings)
+    try:
+        async with mail_provider(settings, database) as provider:
+            return await release_claim(database, provider, identifier)
+    except SQLAlchemyError:
+        record(
+            "worker",
+            "mail_worker_failed",
+            request_id=str(identifier),
+            status=503,
+            duration_ms=0,
+        )
+        return "pending"
     finally:
         await database.dispose()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--probe-error", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--probe-error", action="store_true")
+    modes.add_argument(
+        "--confirm-mail-not-accepted", type=UUID, metavar="NOTIFICATION_ID"
+    )
     args = parser.parse_args()
     configured = load_artifact_settings()
     configure_monitoring(configured)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     if args.probe_error:
         configured.require_local()
         record(
             "worker", "alert_probe", request_id=str(uuid4()), status=500, duration_ms=0
         )
+    elif args.confirm_mail_not_accepted:
+        outcome = asyncio.run(recover_mail(configured, args.confirm_mail_not_accepted))
+        print(outcome)
+        raise SystemExit(0 if outcome in {"sent", "released"} else 1)
     else:
         asyncio.run(run(configured))
