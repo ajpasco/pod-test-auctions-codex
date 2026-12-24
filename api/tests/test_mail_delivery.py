@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
+from traceback import format_exception
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -717,3 +718,38 @@ async def test_worker_recovers_after_initial_postgres_wait_expires(
             running.cancel()
             with suppress(asyncio.CancelledError):
                 await running
+
+
+async def test_worker_rejects_bad_connect_timeout_without_leaking_or_heartbeat(
+    database, caplog
+):
+    from app.settings import ConfigurationError
+
+    marker = "synthetic-invalid-timeout"
+    settings = Settings.load()
+    assert settings.environment == "test"
+    url = engine.database_url(settings).update_query_dict({"connect_timeout": marker})
+    settings = replace(
+        settings,
+        database_url=url.render_as_string(hide_password=False),
+        worker_deployment_id=uuid4().hex[:22],
+    )
+
+    failure = None
+    try:
+        await asyncio.wait_for(worker.run(settings), timeout=2)
+    except (ConfigurationError, TimeoutError) as error:
+        failure = error
+
+    async with database.connect() as conn:
+        heartbeat = await conn.scalar(
+            select(models.WorkerHeartbeat.seen_at).where(
+                models.WorkerHeartbeat.worker == settings.worker_heartbeat_key
+            )
+        )
+
+    assert (marker in caplog.text, heartbeat is not None) == (False, False)
+    assert isinstance(failure, ConfigurationError)
+    assert "DATABASE_URL" in str(failure)
+    assert "connect_timeout" in str(failure)
+    assert marker not in "".join(format_exception(failure))
