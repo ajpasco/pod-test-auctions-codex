@@ -1,3 +1,14 @@
 #!/usr/bin/env bash
-printf "fill in checks/lint\n" >&2
-exit 1
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+tooling=$(bin/setup tools)
+eval "$tooling"
+(
+    cd api
+    uv run ruff check
+    uv run ruff format --check
+    uv run pip-audit
+)
+npm --prefix web run lint
+npm --prefix web audit --audit-level=high
+bin/rules
