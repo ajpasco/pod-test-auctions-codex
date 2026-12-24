@@ -56,9 +56,16 @@ test("an admin can find the invite form, correct an email and inspect the delive
   await page.getByRole("link", { name: "Back to Admin" }).click();
   await expect(page.getByRole("link", { name: "Invite member", exact: true })).toBeVisible();
 
+  let html = "";
+  let fallbackUrl = "";
   await expect.poll(async () => {
     const { stdout } = await runPython(".venv/bin/python", ["-m", "app.seed", "--mail"], { cwd: "../api" });
     const messages = JSON.parse(stdout) as { recipient: string; subject: string; body: string }[];
+    const delivered = messages.find((message) => message.recipient === recipient);
+    if (delivered && "html_body" in delivered && typeof delivered.html_body === "string") {
+      html = delivered.html_body;
+      fallbackUrl = delivered.body.trim().split(/\s+/).at(-1) ?? "";
+    }
     return messages.filter((message) => message.recipient === recipient);
   }, { timeout: 20_000 }).toEqual([
     expect.objectContaining({
@@ -66,6 +73,15 @@ test("an admin can find the invite form, correct an email and inspect the delive
       body: expect.stringMatching(/once within seven days[\s\S]+\/join\?token=[a-f0-9]{64}/),
     }),
   ]);
+
+  expect(html, "The locally delivered invitation should include HTML").not.toBe("");
+  await page.setContent(html);
+  const accept = page.getByRole("link", { name: "Accept invite", exact: true });
+  await expect(accept).toBeVisible();
+  expect(
+    await accept.getAttribute("href") === fallbackUrl,
+    "The invitation action and plain-text fallback should open the same URL",
+  ).toBe(true);
 });
 
 test("an uncertain send retains the address and safely retries the same request", async ({ page }) => {
