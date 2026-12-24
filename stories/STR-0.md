@@ -36,3 +36,11 @@ Feature data and stubs belong to STR-1. The founder manages deployment. Hosting,
 Needs none.
 
 Apply [the chosen baseline](../docs/spec.md#baseline-for-story-0) in full. Use one `PLAYWRIGHT_BROWSER` setting in `web/lib/env.ts`, default Chromium, read by the Playwright config in local QA and CI. Read `Full tests on:` on every test invocation. The exact skip notice is “Slow tests skipped on GitHub; they run on this computer before each merge.” Run `uv run alembic upgrade head`, `uv run alembic downgrade base` and another upgrade, then `uv run pytest` in `api/`. Run `node --test "tools/verifier/**/*.test.mjs" "tests/vectors/**/*.test.mjs"` and `npm --prefix web run test:e2e` from the root. `checks/lint` runs the commands in the spec and `bin/rules` enumerates with `git ls-files --cached --others --exclude-standard`. Inspect `web/next.config.ts` manually for environment reads. Keep kit workflows and the existing `release.config` intact. `release.deploy=no` leaves the version and live-check commands inactive in the release launcher. The operator runbook specifies alerts from web, API and worker to `SENTRY_ALERT_EMAIL` within five minutes. The coordinator’s separate GitHub CI proof and the founder’s build approval gate all implementation.
+
+### Founder’s STR-0 release verification decision
+
+Orca decision `msg_fd85171d26f6`. One bounded correction with the current stock author and a fresh independent review. The prior upstream logging and replacement-worker readiness outcomes are accepted on the reported evidence. Retain their assertions. The two release findings are in the approved baseline.
+
+- Prove both findings locally before altering implementation. Run the exact documented web alert command under the supported Node version using a local transport and verify capture and flush. Verify that the API reports the built revision even when the runtime value differs, and that the combined version check rejects mismatched artifacts.
+- Record before and after outcomes. Give a nonreproducing static finding and the observed evidence to independent review for disposition.
+- Exercise the existing release checklist together. Keep tests first and locked, use isolated fixtures, and keep prior approvals and BUG-32–36 tracking intact. No live delivery, deployment, external service, settings, kit, model or scope changes.
