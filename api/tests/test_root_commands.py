@@ -124,21 +124,26 @@ def test_root_check_skip_and_cleanup(
     write_executable(
         tmp_path / "bin/setup",
         "#!/usr/bin/env bash\n"
-        "if [[ $1 == env ]]; then\n"
-        '  echo "export APP_HOST=http://localhost:1 API_HOST=http://localhost:2 WEB_PORT=1 API_PORT=2"\n'
-        "fi\n",
+        'case "$1" in\n'
+        '  env) echo "export APP_HOST=http://localhost:1 API_HOST=http://localhost:2 WEB_PORT=1 API_PORT=2" ;;\n'
+        '  *) if [[ $1 != tools ]]; then printf "bin/setup %s\\n" "$*" >>"$COMMAND_LOG"; fi ;;\n'
+        "esac\n",
     )
 
     result = run(["bash", "checks/test"], cwd=tmp_path, env=env)
     assert result.returncode == e2e_status, result.stderr
     assert (SKIP_NOTICE in result.stdout.splitlines()) is skip
     invocations = log.read_text().splitlines()
-    teardown = "docker compose down --volumes --remove-orphans"
+    teardown = "bin/setup test-down"
     build = "npm --prefix web run build"
     e2e = "npm --prefix web run test:e2e"
-    assert invocations[:8] == [
+    assert invocations[:12] == [
+        f"{teardown} test-development",
+        "bin/setup setup test-development",
+        "uv run pytest tests/test_skeleton.py::test_setup_hooks_and_actual_database_revision",
+        f"{teardown} test-development",
         teardown,
-        "docker compose up -d --wait postgres",
+        "bin/setup test-up",
         "uv run alembic upgrade head",
         "uv run alembic downgrade base",
         "uv run alembic upgrade head",
