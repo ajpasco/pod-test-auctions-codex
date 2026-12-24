@@ -12,7 +12,7 @@ from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
 from psycopg import OperationalError, ProgrammingError
 from psycopg.conninfo import conninfo_to_dict, timeout_from_conninfo
 from psycopg_pool import PoolTimeout
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -21,6 +21,7 @@ from app.build_info import load_artifact_settings
 from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
+from app.listings.jobs import PENDING, drain
 from app.monitoring import configure_monitoring, record
 from app.notify.jobs import drain_notifications, release_claim
 from app.notify.providers import mail_provider
@@ -123,6 +124,31 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                     duration_ms=0,
                 )
 
+        async def process_photos() -> None:
+            await drain(database, settings)
+
+        photo_task = app.task(name="listing_photos", queue="photos")(process_photos)
+
+        async def schedule_photos() -> None:
+            while True:
+                try:
+                    async with database.connect() as conn:
+                        pending = await conn.scalar(select(1).where(PENDING).limit(1))
+                    if pending:
+                        with suppress(AlreadyEnqueued):
+                            await photo_task.configure(
+                                queueing_lock="listing-photos"
+                            ).defer_async()
+                except ConnectorException, SQLAlchemyError:
+                    record(
+                        "worker",
+                        "photo_queue_failed",
+                        request_id=str(uuid4()),
+                        status=503,
+                        duration_ms=0,
+                    )
+                await asyncio.sleep(0.4)
+
         task = app.task(name="drain_notifications", queue="mail")(process_mail)
         sweep = task.configure(queueing_lock="lotline-mail-sweep")
 
@@ -145,13 +171,16 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
         # Own the scheduler's lifetime alongside the queue worker.
         async with open_mail_queue(app), asyncio.TaskGroup() as group:
             scheduler = group.create_task(schedule_mail())
+            photo_scheduler = group.create_task(schedule_photos())
             queue_task = asyncio.current_task()
             try:
                 while True:
                     started = monotonic()
                     try:
                         await app.run_worker_async(
-                            queues=["mail"],
+                            queues=["mail", "photos"],
+                            concurrency=2,
+                            fetch_job_polling_interval=0.4,
                             install_signal_handlers=False,
                             shutdown_graceful_timeout=9,
                             delete_jobs="successful",
@@ -167,6 +196,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                         await asyncio.sleep(MAIL_SWEEP_SECONDS)
             finally:
                 scheduler.cancel()
+                photo_scheduler.cancel()
 
 
 async def run(settings: Settings) -> None:

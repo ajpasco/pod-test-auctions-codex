@@ -1,0 +1,90 @@
+import Image from "next/image";
+import Link from "next/link";
+import { formatUsd, formatLocalTime } from "../../lib/format";
+import type { Draft, Published } from "../../lib/api";
+
+export type Review = { draft: Draft; images: string[]; price: number };
+
+export function Preview({ review }: { review: Review }) {
+  const { draft, images, price } = review;
+  const scheduled = draft.start && draft.start !== "now";
+  return (
+    <>
+      <h1>{scheduled ? "Preview scheduled listing" : "Preview listing"}</h1>
+      {images.map((url, i) => (
+        <Image
+          key={url}
+          crossOrigin="anonymous"
+          unoptimized
+          width={800}
+          height={600}
+          src={url}
+          alt={draft.title + " · " + (i + 1)}
+          style={{ width: "100%", height: "auto", borderRadius: 12 }}
+        />
+      ))}
+      <h2>{draft.title}</h2>
+      <p style={{ whiteSpace: "pre-wrap" }}>{draft.description}</p>
+      <dl>
+        {draft.location?.trim() && (
+          <>
+            <dt>Location</dt>
+            <dd>{draft.location}</dd>
+          </>
+        )}
+        <dt>Category</dt>
+        <dd>{draft.category}</dd>
+        <dt>Starting price</dt>
+        <dd>{formatUsd(price)}</dd>
+        <dt>Duration</dt>
+        <dd>
+          {draft.duration} {draft.duration === "1" ? "day" : "days"}
+        </dd>
+        <dt>Start</dt>
+        <dd>
+          {scheduled ? (
+            <time dateTime={draft.start}>{formatLocalTime(draft.start!)}</time>
+          ) : (
+            "Now"
+          )}
+        </dd>
+      </dl>
+    </>
+  );
+}
+
+export function Confirmation({
+  lot,
+  title,
+}: {
+  lot: Published;
+  title: string;
+}) {
+  const scheduled = lot.status === "scheduled";
+  return (
+    <main className="stack">
+      <h1>{scheduled ? "Scheduled listing published" : "Listing published"}</h1>
+      <section className="surface stack">
+        <p role="status" style={{ color: "var(--success)" }}>
+          Your {title} listing was published.
+        </p>
+        <p>Status · {scheduled ? "Scheduled" : "Live"}</p>
+        <p>
+          {scheduled ? "Bidding opens" : "Started"} ·{" "}
+          {formatLocalTime(lot.starts_at)}
+        </p>
+        <div className="actions">
+          <Link className="action" href={"/lots/" + lot.id}>
+            View public listing
+          </Link>
+          <Link className="action primary" href={"/seller-listings/" + lot.id}>
+            Manage listing
+          </Link>
+          <Link className="action" href="/seller-listings">
+            View your listings
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}

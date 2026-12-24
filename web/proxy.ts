@@ -30,13 +30,14 @@ export async function proxy(request: NextRequest) {
       });
     }
   }
-  const { publicImageUrl } = webSettings();
+  const { publicImageUrl, uploadOrigin } = webSettings();
   const nonce = randomBytes(16).toString("base64");
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${nextDevelopment() ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data:${publicImageUrl ? ` ${new URL(publicImageUrl).origin}` : ""}`,
+    `connect-src 'self' ${uploadOrigin}`,
+    `img-src 'self' ${uploadOrigin} data:${publicImageUrl ? ` ${new URL(publicImageUrl).origin}` : ""}`,
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
