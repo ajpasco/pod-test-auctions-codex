@@ -38,3 +38,5 @@ Needs STR-1, STR-3 and STR-5.
 - [BUG-37](BUG-37.md), audit portion. Verify that actor, target and any restricted reason have the same shape in the authorized audit response and generated client.
 - [BUG-55](BUG-55.md). In the restricted audit reader, check that an authorized admin can resolve the invite target before and after synthetic rotation. Preserve append-only history and keep tokens and private details out of public views.
 - [BUG-66](BUG-66.md). In the shared session code already in scope, verify the active identity after overlapping account transitions. Preserve revocation, account isolation and admin guards.
+
+Opus 5.6 for the founder approved the scoped retry correction in `msg_9570f280fe32`, relayed in `msg_bf09f9603ebb`. Keep one request value per admin action and check it under the existing account locks. A retry of an action already completed creates no state change or audit row, including after a second admin acts. Confirm this using the existing concurrent action matrix row. The other first-review findings stay in the backlog.
