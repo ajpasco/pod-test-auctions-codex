@@ -341,13 +341,7 @@ def assert_development_hooks():
 def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
     root = API.parent
     database_name = f"setup_{uuid4().hex}"
-    network_override = tmp_path / "compose.setup-test.yaml"
-    compose_files = os.pathsep.join(
-        map(str, (tmp_path / "compose.yaml", network_override))
-    )
-    env = command_environment(
-        APP_ENV="test", POD_DATABASE=database_name, COMPOSE_FILE=compose_files
-    )
+    env = command_environment(APP_ENV="test", POD_DATABASE=database_name)
     if env.get("LOTLINE_DB_PORT") and not env.get("POD_PORT"):
         env["POD_PORT"] = env["LOTLINE_DB_PORT"]
 
@@ -357,15 +351,6 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
         )
         assert result.returncode == 0, result.stdout + result.stderr
         return result.stdout.strip()
-
-    def compose(*args):
-        return run(
-            "bash",
-            "-c",
-            'settings=$(bin/setup env) && eval "$settings" && exec docker compose "$@"',
-            "compose",
-            *args,
-        )
 
     # The temporary checkout gets its own Git config and Compose volume. Copy the
     # live setup inputs so the regression also catches uncommitted script changes.
@@ -388,33 +373,38 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
         target = tmp_path / filename
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / filename, target)
-    # The fixture uses a published port and needs no dedicated Docker subnet.
-    network_override.write_text("services:\n  postgres:\n    network_mode: bridge\n")
-
     try:
-        run("bin/setup")
+        run("bin/setup", "setup", "test-development")
         assert run("git", "config", "--local", "--get", "core.hooksPath") == "hooks"
         for hook in ("pre-commit", "pre-push"):
             path = tmp_path / "hooks" / hook
             assert path.is_file() and os.access(path, os.X_OK)
-        actual_database_and_revision = compose(
-            "exec",
-            "-T",
-            "postgres",
-            "psql",
-            "-XAt",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-U",
-            "lotline",
-            "-d",
-            f"{database_name}_dev",
+        actual_database_and_revision = run(
+            "bash",
             "-c",
-            "SELECT current_database(), version_num FROM alembic_version",
+            'settings=$(bin/setup env test-development) && eval "$settings" '
+            '&& cd api && exec .venv/bin/python -c "$1"',
+            "database-revision",
+            """
+import asyncio
+
+from app.db.isolation import TestDatabase
+from app.settings import Settings
+
+async def revision():
+    async with await TestDatabase.load(Settings.load()).connect() as connection:
+        cursor = await connection.execute(
+            "SELECT current_database(), version_num FROM alembic_version"
+        )
+        database, version = await cursor.fetchone()
+        print(f"{database}|{version}")
+
+asyncio.run(revision())
+""",
         )
         assert (
             actual_database_and_revision
             == f"{database_name}_dev|0003_local_invite_html"
         )
     finally:
-        compose("down", "--volumes", "--remove-orphans")
+        run("bin/setup", "test-down", "test-development")
