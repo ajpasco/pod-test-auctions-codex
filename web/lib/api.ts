@@ -60,14 +60,14 @@ async function request<T>(path: string, method: string, options: RequestOptions,
   }
 }
 
-export type AccountModeration = { "suspended": boolean; };
-export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "suspended": boolean; };
+export type AccountModeration = { "revision": number; "suspended": boolean; };
+export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; };
 export type CatalogLot = { "bid_count": number; "can_bid": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "ends_at": string; "id": string; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type CheckoutLink = { "url": string; };
 export type ConfirmationLink = { "auto_confirm": boolean; };
-export type ConfirmationRecipient = { "email": string; };
+export type ConfirmationRecipient = { "email": string; "id": string; };
 export type Csrf = { "csrf_token": string; };
 export type DeletionStatus = { "obligations": Array<string>; "state": "active" | "pending" | "deleted"; };
 export type ErrorDetail = { "detail": string; };
@@ -152,8 +152,8 @@ export function getConfirmationRecipient(options: RequestOptions = {}): Promise<
   return request<ConfirmationRecipient>(`/api/confirm/recipient`, "GET", options);
 }
 
-export function resendConfirmation(options: RequestOptions = {}): Promise<void> {
-  return request<void>(`/api/confirm/resend`, "POST", options);
+export function resendConfirmation(query: { account?: string | null } = {}, options: RequestOptions = {}): Promise<void> {
+  return request<void>(withQuery(`/api/confirm/resend`, query), "POST", options);
 }
 
 export function getExample(options: RequestOptions = {}): Promise<Example> {

@@ -8,9 +8,9 @@ import { webSettings } from "../../../lib/env";
 import { readViewer, SESSION_COOKIE } from "../../../lib/session";
 
 export default async function ConfirmPage({ searchParams }: {
-  searchParams: Promise<{ token?: string | string[]; reason?: string | string[] }>;
+  searchParams: Promise<{ token?: string | string[]; reason?: string | string[]; account?: string | string[] }>;
 }) {
-  const { token, reason } = await searchParams;
+  const { token, reason, account } = await searchParams;
   const session = (await cookies()).get(SESSION_COOKIE)?.value;
   const viewer = await readViewer(session);
   const options = {
@@ -29,7 +29,7 @@ export default async function ConfirmPage({ searchParams }: {
   const invalid = preview && "invalid" in preview
     ? preview.invalid : token !== undefined || reason === "unavailable";
   const awaitingConfirmation = viewer.state === "member" && !viewer.member.confirmed;
-  if (reason === "changed" || (reason === "joined" && !awaitingConfirmation)) {
+  if (reason === "changed" || (reason === "joined" && (!awaitingConfirmation || viewer.member.id !== account))) {
     return <main className="stack">
       <h1>Check your account</h1>
       <p role="alert">Your account was created. Check your email to confirm it. The active session may have changed in another tab.</p>
@@ -42,7 +42,7 @@ export default async function ConfirmPage({ searchParams }: {
     ? await getConfirmationRecipient(options).catch(() => null)
     : null;
   if (recipient) {
-    return <ConfirmationNotice email={recipient.email} invalid={invalid} action={reason === "action"} />;
+    return <ConfirmationNotice account={recipient.id} email={recipient.email} invalid={invalid} action={reason === "action"} />;
   }
 
   const unavailable = viewer.state === "unavailable" || awaitingConfirmation || (preview !== undefined && !invalid);

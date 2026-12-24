@@ -39,6 +39,7 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
                 func.coalesce(target.c.display_name, target.c.email).label("target"),
                 private.reason,
                 private.actor_id,
+                n.created_at.label("queued_at"),
                 n.event_key,
                 n.target_id,
             )
@@ -56,11 +57,17 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
     ).all()
     issuers = {row.actor_id for row in rows if row.event_key}
     recipients: dict[UUID, dict[str, str]] = {}
+    legacy: dict[tuple[UUID, datetime], set[str]] = {}
     if issuers:
         i = invites.c
         for invite in await session.execute(
-            select(i.invited_by, i.token_hash, i.email).where(i.invited_by.in_(issuers))
+            select(i.invited_by, i.token_hash, i.email, i.created_at).where(
+                i.invited_by.in_(issuers)
+            )
         ):
+            legacy.setdefault((invite.invited_by, invite.created_at), set()).add(
+                invite.email
+            )
             recipients.setdefault(invite.invited_by, {})[invite.token_hash] = (
                 invite.email
             )
@@ -84,6 +91,11 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
                 label = addresses.get(
                     token_hash(account_token(settings, "invite", row.target_ref))
                 )
+                # Both rows default to PostgreSQL now() in the same transaction.
+                # After key rotation never guess between colliding recipients.
+                matches = legacy.get((row.actor_id, row.queued_at))
+                if not label and matches and len(matches) == 1:
+                    label = next(iter(matches))
         actions.append(
             AuditAction(
                 id=row.id,

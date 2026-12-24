@@ -30,11 +30,19 @@ async def list_admin_accounts(
     operation_id="updateAdminAccount",
     status_code=204,
     response_model=None,
-    responses={**protected, 404: {"model": ErrorDetail}},
+    responses={**protected, 404: {"model": ErrorDetail}, 409: {"model": ErrorDetail}},
     dependencies=admin_write,
 )
 async def update_admin_account(
     id: UUID, body: AccountModeration, session: DatabaseSession, principal: CurrentUser
 ) -> None:
-    if not await accounts.moderate(session, principal.id, id, body.suspended):
+    try:
+        found = await accounts.moderate(
+            session, principal.id, id, body.suspended, body.revision
+        )
+    except accounts.StaleDecision as error:
+        raise HTTPException(
+            409, "Account access changed. Go back and review the current status."
+        ) from error
+    if not found:
         raise HTTPException(404, "Account unavailable.")

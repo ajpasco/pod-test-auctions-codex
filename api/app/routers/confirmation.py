@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
@@ -28,6 +30,7 @@ class ConfirmationLink(BaseModel):
 
 
 class ConfirmationRecipient(BaseModel):
+    id: UUID
     email: str
 
 
@@ -50,7 +53,7 @@ async def preview_confirmation(
 async def get_confirmation_recipient(principal: CurrentUser) -> ConfirmationRecipient:
     if principal.confirmed or not principal.email:
         raise HTTPException(404, "Confirmation is unavailable.")
-    return ConfirmationRecipient(email=principal.email)
+    return ConfirmationRecipient(id=principal.id, email=principal.email)
 
 
 @router.post(
@@ -83,7 +86,14 @@ async def confirm_email(
     responses={**protected, 409: {"model": ErrorDetail}},
 )
 async def resend_confirmation(
-    request: Request, session: DatabaseSession, principal: CurrentUser
+    request: Request,
+    session: DatabaseSession,
+    principal: CurrentUser,
+    account: UUID | None = None,
 ) -> None:
+    if account is not None and principal.id != account:
+        raise HTTPException(
+            409, "Your signed-in account changed. Check your account before resending."
+        )
     if not await resend(session, settings_for(request), principal.id):
         raise HTTPException(409, "Confirmation is unavailable.")

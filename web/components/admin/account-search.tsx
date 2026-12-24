@@ -20,7 +20,7 @@ export function AccountSearch({ initial }: { initial: AdminAccount[] | null }) {
   function change(account: AdminAccount) {
     void run(async signal => {
       const { csrf_token } = await getSessionCsrf({ signal });
-      await updateAdminAccount(account.id, { suspended: !account.suspended }, {
+      await updateAdminAccount(account.id, { suspended: !account.suspended, revision: account.revision }, {
         signal, headers: { "X-CSRF-Token": csrf_token },
       });
       select(null);

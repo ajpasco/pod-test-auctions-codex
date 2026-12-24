@@ -8,7 +8,8 @@ import { ApiError, confirmEmail, getSessionCsrf, resendConfirmation } from "../.
 import { ActionFeedback } from "../shared/action-feedback";
 import styles from "./sign-in-form.module.css";
 
-export function ConfirmationNotice({ email, invalid, action }: {
+export function ConfirmationNotice({ account, email, invalid, action }: {
+  account: string;
   email: string;
   invalid: boolean;
   action: boolean;
@@ -22,7 +23,7 @@ export function ConfirmationNotice({ email, invalid, action }: {
   function resend() {
     void run(async (signal) => {
       const { csrf_token } = await getSessionCsrf({ signal });
-      await resendConfirmation({ signal, headers: { "X-CSRF-Token": csrf_token } });
+      await resendConfirmation({ account }, { signal, headers: { "X-CSRF-Token": csrf_token } });
     });
   }
 
