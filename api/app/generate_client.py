@@ -82,12 +82,10 @@ export class ApiError extends Error {
 
 type RequestOptions = { origin?: string; headers?: HeadersInit };
 
-async function request<T>(path: string, method: string, options: RequestOptions): Promise<T> {
-  let response: Response;
+export async function requestApi(url: string | URL, options: RequestInit): Promise<Response> {
   try {
-    response = await fetch(options.origin ? new URL(path, options.origin) : path, {
-      method,
-      headers: options.headers,
+    return await fetch(url, {
+      ...options,
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
@@ -95,6 +93,13 @@ async function request<T>(path: string, method: string, options: RequestOptions)
   } catch (error) {
     throw new ApiError(503, { cause: error });
   }
+}
+
+async function request<T>(path: string, method: string, options: RequestOptions): Promise<T> {
+  const response = await requestApi(options.origin ? new URL(path, options.origin) : path, {
+    method,
+    headers: options.headers,
+  });
   if (!response.ok) throw new ApiError(response.status);
   if (response.status === 204) return undefined as T;
   try {

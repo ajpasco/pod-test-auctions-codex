@@ -118,7 +118,7 @@ def create_app(
     @app.get("/healthz", operation_id="apiHealth", responses={503: {"model": Health}})
     async def health(request: Request, response: Response) -> Health:
         state = await read_health(
-            database_for(request), settings_for(request).build_sha
+            database_for(request), settings_for(request).worker_heartbeat_key
         )
         if state.status != "ok":
             response.status_code = 503

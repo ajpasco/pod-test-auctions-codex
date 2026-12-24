@@ -41,9 +41,9 @@ export function configureWebMonitoring(dsn: string, release: string) {
   });
 }
 
-export function recordWebError(operation: WebOperation, requestId: string, durationMs: number) {
+export function recordWebError(operation: WebOperation, requestId: string, durationMs: number, status = 500) {
   console.log(JSON.stringify({
-    service: "web", operation, request_id: requestId, status: 500, duration_ms: durationMs,
+    service: "web", operation, request_id: requestId, status, duration_ms: durationMs,
   }));
   Sentry.captureEvent(safeWebEvent(operation));
 }

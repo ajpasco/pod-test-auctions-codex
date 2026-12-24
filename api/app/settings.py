@@ -71,10 +71,17 @@ class Settings:
     admin_email: str = field(repr=False)
     csrf_secret: str = field(repr=False)
     sentry_dsn: str | None = field(default=None, repr=False)
+    worker_deployment_id: str | None = None
 
     @property
     def production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def worker_heartbeat_key(self) -> str:
+        if self.worker_deployment_id is None:
+            return self.build_sha
+        return f"{self.build_sha}:{self.worker_deployment_id}"
 
     def require_local(self) -> None:
         if self.production:
@@ -92,6 +99,11 @@ class Settings:
         }:
             raise ConfigurationError("Invalid APP_ENV")
         production = environment == "production"
+        worker_deployment_id = None
+        if production or read("WORKER_DEPLOYMENT_ID") is not None:
+            worker_deployment_id = required(
+                read, "WORKER_DEPLOYMENT_ID", r"[A-Za-z0-9_-]{22}"
+            )
         for name, prefix in (
             ("STRIPE_SECRET_KEY", r"(?:sk|rk)_test_[A-Za-z0-9]{16,}"),
             ("STRIPE_WEBHOOK_SECRET", r"whsec_[A-Za-z0-9]{16,}"),
@@ -129,6 +141,7 @@ class Settings:
                     production=False,
                 ),
                 read("CSRF_SECRET") or "local-development-csrf-key",
+                worker_deployment_id=worker_deployment_id,
             )
 
         for name in ("ADMIN_EMAIL", "MAIL_FROM", "SUPPORT_EMAIL", "SENTRY_ALERT_EMAIL"):
@@ -159,6 +172,7 @@ class Settings:
             email(required(read, "ADMIN_EMAIL"), "ADMIN_EMAIL", production=True),
             required(read, "CSRF_SECRET", r"[a-fA-F0-9]{64}"),
             web_url(required(read, "SENTRY_DSN_API"), "SENTRY_DSN_API", dsn=True),
+            worker_deployment_id=worker_deployment_id,
         )
 
 

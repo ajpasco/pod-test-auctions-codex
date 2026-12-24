@@ -18,7 +18,7 @@ class Health(BaseModel):
     worker_age_seconds: float | None
 
 
-async def read_health(database: AsyncEngine, build_sha: str) -> Health:
+async def read_health(database: AsyncEngine, worker_key: str) -> Health:
     try:
         async with timeout(3), database.connect() as conn:
             age = await conn.scalar(
@@ -26,7 +26,7 @@ async def read_health(database: AsyncEngine, build_sha: str) -> Health:
                     func.extract(
                         "epoch", func.clock_timestamp() - WorkerHeartbeat.seen_at
                     )
-                ).where(WorkerHeartbeat.worker == build_sha)
+                ).where(WorkerHeartbeat.worker == worker_key)
             )
     except SQLAlchemyError, TimeoutError:
         return Health(

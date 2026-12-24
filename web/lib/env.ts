@@ -12,7 +12,7 @@ function email(read: Reader, name: string): string {
   const value = required(read, name);
   const [local, domain, extra] = value.split("@");
   const validLocal = /^[a-z\d!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z\d!#$%&'*+/=?^_`{|}~-]+)*$/i;
-  const validDomain = /^[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?)+$/i;
+  const validDomain = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)+$/i;
   if (!domain || extra !== undefined || local.length > 64 || value.length > 254
       || !validLocal.test(local) || !validDomain.test(domain)
       || /\.(test|local|invalid)$/i.test(domain)) {

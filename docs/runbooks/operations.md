@@ -2,7 +2,7 @@
 
 ## Health and release identity
 
-Monitor `/healthz` on both app origins. API readiness requires PostgreSQL and a worker heartbeat for the same build SHA at most 30 seconds old, with a new heartbeat expected every 10 seconds. Inspect health and JSON error metadata for the failing service and request ID. Target 99.5% monthly availability.
+Monitor `/healthz` on both app origins. API readiness requires PostgreSQL and a worker heartbeat for the same build SHA and deployment ID at most 30 seconds old, with a new heartbeat expected every 10 seconds. Inspect health and JSON error metadata for the failing service and request ID. Target 99.5% monthly availability.
 
 `bin/deployed-commit` compares the built Git SHA reported by both `/version` routes. `bin/live-check` requires HTTP 200 from each health URL. Once closed logs ship, set `CLOSED_LOG_URL` to the public endpoint for the newest closed log, which returns 404 only when there are no closed logs. If that endpoint returns a log, the check runs the standalone verifier. `CLOSED_LOG_VERIFIER` can override the default `tools/verifier/verify.mjs` with a path to the verifier. During the baseline there are no closed logs. A release that adds them must configure the endpoint for the live check.
 
@@ -21,4 +21,4 @@ Keep outbound mail, publication and payments disabled in that environment. Start
 
 ## Rollback
 
-Keep the last healthy web, API and worker builds available. Swap traffic and worker execution back to those compatible builds against the current database. Do not run a destructive downgrade on the live database or restore over accepted bids during a code rollback. If a migration cannot coexist with the previous build, stop the rollout during preflight. Within ten minutes confirm readiness, matching SHAs, accepted bids and closed results. Record the incident and rerun the [alert delivery check](launch.md#error-alert-delivery) after monitoring changes.
+Keep the last healthy web, API and worker builds available. Swap traffic and worker execution back to those compatible builds against the current database. For rollback with newly started processes, follow the [release handoff](launch.md#release-handoff) to assign the replacement API and worker a fresh deployment ID and confirm their readiness. Do not run a destructive downgrade on the live database or restore over accepted bids during a code rollback. If a migration cannot coexist with the previous build, stop the rollout during preflight. Within ten minutes confirm readiness, matching SHAs, accepted bids and closed results. Record the incident and rerun the [alert delivery check](launch.md#error-alert-delivery) after monitoring changes.

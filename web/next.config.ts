@@ -6,9 +6,6 @@ const settings = webSettings();
 const config: NextConfig = {
   poweredByHeader: false,
   env: { LOTLINE_BUILT_SHA: buildSha() },
-  async rewrites() {
-    return [{ source: "/api/:path*", destination: `${settings.apiHost}/api/:path*` }];
-  },
   async headers() {
     const headers = [
       { key: "X-Content-Type-Options", value: "nosniff" },
