@@ -4,6 +4,7 @@ import asyncio
 from datetime import timedelta
 from time import monotonic
 from uuid import UUID
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +20,7 @@ RETRY_DELAY = timedelta(seconds=30)
 OVERDUE_AGE = timedelta(minutes=10)
 MAIL_BATCH = 24
 PARALLEL_DELIVERIES = 3
+_delivery_slots: WeakKeyDictionary[AsyncEngine, asyncio.Semaphore] = WeakKeyDictionary()
 columns = notifications.c
 pending = columns.sent_at.is_(None) & columns.cancelled_at.is_(None)
 
@@ -34,6 +36,15 @@ def report(operation: str, identifier: UUID, started: float, status: int = 503) 
 
 
 async def deliver_notification(
+    database: AsyncEngine, settings: Settings, provider: MailProvider, identifier: UUID
+) -> None:
+    slots = _delivery_slots.setdefault(database, asyncio.Semaphore(PARALLEL_DELIVERIES))
+    # Local delivery can check out a second connection while holding the first.
+    async with slots:
+        await _deliver_notification(database, settings, provider, identifier)
+
+
+async def _deliver_notification(
     database: AsyncEngine, settings: Settings, provider: MailProvider, identifier: UUID
 ) -> None:
     started = monotonic()
