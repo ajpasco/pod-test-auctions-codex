@@ -11,3 +11,7 @@ The [STR-1 independent review](../.pod/reports/STR-1-review-20261224T044632Z.md)
 ## Acceptance and ownership
 
 - With the first account story that exercises typed request validation, verify the generated contract and the actual 422 response agree for a malformed request. Preserve the established validation messages and expected status.
+
+## Independent QA evidence
+
+Independently confirmed the generated schema and current 422 response shape disagree. Retained medium with the assigned account API owner. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)

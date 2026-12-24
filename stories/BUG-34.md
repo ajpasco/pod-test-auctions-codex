@@ -20,3 +20,7 @@ The test fixture observes the Alembic invocation but leaves the resulting databa
 Owning step is STR-0 fresh-clone setup regression.
 
 [STR-1 independent review](../.pod/reports/STR-1-review-20261224T044632Z.md) found the current database assertion can pass after a separate regression setup migration. Keep STR-1 ownership and assert the real resulting revision and enabled executable hooks in the same isolated documented setup fixture.
+
+## Independent QA evidence
+
+Confirmed fresh documented setup reached 0001_features in PostgreSQL, hooks were executable, and installer-failure and rollback checks passed. Concurrent use of this worktree’s development database is separately tracked in BUG-41. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)

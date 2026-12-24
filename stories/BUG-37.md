@@ -14,3 +14,7 @@ The [STR-1 independent review](../.pod/reports/STR-1-review-20261224T044632Z.md)
 - STR-7 registers and generates the approved catalog status filter and sort choices.
 - STR-8 keeps listing draft location optional in the request contract.
 - STR-18 exposes audit actor, target and any restricted reason to authorized admins only. Confirm the generated client has the same shape.
+
+## Independent QA evidence
+
+Independently confirmed the dormant contract field gaps. Product stories keep the existing individual owners. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)

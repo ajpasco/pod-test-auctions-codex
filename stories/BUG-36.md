@@ -17,3 +17,7 @@ The [STR-0 third independent review](../.pod/reports/STR-0-review-20261224T03564
 The forwarding route exports GET and POST. The reviewer found other methods can return a 405 at the web boundary. Review reported no current STR-0 core user flow blocked. [STR-0 formal review](../.pod/reports/STR-0-review-20261224T041618Z.md)
 
 Owning step is STR-1 API contract registration, before a dependent product route uses another HTTP method.
+
+## Independent QA evidence
+
+Confirmed all 41 registered operations, including authenticated PUT, PATCH and DELETE, reached the expected FastAPI boundary. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)
