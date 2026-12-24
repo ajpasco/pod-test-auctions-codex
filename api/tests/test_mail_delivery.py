@@ -11,6 +11,7 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
+import sqlalchemy
 from procrastinate import PsycopgConnector
 from sqlalchemy import String, delete, func, insert, select, update
 
@@ -568,6 +569,67 @@ async def test_worker_recovers_after_a_failed_sweep_defer(
     try:
         await wait_until_sent(first)
         assert interrupted
+        assert "mail_worker_failed" in caplog.text
+        async with database.begin() as conn:
+            second, _, _ = await outbid(conn)
+        await wait_until_sent(second)
+        assert not running.done()
+        assert sends == [first, second]
+    finally:
+        running.cancel()
+        with suppress(asyncio.CancelledError):
+            await running
+
+
+async def test_worker_recovers_after_postgres_interrupts_queue_poll(
+    database, monkeypatch, caplog
+):
+    settings = Settings.load()
+    async with database.begin() as conn:
+        first, _, _ = await outbid(conn)
+
+    sends = []
+    send = providers.LocalMail.send
+
+    async def count_send(provider, identifier, message):
+        sends.append(identifier)
+        return await send(provider, identifier, message)
+
+    monkeypatch.setattr(providers.LocalMail, "send", count_send)
+    running = asyncio.create_task(worker.run(settings))
+
+    async def wait_until_sent(identifier):
+        async with asyncio.timeout(30):
+            while (await state(database, identifier)).sent_at is None:
+                if running.done():
+                    await running
+                    pytest.fail("Worker exited before delivering queued mail")
+                await asyncio.sleep(0.05)
+
+    try:
+        async with database.begin() as blocker:
+            # Hold the real fetch in PostgreSQL so its connection can be interrupted
+            # while the isolated database and the worker's other connections stay up.
+            await blocker.execute(
+                sqlalchemy.text("LOCK TABLE procrastinate_jobs IN SHARE MODE")
+            )
+            async with asyncio.timeout(15):
+                while True:
+                    async with database.connect() as conn:
+                        interrupted = await conn.scalar(
+                            sqlalchemy.text("""
+                                SELECT pg_terminate_backend(pid, 5000)
+                                FROM pg_stat_activity
+                                WHERE datname = current_database()
+                                  AND wait_event_type = 'Lock'
+                                  AND query LIKE 'SELECT%procrastinate_fetch_job_v2%'
+                            """)
+                        )
+                    if interrupted:
+                        break
+                    await asyncio.sleep(0.05)
+
+        await wait_until_sent(first)
         assert "mail_worker_failed" in caplog.text
         async with database.begin() as conn:
             second, _, _ = await outbid(conn)
