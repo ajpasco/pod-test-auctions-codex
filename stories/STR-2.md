@@ -31,3 +31,11 @@ Needs STR-1.
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
 Use the [send claim and reconciliation contract](../docs/spec.md#checkout-and-email-in-both-tiers). Producers enqueue transactionally and the worker retries, using local provider substitutes during ordinary regression.
+
+### Mail scheduler recovery and locked-test restoration
+
+The [first independent STR-2 review](../.pod/reports/STR-2-review-20261224T052552Z.md) found that a recoverable PostgreSQL defer failure can stop mail scheduling for the worker’s lifetime while readiness recovers. Repair this active background-worker failure. Add a test first through the worker entry point showing that one transient failed sweep deferral recovers after PostgreSQL returns, without a worker restart or duplicated dispatch. Test with isolated local fixtures.
+
+The review ruled `c469de7` invalid. Preserve the original “Lotline mail fixture” assertion using local inbox inspection metadata, with no change to production mail content. Follow the exact put-back convention. Because valid `731653b` subsequently modifies the same test file, exactly put back `731653b` before exactly putting back `c469de7` if needed to restore each historical file state. Reapply the valid distinct-recipient fixture and any additive recipient/subject/link checks in separate test-only commits, with the restored original assertion intact. Keep each locked test change in its own commit and include no application code in it.
+
+Preserve existing mail behavior and local-only provider substitutes. Other medium and low findings are recorded in BUG-43–46 under their affected owners. No separate repair loop for them.
