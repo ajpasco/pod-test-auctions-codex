@@ -53,7 +53,9 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
         deadline = time.monotonic() + 30
         while True:
             try:
-                connection = connect(url, connect_timeout=2, autocommit=True)
+                connection = connect(
+                    url, hostaddr="127.0.0.1", connect_timeout=2, autocommit=True
+                )
                 break
             except OperationalError:
                 if time.monotonic() >= deadline:
@@ -61,9 +63,27 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 time.sleep(0.1)
 
         with connection:
+            cluster_sql = (
+                "SELECT system_identifier::text FROM pg_catalog.pg_control_system()"
+            )
+            expected_cluster = run(
+                "docker",
+                "exec",
+                container,
+                "psql",
+                "-XAt",
+                "-U",
+                "lotline",
+                "-d",
+                database,
+                "-c",
+                cluster_sql,
+            ).stdout.strip()
+            assert connection.execute(cluster_sql).fetchone() == (expected_cluster,)
             env = command_environment(
                 APP_ENV="development",
                 DATABASE_URL=url,
+                PGHOSTADDR="127.0.0.1",
                 LOTLINE_DATABASE=database,
                 LOTLINE_DB_PORT=port,
                 LOTLINE_TEST_DATABASE_ID="lotline-1234567890-test",
@@ -93,6 +113,22 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 result.stdout
             )
             assert "Refusing database tests" in result.stdout + result.stderr
+
+            migration = run(
+                sys.executable,
+                "-m",
+                "alembic",
+                "downgrade",
+                "base",
+                env={**env, "APP_ENV": "test"},
+                check=False,
+            )
+            assert migration.returncode != 0
+            assert "Refusing database tests" in migration.stderr
+            assert (
+                connection.execute("SELECT email FROM users ORDER BY email").fetchall()
+                == after
+            )
             assert (
                 connection.execute("SELECT version_num FROM alembic_version").fetchone()
                 == revision
