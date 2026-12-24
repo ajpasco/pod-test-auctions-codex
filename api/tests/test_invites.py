@@ -202,7 +202,7 @@ async def test_csrf_and_invalid_addresses_never_issue_invites(database, create_a
 
 
 async def test_concurrent_replay_and_daily_limit_across_app_instances(
-    database, create_account
+    database, create_account, monkeypatch
 ):
     settings = Settings.load()
     actor, raw = await create_account(admin=True)
@@ -230,6 +230,14 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(
 
     invited, notices, actions = await records(database, actor)
     assert len(invited) == len(notices) == len(actions) == 20
+    sent_ids = []
+    send = LocalMail.send
+
+    async def record_send(provider, identifier, message):
+        sent_ids.append(identifier)
+        return await send(provider, identifier, message)
+
+    monkeypatch.setattr(LocalMail, "send", record_send)
     deliveries = [
         deliver_notification(database, settings, LocalMail(database), notice.id)
         for notice in notices
@@ -241,6 +249,8 @@ async def test_concurrent_replay_and_daily_limit_across_app_instances(
             for notice in notices
         ),
     )
+    assert len(sent_ids) == len(notices)
+    assert set(sent_ids) == {notice.id for notice in notices}
     mail = await inspect_mail(settings, database)
     recipients = [entry["recipient"] for entry in mail]
     assert all(recipients.count(invite.email) == 1 for invite in invited)
