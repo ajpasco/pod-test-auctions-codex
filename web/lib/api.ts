@@ -20,6 +20,29 @@ function withQuery(path: string, values: Record<string, string | number | boolea
   return params.size ? `${path}?${params}` : path;
 }
 
+// Signed object uploads have an inactivity deadline. Ordinary API calls keep
+// their absolute timeout, including the calls that obtain these URLs.
+export function uploadPhoto(url: string, file: File, type: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", type);
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => request.abort(), 10_000);
+    };
+    request.upload.onprogress = reset;
+    request.onloadend = () => {
+      clearTimeout(timer);
+      if (request.status >= 200 && request.status < 300) resolve();
+      else reject(new ApiError(request.status || 503));
+    };
+    reset();
+    request.send(file);
+  });
+}
+
 export async function requestApi(url: string | URL, options: RequestInit): Promise<Response> {
   try {
     return await fetch(url, {
@@ -85,13 +108,14 @@ export type Join = { "display_name": string; "email": string; "password": string
 export type ListingDraft = { "category": string; "condition": string; "description": string; "duration_seconds"?: number | null; "location": string; "start_price_cents": number; "starts_at"?: string | null; "title": string; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
-export type Preview = { "images": Array<string>; };
+export type Preview = { "draft": Draft; "images": Array<string>; "photo_ids": Array<string>; "price_cents": number; "revision": string; };
 export type PrivateBid = { "auction_id": string; "bid_count": number; "current_price_cents": number; "ends_at": string; "maximum_cents": number; "position": string; "receipt_code": string; };
 export type PrivateOrder = { "auction_id": string; "due_at": string; "final_price_cents": number; "id": string; "status": string; };
 export type PublicEvidence = { "auction_id": string; "entries": Array<Record<string, unknown>>; "fingerprint": string; };
 export type PublicLot = { "bid_count": number; "category": string; "current_price_cents": number; "ends_at": string; "id": string; "location": string; "lot_number": number; "status": string; "title": string; };
 export type PublicProfile = { "display_name": string; "id": string; "rating_count": number; "unpaid_count": number; };
 export type Publication = { "status": string; "url": string | null; };
+export type PublishRequest = { "revision": string; };
 export type Published = { "id": string; "released": boolean; "starts_at": string; "status": string; };
 export type Rating = { "comment"?: string | null; "stars": number; };
 export type ReceiptMatch = { "auction_id": string; "sequence": number; "status": string; };
@@ -99,10 +123,11 @@ export type Removal = { "reason": string; };
 export type ResetRequest = { "email": string; };
 export type Resource = { "id": string; };
 export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_error"?: string | null; "query_error"?: string | null; };
-export type Saved = { "id": string; "price_cents": number; "uploads": Array<string>; };
+export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
 export type TokenInput = { "token": string; };
+export type UpdateDraft = { "category"?: string; "description"?: string; "duration"?: string; "location"?: string; "photos"?: Array<Upload>; "price"?: string; "retained"?: Array<string>; "start"?: string; "title"?: string; };
 export type Upload = { "content_type"?: string; "size_bytes"?: number; };
 export type ValidationError = { "ctx"?: Record<string, unknown>; "input"?: unknown; "loc": Array<string | number>; "msg": string; "type": string; };
 export type Version = { "sha": string; };
@@ -187,7 +212,7 @@ export function canSell(options: RequestOptions = {}): Promise<boolean> {
   return request<boolean>(`/api/listings/eligibility`, "GET", options);
 }
 
-export function updateDraft(id: string, body: Draft, options: RequestOptions = {}): Promise<Saved> {
+export function updateDraft(id: string, body: UpdateDraft, options: RequestOptions = {}): Promise<Saved> {
   return request<Saved>(`/api/listings/${encodeURIComponent(id)}`, "PATCH", options, body);
 }
 
@@ -195,8 +220,8 @@ export function previewDraft(id: string, options: RequestOptions = {}): Promise<
   return request<Preview>(`/api/listings/${encodeURIComponent(id)}/preview`, "POST", options);
 }
 
-export function publishListing(id: string, options: RequestOptions = {}): Promise<Published> {
-  return request<Published>(`/api/listings/${encodeURIComponent(id)}/publish`, "POST", options);
+export function publishListing(id: string, body: PublishRequest, options: RequestOptions = {}): Promise<Published> {
+  return request<Published>(`/api/listings/${encodeURIComponent(id)}/publish`, "POST", options, body);
 }
 
 export function listMyBids(options: RequestOptions = {}): Promise<Array<PrivateBid>> {

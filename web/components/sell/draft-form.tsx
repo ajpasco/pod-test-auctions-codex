@@ -7,7 +7,7 @@ import {
   getSessionCsrf,
   previewDraft,
   publishListing,
-  requestApi,
+  uploadPhoto,
   type Draft,
   type Published,
 } from "../../lib/api";
@@ -25,6 +25,8 @@ function photoType(file: File) {
 
 export function DraftForm() {
   const id = useRef<string | null>(null);
+  const retained = useRef<string[]>([]);
+  const [remote, setRemote] = useState<Draft["photos"]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [review, setReview] = useState<Review>();
@@ -46,6 +48,49 @@ export function DraftForm() {
       )
     );
   }
+  async function showPreview(
+    listing: string,
+    headers: HeadersInit,
+    expected: string,
+  ) {
+    const signal = AbortSignal.timeout(10000);
+    for (;;) {
+      const result = await previewDraft(listing, { headers, signal });
+      if (!result.images.length) {
+        await pause();
+        continue;
+      }
+      const { draft, revision, images, price_cents: price } = result;
+      retained.current = result.photo_ids;
+      if (expected !== revision) {
+        const timed = draft.start !== "now";
+        const start = new Date(draft.start!);
+        if (timed)
+          start.setMinutes(start.getMinutes() - start.getTimezoneOffset());
+        setValues({
+          title: draft.title!,
+          description: draft.description!,
+          category: draft.category!,
+          price: draft.price!,
+          duration: draft.duration!,
+          location: draft.location!,
+          start: timed ? "scheduled" : "now",
+          startTime: timed ? start.toISOString().slice(0, 16) : "",
+        });
+        setFiles([]);
+        setRemote(draft.photos);
+        setScheduled(timed);
+        setErrors({
+          general:
+            "Draft changed. Review the updated listing before publishing.",
+        });
+      }
+      setReview({ draft, revision, images, price });
+      window.scrollTo(0, 0);
+      return;
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -64,52 +109,46 @@ export function DraftForm() {
           ? ""
           : local.toISOString()
         : value("start"),
-      photos: files.map((file) => ({
-        content_type: photoType(file),
-        size_bytes: file.size,
-      })),
+      photos: files.length
+        ? files.map((file) => ({
+            content_type: photoType(file),
+            size_bytes: file.size,
+          }))
+        : remote,
     };
     setErrors({});
     setPending("Checking listing…");
-    const signal = AbortSignal.timeout(10000);
     try {
-      const csrf = await getSessionCsrf({ signal });
-      const options = { headers: { "X-CSRF-Token": csrf.csrf_token }, signal };
+      const csrf = await getSessionCsrf();
+      const headers = { "X-CSRF-Token": csrf.csrf_token };
       const saved = id.current
-        ? await updateDraft(id.current, draft, options)
-        : await createDraft(draft, options);
+        ? await updateDraft(
+            id.current,
+            { ...draft, retained: retained.current },
+            { headers },
+          )
+        : await createDraft(draft, { headers });
       id.current = saved.id;
+      retained.current = saved.photo_ids;
       setPending("Uploading photos…");
-      await Promise.all(
-        saved.uploads.map(async (url, i) => {
-          const response = await requestApi(url, {
-            method: "PUT",
-            body: files[i],
-            headers: { "Content-Type": photoType(files[i]) },
-            credentials: "omit",
-            signal,
-          });
-          if (!response.ok) throw new ApiError(response.status);
-        }),
+      const uploads = await Promise.allSettled(
+        saved.uploads.map((url, i) =>
+          url
+            ? uploadPhoto(url, files[i], photoType(files[i]))
+            : Promise.resolve(),
+        ),
       );
+      if (uploads.some((result) => result.status === "rejected"))
+        throw new ApiError(503);
       setPending("Checking photos…");
-      for (;;) {
-        const { images } = await previewDraft(saved.id, options);
-        if (images.length) {
-          setValues(
-            Object.fromEntries(
-              Array.from(form.entries()).filter(
-                (entry): entry is [string, string] =>
-                  typeof entry[1] === "string",
-              ),
-            ),
-          );
-          setReview({ draft, images, price: saved.price_cents });
-          window.scrollTo(0, 0);
-          break;
-        }
-        await pause();
-      }
+      setValues(
+        Object.fromEntries(
+          Array.from(form.entries()).filter(
+            (entry): entry is [string, string] => typeof entry[1] === "string",
+          ),
+        ),
+      );
+      await showPreview(saved.id, headers, saved.revision);
     } catch (e) {
       setErrors(
         e instanceof ApiError && e.fields
@@ -121,7 +160,7 @@ export function DraftForm() {
     }
   }
   async function publish() {
-    if (!id.current || pending) return;
+    if (!id.current || pending || !review) return;
     setErrors({});
     setPending("Publishing…");
     const signal = AbortSignal.timeout(10000);
@@ -129,10 +168,14 @@ export function DraftForm() {
       const csrf = await getSessionCsrf({ signal });
       setUncertain(true);
       for (;;) {
-        const lot = await publishListing(id.current, {
-          headers: { "X-CSRF-Token": csrf.csrf_token },
-          signal,
-        });
+        const lot = await publishListing(
+          id.current,
+          { revision: review.revision },
+          {
+            headers: { "X-CSRF-Token": csrf.csrf_token },
+            signal,
+          },
+        );
         if (lot.released) {
           setPublished(lot);
           window.scrollTo(0, 0);
@@ -141,6 +184,21 @@ export function DraftForm() {
         await pause();
       }
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setUncertain(false);
+        setPending("Refreshing preview…");
+        try {
+          const csrf = await getSessionCsrf();
+          await showPreview(
+            id.current,
+            { "X-CSRF-Token": csrf.csrf_token },
+            review.revision,
+          );
+          return;
+        } catch (refreshError) {
+          e = refreshError;
+        }
+      }
       if (e instanceof ApiError && e.fields) {
         setUncertain(false);
         edit();
@@ -227,10 +285,20 @@ export function DraftForm() {
                     multiple
                     required
                     accept=".jpg,.jpeg,.png,.heic"
-                    onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                    onChange={(e) => {
+                      retained.current = [];
+                      setRemote([]);
+                      setFiles(Array.from(e.target.files ?? []));
+                    }}
                   />
                   {error("photos")}
                 </label>
+                {!!remote?.length && (
+                  <p>
+                    {remote.length} saved photos retained. Select files to
+                    replace them.
+                  </p>
+                )}
                 {files.length > 0 && (
                   <p className="muted">
                     {files.map((f) => f.name).join(", ")} ·{" "}
@@ -295,7 +363,11 @@ export function DraftForm() {
             </fieldset>
             <div className={styles.submit}>
               {error("general")}
-              <button className="action primary" disabled={!!pending}>
+              <button
+                className="action primary"
+                aria-live="polite"
+                disabled={!!pending}
+              >
                 {pending || "Preview listing"}
               </button>
             </div>
@@ -317,6 +389,7 @@ export function DraftForm() {
             <button
               className="action primary"
               disabled={!!pending}
+              aria-live="polite"
               onClick={publish}
             >
               {pending ||

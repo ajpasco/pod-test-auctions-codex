@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from app.auctions.lifecycle import Published, publish
+from app.auctions.lifecycle import Published, PublishRequest, publish
 from app.dependencies import (
     CurrentUser,
     DatabaseSession,
@@ -28,7 +28,7 @@ async def create_draft(
 @router.patch("/listings/{id}", operation_id="updateDraft", dependencies=write)
 async def update_draft(
     id: UUID,
-    body: drafts.Draft,
+    body: drafts.UpdateDraft,
     request: Request,
     session: DatabaseSession,
     user: CurrentUser,
@@ -47,9 +47,9 @@ async def preview_draft(
     "/listings/{id}/publish", operation_id="publishListing", dependencies=write
 )
 async def publish_listing(
-    id: UUID, session: DatabaseSession, user: CurrentUser
+    id: UUID, body: PublishRequest, session: DatabaseSession, user: CurrentUser
 ) -> Published:
-    return await publish(session, user.id, id)
+    return await publish(session, user.id, id, body.revision)
 
 
 # Isolated local substitute for the two R2 buckets. No original GET route.

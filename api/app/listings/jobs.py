@@ -2,7 +2,7 @@ import asyncio
 from io import BytesIO
 from uuid import UUID
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from sqlalchemy import select, update
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.db.features import listing_photos as photos
 from app.db.features import listings
 from app.listings.photos import LIMIT, TYPES, Storage, variant
+from app.monitoring import record
 from app.settings import Settings
 
 register_heif_opener()
@@ -76,13 +77,38 @@ async def drain(database: AsyncEngine, settings: Settings) -> None:
             ).first()
             if not row:
                 return
-            state = await asyncio.to_thread(
-                process_photo,
-                settings,
-                row.id,
-                row.original_key,
-                row.state == "releasing",
-            )
+            try:
+                state = await asyncio.to_thread(
+                    process_photo,
+                    settings,
+                    row.id,
+                    row.original_key,
+                    row.state == "releasing",
+                )
+            except (
+                OSError,
+                BotoCoreError,
+                ClientError,
+                RuntimeError,
+                ValueError,
+                LookupError,
+                ArithmeticError,
+                TypeError,
+            ):
+                record(
+                    "worker",
+                    "photo_processing_failed",
+                    request_id=str(row.id),
+                    status=500,
+                    duration_ms=0,
+                )
+                state = "failed"
+                if row.state == "releasing":
+                    await conn.execute(
+                        update(listings)
+                        .where(listings.c.id == row.listing_id)
+                        .values(status="repair")
+                    )
             await conn.execute(
                 update(photos)
                 .where(photos.c.id == row.id)

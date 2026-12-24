@@ -7,6 +7,7 @@ from uuid import UUID
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from fastapi import HTTPException
 
 from app.settings import Settings, required, setting
@@ -59,6 +60,17 @@ class Storage:
             )
         expires = int(time()) + 900 if not mime else int(time()) + 300
         return f"{self.origin}/api/local-media/{key}?expires={expires}&signature={self.signature(key, expires)}"
+
+    def arrived(self, key: str) -> bool:
+        if not self.settings.production:
+            return (self.root / key).is_file()
+        try:
+            self.client.head_object(Bucket=self.private, Key=key)
+        except ClientError as error:
+            if error.response["Error"]["Code"] in ("NoSuchKey", "404"):
+                return False
+            raise
+        return True
 
     def load(self, key: str) -> bytes:
         if self.settings.production:

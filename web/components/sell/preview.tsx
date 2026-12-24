@@ -3,7 +3,12 @@ import Link from "next/link";
 import { formatUsd, formatLocalTime } from "../../lib/format";
 import type { Draft, Published } from "../../lib/api";
 
-export type Review = { draft: Draft; images: string[]; price: number };
+export type Review = {
+  draft: Draft;
+  revision: string;
+  images: string[];
+  price: number;
+};
 
 export function Preview({ review }: { review: Review }) {
   const { draft, images, price } = review;

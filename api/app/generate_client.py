@@ -117,6 +117,29 @@ function withQuery(path: string, values: Record<string, string | number | boolea
   return params.size ? `${path}?${params}` : path;
 }
 
+// Signed object uploads have an inactivity deadline. Ordinary API calls keep
+// their absolute timeout, including the calls that obtain these URLs.
+export function uploadPhoto(url: string, file: File, type: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", type);
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => request.abort(), 10_000);
+    };
+    request.upload.onprogress = reset;
+    request.onloadend = () => {
+      clearTimeout(timer);
+      if (request.status >= 200 && request.status < 300) resolve();
+      else reject(new ApiError(request.status || 503));
+    };
+    reset();
+    request.send(file);
+  });
+}
+
 export async function requestApi(url: string | URL, options: RequestInit): Promise<Response> {
   try {
     return await fetch(url, {
