@@ -3,7 +3,7 @@ import sys
 import time
 from pathlib import Path
 
-from psycopg import OperationalError, connect
+from psycopg import OperationalError, connect, sql
 
 from app.settings import command_environment
 
@@ -80,13 +80,19 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
                 cluster_sql,
             ).stdout.strip()
             assert connection.execute(cluster_sql).fetchone() == (expected_cluster,)
+            project = run(
+                "bash",
+                "-c",
+                'settings=$(../bin/setup env test) && eval "$settings" '
+                '&& printf "%s" "$LOTLINE_TEST_DATABASE_ID"',
+            ).stdout
             env = command_environment(
                 APP_ENV="development",
                 DATABASE_URL=url,
                 PGHOSTADDR="127.0.0.1",
                 LOTLINE_DATABASE=database,
                 LOTLINE_DB_PORT=port,
-                LOTLINE_TEST_DATABASE_ID="lotline-1234567890-test",
+                LOTLINE_TEST_DATABASE_ID=project,
             )
             run(sys.executable, "-m", "alembic", "upgrade", "head", env=env)
             connection.execute(
@@ -125,6 +131,80 @@ def test_focused_migration_refuses_unmarked_database(tmp_path):
             )
             assert migration.returncode != 0
             assert "Refusing database tests" in migration.stderr
+            assert (
+                connection.execute("SELECT email FROM users ORDER BY email").fetchall()
+                == after
+            )
+            assert (
+                connection.execute("SELECT version_num FROM alembic_version").fetchone()
+                == revision
+            )
+            comment = sql.SQL("COMMENT ON DATABASE {} IS {}").format
+            foreign_project = f"lotline-{'0' * 64}-test"
+            connection.execute(
+                comment(
+                    sql.Identifier(database),
+                    sql.Literal(
+                        f"lotline-test:{foreign_project}:{database}:{expected_cluster}"
+                    ),
+                )
+            )
+            foreign = run(
+                sys.executable,
+                "-m",
+                "alembic",
+                "downgrade",
+                "base",
+                env={
+                    **env,
+                    "APP_ENV": "test",
+                    "LOTLINE_TEST_DATABASE_ID": foreign_project,
+                },
+                check=False,
+            )
+            assert foreign.returncode != 0
+            assert "Refusing database tests" in foreign.stderr
+
+            connection.execute(
+                comment(
+                    sql.Identifier(database),
+                    sql.Literal(
+                        f"lotline-test:{project}:{database}:{expected_cluster}"
+                    ),
+                )
+            )
+            reconnect = run(
+                sys.executable,
+                "-c",
+                """
+import asyncio
+
+from sqlalchemy import text
+
+from app.db.engine import create_database
+from app.settings import Settings
+
+async def reconnect():
+    database = create_database(Settings.load())
+    try:
+        async with database.begin() as connection:
+            assert await connection.scalar(text("SELECT count(*) FROM users")) == 1
+            await connection.execute(
+                text("COMMENT ON DATABASE pod_isolation_probe IS NULL")
+            )
+        await database.dispose()
+        async with database.begin() as connection:
+            await connection.execute(text("DELETE FROM users"))
+    finally:
+        await database.dispose()
+
+asyncio.run(reconnect())
+""",
+                env={**env, "APP_ENV": "test"},
+                check=False,
+            )
+            assert reconnect.returncode != 0
+            assert "Refusing database tests" in reconnect.stderr
             assert (
                 connection.execute("SELECT email FROM users ORDER BY email").fetchall()
                 == after
