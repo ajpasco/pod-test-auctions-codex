@@ -1,0 +1,163 @@
+{
+  "demo": true,
+  "lot": 1268,
+  "title": "Leica M6 Classic",
+  "start": 2425,
+  "step": 25,
+  "closed": false,
+  "price": 2875,
+  "bids": [
+    {
+      "bidder": 15,
+      "seq": 1,
+      "time": 1797653200019,
+      "seal": "10ae7c591f697f637522e3d6e0c241edd1640bf1a649847a7f13e6f355388140",
+      "hash": "4b19e7e99b7c8452a23112fa07d72a783f160ba4878fd1b6cb825c17a775b75c",
+      "code": "1-4b19e7e99b7c"
+    },
+    {
+      "bidder": 3,
+      "seq": 2,
+      "time": 1797653396019,
+      "seal": "e48a6efe3b060717161a2fd5f232b64668b74958d29aceacbfa541050728691f",
+      "hash": "c17f9f22a88ffc39a114b245c5a618ca6ce8b13b36a04b67a4d37dd6c4d6fb9b",
+      "code": "2-c17f9f22a88f"
+    },
+    {
+      "bidder": 10,
+      "seq": 3,
+      "time": 1797653592019,
+      "seal": "b0b759c04616eda46515066e763fe5458f7f7bae52254db254841d4b89280c8a",
+      "hash": "593cdfee21068a8570270a51650f83f932de571ebcea9d53eda266eecf912c63",
+      "code": "3-593cdfee2106"
+    },
+    {
+      "bidder": 17,
+      "seq": 4,
+      "time": 1797653788019,
+      "seal": "1df9989eb64448429d97c397a50cf31dee910f00de2c0d33059f9f0efe3d26a9",
+      "hash": "f6c6c311dcdce25f911d5a2ca5db0249cd454427698e8f0252e097e154e25612",
+      "code": "4-f6c6c311dcdc"
+    },
+    {
+      "bidder": 5,
+      "seq": 5,
+      "time": 1797653984019,
+      "seal": "24f720064b530ff51a69ebcec0b6a1d13984c5519463153b8b46ebf2546fe983",
+      "hash": "c2dcc00bfb844f114ef86dc53df6c03c7492035aa15e88daa7c5f6d405372adf",
+      "code": "5-c2dcc00bfb84"
+    },
+    {
+      "bidder": 12,
+      "seq": 6,
+      "time": 1797654180019,
+      "seal": "869e05de3b58218186314a9e8db347a0a37f5fb48b12e043880302e1e4d5f762",
+      "hash": "e49c4e106e9c5165d5994f825c69f4b68070471622746e02dafce636f8c95ecb",
+      "code": "6-e49c4e106e9c"
+    },
+    {
+      "bidder": 19,
+      "seq": 7,
+      "time": 1797654376019,
+      "seal": "8343d5936457d8d13c770052d2c59da685f577e6e42c90d2b6a34187fa2426b6",
+      "hash": "81dc630738d5acd74e1adc4ff89a5ef225be1dd6d81f6132ba5a6b4a075c4428",
+      "code": "7-81dc630738d5"
+    },
+    {
+      "bidder": 7,
+      "seq": 8,
+      "time": 1797654572019,
+      "seal": "83132d5a774da4f744fef526294638d2876bb23334bd954794d925f81c6b1153",
+      "hash": "b3acadc7dd899863b2f314ba3a0f402e518b5915b8393fc8a9e90540470f1801",
+      "code": "8-b3acadc7dd89"
+    },
+    {
+      "bidder": 14,
+      "seq": 9,
+      "time": 1797654768019,
+      "seal": "f8452ce7d8bfba46303b725e7cc6c2b046672a5689d0c1fc4d0ab9f0e1d24b85",
+      "hash": "c49ef6d33ce92df124d54999b03df3edd2c690ab3361431db863680af1d6803d",
+      "code": "9-c49ef6d33ce9"
+    },
+    {
+      "bidder": 2,
+      "seq": 10,
+      "time": 1797654964019,
+      "seal": "8aa6e1fa36305219385ee88dcda9f32dfe036077d6088b5c915eb5bf124fc233",
+      "hash": "0c0a2dcfdce24d2424dfd3b6da02d779cdeb6c948c326c0a29a48269d3712fd2",
+      "code": "10-0c0a2dcfdce2"
+    },
+    {
+      "bidder": 9,
+      "seq": 11,
+      "time": 1797655160019,
+      "seal": "3b72ab38fbb25849ec9673486a3199ce9883792735452e0bae753c2a3825da77",
+      "hash": "117f0841e1cf111dbbd64c2dc7bebe3ebc7cab8f5f257051b1124cc34f966dd2",
+      "code": "11-117f0841e1cf"
+    },
+    {
+      "bidder": 16,
+      "seq": 12,
+      "time": 1797655356019,
+      "seal": "e1dc627c23f9cbcf513502a7002abf29a8fcc04bf24e384c88bcc446f1047f39",
+      "hash": "cbc7bc4ff732c03230c7f7ea84d15ddfb0b1acd52233393187df75ed0959704f",
+      "code": "12-cbc7bc4ff732"
+    },
+    {
+      "bidder": 4,
+      "seq": 13,
+      "time": 1797655552019,
+      "seal": "d5ace30f5e0ec029da416ddc49acc3878532988c77e77274848b3303eeb21e52",
+      "hash": "ccdcf5b861b6afb1a918f88ca199631ca5bf0189109a1be02a580c2454c704f6",
+      "code": "13-ccdcf5b861b6"
+    },
+    {
+      "bidder": 11,
+      "seq": 14,
+      "time": 1797655748019,
+      "seal": "1ff631af841a4e74fd4f052bf92977d1e478a734381f140a44ffd7047a70ee33",
+      "hash": "3075fd452a2ee55c556df32b41dada39eb84dbebb46402c129adcb960188923a",
+      "code": "14-3075fd452a2e"
+    },
+    {
+      "bidder": 18,
+      "seq": 15,
+      "time": 1797655944019,
+      "seal": "bd12cab33e78f7e12a248fba3d99299f15e2ad7c9898020b3a9f10e26ba60e52",
+      "hash": "568fbe989b4abc557180b4e7ec113dddcb37c050bc107ac9184e2b5ba6556c02",
+      "code": "15-568fbe989b4a"
+    },
+    {
+      "bidder": 6,
+      "seq": 16,
+      "time": 1797656140019,
+      "seal": "391e9e7641f87d55788eecefeae12e62de1a51aeee73557b684630832e3b8805",
+      "hash": "5d6afe6226073307e8f732af2130c0851da491a401d57e18ac217b6293618f76",
+      "code": "16-5d6afe622607"
+    },
+    {
+      "bidder": 13,
+      "seq": 17,
+      "time": 1797656336019,
+      "seal": "b00fbda500658ef3e799788d842da20dc232cd751a6cecd2f77bf9350b79e2ba",
+      "hash": "07bd4d2d0bb44bbfe37cbbff4edd48ddee5b85e953bc99a3fdd9e6fe3c1b6e11",
+      "code": "17-07bd4d2d0bb4"
+    },
+    {
+      "bidder": 1,
+      "seq": 18,
+      "time": 1797656532019,
+      "seal": "f2370fa9bd6a63b3e8417d196bb72928ba13cc71ac44f26e6cee8b80b0c21368",
+      "hash": "125646494d9442944c19f12ee5464c9565de79872401a4de9d6948985eb93755",
+      "code": "18-125646494d94"
+    },
+    {
+      "bidder": 24,
+      "seq": 19,
+      "time": 1797656604260,
+      "seal": "edacdf02d6f8572092b311f7ca5400e42ab3b0e90400ce36c9fd1d7985c82f4a",
+      "hash": "539e8ce3500cfc81ea8a7751e52820e788a76defb723e316b290ace4fc8de039",
+      "code": "19-539e8ce3500c"
+    }
+  ]
+}

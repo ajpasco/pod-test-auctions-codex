@@ -1,0 +1,122 @@
+import argparse
+import asyncio
+import hashlib
+import json
+import secrets
+from uuid import UUID, uuid4
+
+from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.db.engine import create_database
+from app.db.models import BaselineAccount, BaselineMail, BaselineRecord, BaselineSession
+from app.settings import ConfigurationError, Settings
+
+READER = "reader@lotline.test"
+
+
+async def seed_local(
+    settings: Settings, database: AsyncEngine, *, load_test: bool = False
+) -> None:
+    settings.require_local()
+    if load_test:
+        raise ConfigurationError(
+            "Catalog load fixtures become available with the catalog"
+        )
+    if settings.admin_email == READER:
+        raise ConfigurationError("ADMIN_EMAIL must differ from the sample reader")
+    async with database.begin() as conn:
+        for address, is_admin, title in (
+            (settings.admin_email, True, "Sample admin record"),
+            (READER, False, "Sample reader record"),
+        ):
+            account_id = await conn.scalar(
+                insert(BaselineAccount)
+                .values(id=uuid4(), email=address, is_admin=is_admin)
+                .on_conflict_do_update(
+                    index_elements=[BaselineAccount.email], set_={"is_admin": is_admin}
+                )
+                .returning(BaselineAccount.id)
+            )
+            await conn.execute(
+                insert(BaselineRecord)
+                .values(id=uuid4(), owner_id=account_id, title=title)
+                .on_conflict_do_nothing(index_elements=[BaselineRecord.owner_id])
+            )
+        await conn.execute(
+            insert(BaselineMail)
+            .values(
+                id="welcome",
+                recipient=settings.admin_email,
+                subject="Lotline sample message",
+                body="The isolated developer inbox is ready.",
+            )
+            .on_conflict_do_update(
+                index_elements=[BaselineMail.id],
+                set_={"recipient": settings.admin_email},
+            )
+        )
+
+
+async def inspect_mail(
+    settings: Settings, database: AsyncEngine
+) -> list[dict[str, str]]:
+    settings.require_local()
+    async with database.connect() as conn:
+        rows = await conn.execute(
+            select(
+                BaselineMail.recipient, BaselineMail.subject, BaselineMail.body
+            ).order_by(BaselineMail.id)
+        )
+        return [
+            {"recipient": row.recipient, "subject": row.subject, "body": row.body}
+            for row in rows
+        ]
+
+
+async def issue_session(settings: Settings, database: AsyncEngine, address: str) -> str:
+    settings.require_local()
+    raw = secrets.token_urlsafe(32)
+    async with database.begin() as conn:
+        account_id: UUID | None = await conn.scalar(
+            select(BaselineAccount.id).where(BaselineAccount.email == address)
+        )
+        if account_id is None:
+            raise ConfigurationError("Run the local seed before issuing a session")
+        await conn.execute(
+            insert(BaselineSession).values(
+                token_hash=hashlib.sha256(raw.encode()).hexdigest(),
+                account_id=account_id,
+                expires_at=func.now() + text("interval '30 days'"),
+            )
+        )
+    return raw
+
+
+async def run(args: argparse.Namespace) -> None:
+    settings = Settings.load()
+    settings.require_local()
+    database = create_database(settings)
+    try:
+        if args.mail:
+            print(json.dumps(await inspect_mail(settings, database), indent=2))
+        elif args.session is not None:
+            address = args.session or settings.admin_email
+            print(await issue_session(settings, database, address))
+        else:
+            await seed_local(settings, database, load_test=args.load_test)
+    finally:
+        await database.dispose()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--load-test", action="store_true")
+    modes.add_argument("--mail", action="store_true")
+    modes.add_argument("--session", nargs="?", const="")
+    try:
+        asyncio.run(run(parser.parse_args()))
+    except ConfigurationError as error:
+        raise SystemExit(str(error)) from None

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+export PYTHONPATH="$PWD/api${PYTHONPATH:+:$PYTHONPATH}"
+exec uv run --project api --locked --no-sync python -m app.release_checks live
