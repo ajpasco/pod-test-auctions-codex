@@ -15,7 +15,7 @@ import pytest
 import pytest_asyncio
 import sqlalchemy
 from procrastinate import PsycopgConnector
-from psycopg import AsyncConnection, sql
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from sqlalchemy import String, delete, func, insert, select, update
 
@@ -23,6 +23,7 @@ from app import worker
 from app.db import engine, models
 from app.db import features as db
 from app.db.engine import create_database
+from app.db.isolation import TestDatabase
 from app.db.models import BaselineMail
 from app.fixtures import mail
 from app.monitoring import logger
@@ -685,10 +686,7 @@ async def test_worker_recovers_after_initial_postgres_wait_expires(
                 await asyncio.sleep(0.05)
 
     url = engine.database_url(settings, "postgresql")
-    maintenance_url = url.set(database="postgres").render_as_string(hide_password=False)
-    async with await AsyncConnection.connect(
-        maintenance_url, autocommit=True
-    ) as control:
+    async with await TestDatabase.load(settings).connect(maintenance=True) as control:
         allow_connections = sql.SQL("ALTER DATABASE {} ALLOW_CONNECTIONS {}")
         name = sql.Identifier(url.database)
         await control.execute(allow_connections.format(name, sql.SQL("false")))
