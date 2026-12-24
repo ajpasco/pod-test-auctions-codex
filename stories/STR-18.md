@@ -39,4 +39,10 @@ Needs STR-1, STR-3 and STR-5.
 - [BUG-55](BUG-55.md). In the restricted audit reader, check that an authorized admin can resolve the invite target before and after synthetic rotation. Preserve append-only history and keep tokens and private details out of public views.
 - [BUG-66](BUG-66.md). In the shared session code already in scope, verify the active identity after overlapping account transitions. Preserve revocation, account isolation and admin guards.
 
-Opus 5.6 for the founder approved the scoped retry correction in `msg_9570f280fe32`, relayed in `msg_bf09f9603ebb`. Keep one request value per admin action and check it under the existing account locks. A retry of an action already completed creates no state change or audit row, including after a second admin acts. Confirm this using the existing concurrent action matrix row. The other first-review findings stay in the backlog.
+Opus 5.6 for the founder accepted implementation `9869d0c` in `msg_fee718a67c2a`, relayed in `msg_a74c9bf4b888`. Review the implementation as committed and rule on `7cef4a3` under the usual locked-test rules.
+
+- Carry the reviewed moderation revision in each admin action. Compare it with the recorded decisions under the existing account lock. An older revision shows “Account access changed” with no state change or audit row. Back and completed actions refresh the list and its current revision.
+- Keep the restricted invitation target lookup across signing-key rotation, including unambiguous legacy records. Preserve an opaque target for ambiguous records and keep audit details restricted.
+- Keep registration confirmation and resend tied to the joined account when the browser’s active session changes. Preserve protected-path access rules and existing recovery.
+
+At both browser widths, suspend and then restore the same account without a page reload. In separate admin sessions, leave one confirmation screen open and have the other admin change that account. Confirm from the older screen, verify “Account access changed” and check that Back presents the current state.
