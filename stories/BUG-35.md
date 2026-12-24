@@ -11,3 +11,9 @@ The [STR-0 third independent review](../.pod/reports/STR-0-review-20261224T03564
 ## Acceptance
 
 - Under the documented local development start, confirm request logging keeps its supported metadata and omits synthetic sensitive query values. Preserve the separately verified production outage behavior.
+
+## Review follow-up
+
+The documented local start uses the Next development logger, which can retain raw query values. Current isolated fixtures use synthetic data. The production upstream-outage path has separate redaction evidence. [STR-0 formal review](../.pod/reports/STR-0-review-20261224T041618Z.md)
+
+Owning step is STR-0 development logging, before anyone introduces sensitive data to local fixtures.
