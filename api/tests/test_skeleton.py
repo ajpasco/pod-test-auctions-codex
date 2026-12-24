@@ -80,7 +80,14 @@ async def test_feature_revision_round_trip_preserves_baseline(database):
 
     def migrate(direction, target):
         subprocess.run(  # noqa: S603 - fixed Alembic executable and revision
-            [sys.executable, "-m", "alembic", direction, target],
+            [
+                sys.executable,
+                "-m",
+                "database_test_support",
+                "alembic",
+                direction,
+                target,
+            ],
             cwd=API,
             check=True,
             capture_output=True,
