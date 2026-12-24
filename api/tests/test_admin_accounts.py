@@ -96,11 +96,17 @@ async def test_moderation(database, create_account):
             if size == 101:
                 assert response.json()["detail"] == "Enter up to 100 characters"
 
-        async def change(value):
-            return await admin.patch(path, json={"suspended": value})
+        async def change(value, revision):
+            return await admin.patch(
+                path, json={"suspended": value, "revision": revision}
+            )
 
         for value in (True, False):
-            results = await asyncio.gather(change(value), change(value))
+            current = (await admin.get(ACCOUNTS, params={"q": str(member)})).json()
+            revision = current[0]["revision"]
+            results = await asyncio.gather(
+                change(value, revision), change(value, revision)
+            )
             assert all(r.status_code == 204 for r in results)
             assert (await reader.get("/api/session")).status_code == (
                 403 if value else 200
@@ -223,3 +229,59 @@ async def test_join_and_admin_sign_in_share_one_cookie_jar(setup):
         is_admin = accounts[active] == admin
         assert (await browser.get("/api/session")).json()["is_admin"] is is_admin
         assert (await browser.get(AUDIT)).status_code == (200 if is_admin else 403)
+
+
+async def test_restore_retry_after_later_suspension(database, create_account):
+    _, first = await create_account(admin=True)
+    _, second = await create_account(admin=True)
+    member, cookie = await create_account(admin=False)
+    settings = Settings.load()
+    path = f"{ACCOUNTS}/{member}"
+    async with (
+        client_for(database, settings, first) as admin,
+        client_for(database, settings, second) as colleague,
+        client_for(database, settings, cookie) as reader,
+    ):
+        await csrf(admin)
+        await csrf(colleague)
+        for revision, suspended in enumerate((True, False, True)):
+            writer = admin if revision == 1 else colleague
+            body = {"suspended": suspended, "revision": revision}
+            assert (await writer.patch(path, json=body)).status_code == 204
+        assert (await admin.patch(path, json={"suspended": False})).status_code == 422
+        retry = await admin.patch(path, json={"suspended": False, "revision": 1})
+        assert retry.status_code == 409
+        assert (await reader.get("/api/session")).status_code == 403
+        rows = (await admin.get(ACCOUNTS, params={"q": str(member)})).json()
+        assert rows[0]["revision"] == 3 and rows[0]["suspended"]
+        assert rows[0]["email"] == f"{member}@lotline.test"
+        history = (await admin.get(AUDIT)).json()
+        assert [r["action"] for r in history if r["target"] == member.hex[:30]] == [
+            "suspend",
+            "restore",
+            "suspend",
+        ]
+
+
+async def test_pre_reference_invites_after_rotation(database, create_account):
+    actor, cookie = await create_account(admin=True)
+    settings = Settings.load()
+    invitations = [submission(), submission()]
+    async with client_for(database, settings, cookie) as admin:
+        await csrf(admin)
+        for body in invitations:
+            assert (
+                await admin.post("/api/admin/invites", json=body)
+            ).status_code == 204
+    async with database.begin() as conn:
+        await conn.execute(
+            features.notifications.update()
+            .where(features.notifications.c.user_id == actor)
+            .values(target_id=None)
+        )
+    for config in (settings, replace(settings, csrf_secret=uuid4().hex)):
+        async with client_for(database, config, cookie) as admin:
+            rows = (await admin.get(AUDIT)).json()
+            assert [r["target"] for r in rows if r["actor"] == actor.hex[:30]] == [
+                body["email"] for body in reversed(invitations)
+            ]
