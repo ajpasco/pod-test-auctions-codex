@@ -13,3 +13,5 @@ The [independent STR-3 review](../.pod/reports/STR-3-review-20261224T142503Z.md)
 ## Acceptance
 
 When [STR-6](STR-6.md) connects password recovery back to sign-in, verify the paused screen offers a clear route to retry after the server permits it. The pause stays enforced before expiry, and reset remains reachable throughout.
+
+Independent QA left the paused page open through expiry. The form stayed hidden until reload. [STR-3 QA](../.pod/reports/STR-3-qa-20261224T142811Z.md).

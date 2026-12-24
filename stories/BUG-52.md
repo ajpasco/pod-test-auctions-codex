@@ -13,3 +13,5 @@ The [independent STR-3 review](../.pod/reports/STR-3-review-20261224T142503Z.md)
 ## Acceptance
 
 When [STR-5](STR-5.md) adds the account entry flow with shared sessions and CSRF protection, verify legitimate concurrent first-use submissions can recover or use a consistent initialization. Preserve all required CSRF refusals and isolate the test in the local account fixtures.
+
+Independent QA submitted valid credentials from two fresh tabs at both viewport widths. Six of twelve submissions per width returned a 403 CSRF error. Single-tab retry remained available. [STR-3 QA](../.pod/reports/STR-3-qa-20261224T142811Z.md).
