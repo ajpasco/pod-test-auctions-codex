@@ -17,3 +17,5 @@ The [marketplace batch review](../.pod/reports/lotline-run2-marketplace-batch-re
 The [bidding batch review](../.pod/reports/lotline-run2-bidding-batch-review-20261225T063732Z.md) found mismatches on active bid, private position and order routes. Compare actual and generated failures for a stale submission, ended auction, quota refusal, validation and an unavailable private record.
 
 [Verification batch review](../.pod/reports/lotline-run2-verification-batch-review-20261225T100844Z.md) and [QA](../.pod/reports/lotline-run2-verification-qa-20261225T101354Z.md) found string details for invalid UUIDs on four receipt and verification routes whose generated contract describes an array. Cover those route responses as well.
+
+[Independent STR-24 review](../.pod/reports/STR-24-review-20261225T125955Z.md) found that rating validation returns a field-message object where the generated contract advertises an array. Cover the actual and generated rating error responses.
