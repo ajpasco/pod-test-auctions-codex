@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ApiError, getSessionCsrf, signOut } from "../../lib/api";
+import { notifySessionChange } from "../../lib/account-entry";
 import { useActionState } from "../../lib/action-state";
 import { ActionFeedback } from "../shared/action-feedback";
 
@@ -17,6 +18,7 @@ export function SignOutButton({ children = "Sign out" }: { children?: ReactNode 
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 401)) throw error;
       }
+      notifySessionChange();
       // Load a fresh document after the session cookie changes.
       window.location.replace(new URL("/browse", window.location.origin));
     });

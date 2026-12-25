@@ -10,6 +10,7 @@ from app.auctions import bidding
 from app.dependencies import (
     CurrentUser,
     DatabaseSession,
+    csrf_token,
     database_for,
     require_confirmed,
     settings_for,
@@ -56,11 +57,20 @@ async def place_bid(
     )
 
 
+class BidTerms(bidding.Terms):
+    csrf_token: str
+
+
 @router.get("/auctions/{id}/bid-terms", operation_id="getBidTerms", responses=protected)
 async def bid_terms(
-    id: UUID, session: DatabaseSession, principal: CurrentUser
-) -> bidding.Terms:
-    return await bidding.terms(session, principal.id, id)
+    request: Request, id: UUID, session: DatabaseSession, principal: CurrentUser
+) -> BidTerms:
+    # Bind review and confirmation to the same session as the private position.
+    terms = await bidding.terms(session, principal.id, id)
+    return BidTerms(
+        **terms.model_dump(),
+        csrf_token=csrf_token(settings_for(request), principal.token_hash),
+    )
 
 
 @router.post(

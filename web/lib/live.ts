@@ -2,9 +2,49 @@ import {
   ApiError,
   getBidTerms,
   getLiveLot,
+  getSessionCsrf,
   type LotDetail,
-  type Terms,
+  type BidTerms,
 } from "./api";
+import { sessionChannel } from "./account-entry";
+
+// A quiet lot may receive no socket frames while the cookie changes in another
+// tab. Notifications are hints only. Never adopt a new token for an old form.
+export function watchBidSession(csrf: string | undefined, changed: () => void) {
+  const channel = sessionChannel();
+  let request: AbortController;
+  async function check() {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    try {
+      const current = await getSessionCsrf({ signal });
+      if (!signal.aborted && current.csrf_token !== csrf) changed();
+    } catch (error) {
+      // A network interruption alone must not discard a same-session retry.
+      if (!signal.aborted && csrf && sessionDenied(error)) changed();
+    }
+  }
+  function restore() {
+    if (document.visibilityState === "visible") void check();
+  }
+  channel?.addEventListener("message", check);
+  window.addEventListener("focus", check);
+  window.addEventListener("pageshow", check);
+  document.addEventListener("visibilitychange", restore);
+  void check();
+  return () => {
+    request.abort();
+    channel?.close();
+    window.removeEventListener("focus", check);
+    window.removeEventListener("pageshow", check);
+    document.removeEventListener("visibilitychange", restore);
+  };
+}
+
+export function sessionDenied(error: unknown) {
+  return error instanceof ApiError && [401, 403].includes(error.status);
+}
 
 type Snapshot = Pick<
   LotDetail,
@@ -13,7 +53,7 @@ type Snapshot = Pick<
 
 export type LiveView = {
   lot: LotDetail;
-  terms: Terms | null;
+  terms: BidTerms | null;
   reconnecting: boolean;
   pending: boolean;
   extended: boolean;
@@ -41,6 +81,7 @@ export function followLot(
   initial: LiveView,
   bidder: boolean,
   render: (view: LiveView) => void,
+  sessionChanged?: () => void,
 ) {
   const id = initial.lot.id;
   let view = initial;
@@ -49,7 +90,7 @@ export function followLot(
   let disposed = false;
   let updates: ReturnType<typeof followUpdates> | undefined;
 
-  function update(lot: LotDetail, terms: Terms | null) {
+  function update(lot: LotDetail, terms: BidTerms | null) {
     if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
     const pending = resultPending(lot);
     const extended =
@@ -78,6 +119,10 @@ export function followLot(
       bidder ? getBidTerms(id, { signal }) : null,
     ]);
     if (signal.aborted) return false;
+    if (terms && view.terms && terms.csrf_token !== view.terms.csrf_token) {
+      sessionChanged?.();
+      return false;
+    }
     const lot = publicLot ?? view.lot;
     // Never pair a newer public count with an older private position.
     if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
@@ -100,7 +145,8 @@ export function followLot(
   }
 
   function interrupted(error?: unknown) {
-    if (error instanceof ApiError && [401, 403].includes(error.status)) {
+    if (sessionDenied(error)) {
+      sessionChanged?.();
       bidder = false;
       view = { ...view, terms: null };
     }
