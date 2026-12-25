@@ -1,34 +1,48 @@
 import Link from "next/link";
 import { catalogContext } from "../../../../components/catalog/viewer";
-import { LocalTime } from "../../../../components/catalog/gallery";
-import { ApiError, getLot, getOrder } from "../../../../lib/api";
-import { formatUsd } from "../../../../lib/format";
+import { OrderSummary } from "../../../../components/orders/order-summary";
+import { ApiError, getOrder, getSessionCsrf } from "../../../../lib/api";
 
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderPage({
+  params, searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ checkout?: string }>;
+}) {
   const { id } = await params;
-  const { options } = await catalogContext();
-  let order, lot;
+  const { checkout } = await searchParams;
+  const { options, viewer } = await catalogContext();
+  let order, csrf;
   try {
-    order = await getOrder(id, options);
-    lot = await getLot(order.auction_id, options);
+    if (viewer.state === "unavailable") throw new ApiError(503);
+    if (viewer.state !== "member") throw new ApiError(401);
+    [order, csrf] = await Promise.all([
+      getOrder(id, options), getSessionCsrf(options),
+    ]);
   } catch (error) {
-    const unavailable = error instanceof ApiError && error.status < 500;
+    const denied = error instanceof ApiError && error.status < 500;
     return (
       <main className="stack">
-        <h1>{unavailable ? "Order unavailable." : "That didn’t go through. Try again."}</h1>
-        <Link className="action" href="/browse">Back to Browse</Link>
+        <h1>{denied ? "Order access unavailable" : "That didn’t go through. Try again."}</h1>
+        <section className="surface stack">
+          {denied && <p>This order is unavailable. Sign in with the account that received the email.</p>}
+          <div className="actions">
+            {denied ? <Link className="action primary" href="/sign-in">Sign in</Link>
+              : <a className="action primary" href={"/orders/" + encodeURIComponent(id)}>Try again</a>}
+            <Link className="action" href="/browse">Back to Browse</Link>
+          </div>
+        </section>
       </main>
     );
   }
   return (
     <main className="stack">
-      <h1>{lot.is_owner ? "Seller order" : "Winning order"}</h1>
-      <section className="surface stack">
-        <h2>{lot.title}</h2>
-        <strong>{formatUsd(order.final_price_cents)}</strong>
-        <p>Payment {order.status} · <LocalTime instant={order.due_at} /></p>
-        <Link className="action" href={"/lots/" + lot.id}>View lot</Link>
-      </section>
+      <OrderSummary
+        key={order.id + csrf.csrf_token}
+        initial={order}
+        csrf={csrf.csrf_token}
+        returned={checkout}
+      />
     </main>
   );
 }

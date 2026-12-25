@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Never
 from uuid import UUID, uuid4
 
@@ -42,6 +42,9 @@ class Terms(LotUpdate):
     ceiling_cents: int
     previous: PrivateBid | None
     winning_order_id: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    seller_order_id: UUID | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
     unavailable: str | None
@@ -111,7 +114,7 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
     unavailable = None
     if row.status == "cancelled":
         unavailable = "This auction was cancelled."
-    elif row.ends_at <= await db_now(session):
+    elif row.ends_at.astimezone(UTC) <= (await db_now(session)).astimezone(UTC):
         unavailable = "This auction has ended."
     elif row.seller_id == user:
         unavailable = "You can’t bid on your own lot."
@@ -126,7 +129,15 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
                 orders.c.auction_id == id, orders.c.buyer_id == user
             )
         )
+    seller_order = None
+    if row.status == "sold" and row.seller_id == user:
+        seller_order = await session.scalar(
+            select(orders.c.id).where(
+                orders.c.auction_id == id, orders.c.seller_id == user
+            )
+        )
     return Terms(
+        seller_order_id=seller_order,
         winning_order_id=winning_order,
         status=row.status,
         starts_at=row.starts_at,
@@ -284,13 +295,19 @@ async def place(
     maximum = body.maximum_cents
     price = lot.current_price_cents
     minimum = price + step(price)
-    now = await db_now(session)
-    end = deadline(now, lot.ends_at)
-    if end is None or lot.status not in ("live", "scheduled") or now < lot.starts_at:
+    # Compute elapsed seconds even across a repeated hour in the session zone.
+    now = (await db_now(session)).astimezone(UTC)
+    prior_end = lot.ends_at.astimezone(UTC)
+    end = deadline(now, prior_end)
+    if (
+        end is None
+        or lot.status not in ("live", "scheduled")
+        or now < lot.starts_at.astimezone(UTC)
+    ):
         await refuse(
             session,
             410,
-            "This auction has ended." if now >= lot.ends_at else "Bidding unavailable.",
+            "This auction has ended." if now >= prior_end else "Bidding unavailable.",
         )
     previous = own.maximum_cents if own else None
     if reason := amount_error(
@@ -355,7 +372,7 @@ async def place(
         seal=commitment,
         current_price_cents=price,
     )
-    extended = end > lot.ends_at
+    extended = end > prior_end
     if extended:
         await append_change(
             session, id, now, "extension", bid_sequence=sequence, ends_at=instant(end)

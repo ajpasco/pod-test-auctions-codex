@@ -95,7 +95,7 @@ export type AdminListing = { "auction_id": string; "bid_count": number; "id": st
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidPosition = { "auction_id": string; "position": string; "title": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
-export type BidTerms = { "bid_count": number; "ceiling_cents": number; "csrf_token": string; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
+export type BidTerms = { "bid_count": number; "ceiling_cents": number; "csrf_token": string; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "seller_order_id"?: string | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
 export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type CheckoutLink = { "url": string; };
 export type ConfirmationLink = { "auto_confirm": boolean; };
@@ -113,6 +113,7 @@ export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
 export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type OrderView = { "auction_id": string; "available_at": string; "buyer": boolean; "can_checkout": boolean; "due_at": string; "expired": boolean; "final_price_cents": number; "id": string; "pending": boolean; "provider_unavailable": boolean; "server_time": string; "status": string; "title": string; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type PreferenceUpdate = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
 export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
@@ -136,7 +137,7 @@ export type SavedReceipt = { "auction_id": string; "code": string; "sequence": n
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
-export type Terms = { "bid_count": number; "ceiling_cents": number; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
+export type Terms = { "bid_count": number; "ceiling_cents": number; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "seller_order_id"?: string | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
 export type TokenInput = { "token": string; };
 export type UpdateDraft = { "category"?: string; "description"?: string; "duration"?: string; "location"?: string; "photos"?: Array<Upload>; "price"?: string; "retained"?: Array<string>; "start"?: string; "title"?: string; };
 export type Upload = { "content_type"?: string; "size_bytes"?: number; };
@@ -267,8 +268,8 @@ export function listOrders(options: RequestOptions = {}): Promise<Array<PrivateO
   return request<Array<PrivateOrder>>(`/api/orders`, "GET", options);
 }
 
-export function getOrder(id: string, options: RequestOptions = {}): Promise<PrivateOrder> {
-  return request<PrivateOrder>(`/api/orders/${encodeURIComponent(id)}`, "GET", options);
+export function getOrder(id: string, options: RequestOptions = {}): Promise<OrderView> {
+  return request<OrderView>(`/api/orders/${encodeURIComponent(id)}`, "GET", options);
 }
 
 export function openCheckout(id: string, options: RequestOptions = {}): Promise<CheckoutLink> {

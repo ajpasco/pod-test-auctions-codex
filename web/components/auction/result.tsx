@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { LotDetail, Terms } from "../../lib/api";
+import { getBidTerms, type LotDetail, type Terms } from "../../lib/api";
 import { formatCount, formatUsd } from "../../lib/format";
 import { followLot, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime } from "../catalog/gallery";
@@ -21,6 +21,18 @@ function Summary({ lot }: { lot: LotDetail }) {
   );
 }
 
+function SellerOrder({ id }: { id: string }) {
+  const [order, setOrder] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    getBidTerms(id, { signal: controller.signal })
+      .then(terms => setOrder(terms.seller_order_id ?? null))
+      .catch(() => setOrder(null));
+    return () => controller.abort();
+  }, [id]);
+  return order && <Link className="action" href={"/orders/" + order}>View seller order</Link>;
+}
+
 export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) {
   const order = terms?.winning_order_id;
   return (
@@ -31,6 +43,7 @@ export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) 
         <Link className={order ? "action" : "action primary"} href={"/verify/lots/" + lot.id}>
           {lot.status === "unsold" ? "Check log" : "Verify result"}
         </Link>
+        {lot.status === "sold" && lot.is_owner && <SellerOrder key={lot.id} id={lot.id} />}
         {order && (
           <Link className="action primary" href={"/orders/" + order}>
             View winning order
