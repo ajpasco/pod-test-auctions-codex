@@ -3,7 +3,7 @@
 Severity: medium
 Category: core-flow
 Status: open
-Owner: STR-7
+Owner: STR-27
 Workaround: Reload the original confirmation link after service recovery.
 
 ## Evidence
@@ -13,3 +13,5 @@ The [foundation batch review](../.pod/reports/lotline-run2-foundation-batch-revi
 ## Acceptance
 
 When STR-7 integrates the confirmation notice and recovery links with Browse, distinguish temporary failure from invalid and pending states. Keep a reachable retry for the original link.
+
+[Marketplace browser QA](../.pod/reports/BUG-142-qa-20261225T003851Z.md) reproduced this with an isolated preview 503 while recipient lookup remained healthy. Healthy and invalid-link controls passed, and reloading the original link after recovery worked. STR-27 owns the isolated recovery rehearsal and any follow-up needed for this case.
