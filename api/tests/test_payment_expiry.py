@@ -205,3 +205,14 @@ async def test_recovered_close_and_renewal(
         assert view["reported_late"]
     else:
         assert view["confirmed_at"] is None
+
+
+@pytest.fixture(autouse=True)
+async def isolate_payment_clock(database):
+    # Fixture clocks jump days or years. Keep previous tests' orders out of the
+    # worker's SKIP LOCKED scan without changing their dates or notifications.
+    async with database.begin() as conn:
+        await conn.execute(
+            select(db.orders.c.id).where(db.orders.c.status == "due").with_for_update()
+        )
+        yield
