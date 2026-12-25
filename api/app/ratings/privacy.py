@@ -3,6 +3,11 @@
 import re
 import unicodedata
 
+from sqlalchemy import RowMapping, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.features import auctions, listings, orders
+
 # An alias or a lot number alone on a buyer's profile can identify the bidder.
 REFERENCE = re.compile(
     r"\d+[\s‐‑‒–—−-]+[a-f0-9]{12}"
@@ -50,3 +55,34 @@ def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) ->
         or (rating_buyer and shared - COMMON_WORDS)
         or (number >= 100 and f" {number} " in tokens)
     )
+
+
+async def identifies_other_purchase(
+    session: AsyncSession, order: RowMapping, comment: str
+) -> bool:
+    """On a buyer's profile, check only full titles and numbers of other shared sales."""
+    purchases = await session.execute(
+        select(listings.c.title, auctions.c.lot_number)
+        .select_from(orders)
+        .join(auctions)
+        .join(listings)
+        .where(
+            orders.c.seller_id == order["seller_id"],
+            orders.c.buyer_id == order["buyer_id"],
+            orders.c.status == "paid",
+            orders.c.id != order["id"],
+        )
+    )
+    text = normalized(comment)
+    tokens = words(text)
+    for title, number in purchases:
+        if f" {number} " in tokens:
+            return True
+        name = normalized(title).strip()
+        if (
+            name
+            and name in text
+            and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
+        ):
+            return True
+    return False
