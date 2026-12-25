@@ -21,3 +21,5 @@ The [bidding batch review](../.pod/reports/lotline-run2-bidding-batch-review-202
 [Independent STR-24 review](../.pod/reports/STR-24-review-20261225T125955Z.md) found that rating validation returns a field-message object where the generated contract advertises an array. Cover the actual and generated rating error responses.
 
 [STR-24 independent QA](../.pod/reports/STR-24-qa-20261225T131625Z.md) observed the rating 422 schema mismatch in a live response.
+
+[Payments batch review](../.pod/reports/lotline-run2-payments-batch-review-20261225T150325Z.md) found missing contract descriptions for checkout's 404, 409 and 410 outcomes, rejected webhooks and the unavailable-profile 404. Cover these generated and live responses.
