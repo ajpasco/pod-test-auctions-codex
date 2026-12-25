@@ -1,4 +1,5 @@
 // Run after the local live load fixture. See README for isolation and credentials.
+import { sleep } from "k6";
 import { check } from "k6";
 import { SharedArray } from "k6/data";
 import exec from "k6/execution";
@@ -78,9 +79,12 @@ export function submit() {
 }
 
 export function watch() {
+  // Establish all 1,000 connections during the eight-second warmup.
+  sleep(__VU * 0.004);
   const bidder = Math.ceil(__VU / 100);
   const origin = origins[__VU % origins.length];
   const url = origin.replace(/^http/, "ws") + "/ws/auctions/" + lot;
+  let initial = true;
   let last = 0,
     priorTime = 0,
     readAt = 0;
@@ -97,6 +101,10 @@ export function watch() {
             f.current_price_cents >= 10000 &&
             count >= last,
         });
+        if (initial) {
+          check(frame, { subscribedBeforeBidding: (f) => f.bid_count === 0 });
+          initial = false;
+        }
         if (!count) return;
         // Every acceptance extends this fixture. Bound skipped intermediate frames
         // by the acceptance time of the previous frame, before its commit.
