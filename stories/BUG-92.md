@@ -2,7 +2,7 @@
 
 Severity: low
 Category: prd
-Status: open
+Status: fixed
 Owner: STR-15
 
 ## Evidence
@@ -12,3 +12,5 @@ The [foundation batch re-review](../.pod/reports/lotline-run2-foundation-batch-r
 ## Acceptance
 
 During STR-15, verify that the signed-in Account link leads to a usable account page. Keep unreleased preference controls hidden and exercise the destination from the existing signed-in navigation.
+
+[Independent STR-15 QA](../.pod/reports/STR-15-qa-20261225T062407Z.md) verified the Account link and all six released preferences at both widths.
