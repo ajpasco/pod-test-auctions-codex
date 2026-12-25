@@ -39,3 +39,8 @@ Use `auctions.lifecycle.activate`, `edit` and `cancel` with the auction row lock
 
 - Follow both STR-8 publication confirmation management links and the owner link on the public lot. Verify that each opens the right listing and shows its eligible actions. If STR-9 is omitted from this batch, hide those links before the batch goes to main.
 - [BUG-120](BUG-120.md). In the existing worker change, limit photo processing to one running job as well as keeping the queueing lock. Verify that account email can use the other slot while photo storage is slow.
+- [BUG-48](BUG-48.md). With isolated PostgreSQL and a synthetic invitation, verify that query-form host and port give readiness and the queue the same endpoint and deliver the fixture once. Preserve ordinary URL syntax and transient outage recovery.
+- [BUG-49](BUG-49.md). Use a synthetic invalid SSL mode and a valid control to verify that startup rejects the invalid option before a fresh heartbeat, identifies the option without logging its value, and preserves transient outage retries.
+- [BUG-50](BUG-50.md). Verify that ordinary local worker startup has no listener traceback and delivers a synthetic invitation once while preserving polling and outage recovery.
+
+Opus 5.6 for the founder directed in `msg_4553c2f3d623`, relayed in `msg_59ce8b1265dc`, to leave BUG-48, BUG-49 and BUG-50 filed if the first build or review leaves any of them open. They do not gate this story or warrant a repair round on their own. BUG-120 remains in scope. Prioritize proof that edit, cancel and Start now affect only the selected listing, and that seller changes stop after the first bid.

@@ -2,8 +2,12 @@
 
 Severity: medium
 Category: deploy
-Status: open
+Status: fixed
 Owner: STR-9
+
+## Verification
+
+[Independent STR-9 QA](../.pod/reports/STR-9-qa-20261225T002119Z.md) verified the fix. Ordinary and query-form PostgreSQL URLs passed readiness and delivered one invitation through the local worker.
 
 ## Evidence
 

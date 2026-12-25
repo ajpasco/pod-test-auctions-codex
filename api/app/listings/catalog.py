@@ -20,6 +20,7 @@ class CatalogLot(PublicLot):
     photo: str | None
     images: list[str] | None
     duration_seconds: int | None
+    is_owner: bool
     can_manage: bool
     watching: bool
     can_bid: bool
@@ -76,6 +77,10 @@ async def read(
             listing.start_price_cents,
             images.label("images"),
             listing.duration_seconds,
+            (
+                listing.seller_id.is_not(None)
+                & listing.seller_id.is_not_distinct_from(member)
+            ).label("is_owner"),
             (
                 listing.seller_id.is_not(None)
                 & listing.seller_id.is_not_distinct_from(member)

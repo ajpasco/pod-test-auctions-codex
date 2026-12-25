@@ -40,6 +40,7 @@ export default async function LotPage({
       </main>
     );
 
+  const cancelled = lot.status === "cancelled";
   const live = lot.status === "live";
   const scheduled = lot.status === "scheduled";
   const bid =
@@ -89,7 +90,7 @@ export default async function LotPage({
         </span>
         <h1>{lot.title}</h1>
         <div>
-          {scheduled
+          {scheduled || cancelled
             ? "Starting price"
             : live
               ? "Current price"
@@ -97,18 +98,22 @@ export default async function LotPage({
           <br />
           <strong className="price">
             {formatUsd(
-              scheduled ? lot.start_price_cents : lot.current_price_cents,
+              scheduled || cancelled
+                ? lot.start_price_cents
+                : lot.current_price_cents,
             )}
           </strong>
         </div>
-        <Timing lot={lot} />
+        {!cancelled && <Timing lot={lot} />}
         {live && (
           <p>
             Ends <LocalTime instant={lot.ends_at} />
           </p>
         )}
         <p>{formatCount(lot.bid_count)} accepted bids</p>
-        {scheduled ? (
+        {cancelled ? (
+          <p>Cancelled · Bidding unavailable.</p>
+        ) : scheduled ? (
           <p>Bidding opens at the scheduled start.</p>
         ) : live ? (
           bid ? (
@@ -149,7 +154,10 @@ export default async function LotPage({
             {lot.duration_seconds === 86400 ? "day" : "days"}
           </p>
         )}
-        {lot.can_manage && (
+        {lot.is_owner && lot.bid_count > 0 && live && (
+          <p>This auction has bids and can only be cancelled by an admin.</p>
+        )}
+        {lot.is_owner && (
           <Link className="action" href={"/seller-listings/" + lot.id}>
             Manage listing
           </Link>

@@ -92,13 +92,14 @@ export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; };
-export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "id": string; "images": Array<string> | null; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
+export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type CheckoutLink = { "url": string; };
 export type ConfirmationLink = { "auto_confirm": boolean; };
 export type ConfirmationRecipient = { "email": string; "id": string; };
 export type Csrf = { "csrf_token": string; };
 export type DeletionStatus = { "obligations": Array<string>; "state": "active" | "pending" | "deleted"; };
 export type Draft = { "category"?: string; "description"?: string; "duration"?: string; "location"?: string; "photos"?: Array<Upload>; "price"?: string; "start"?: string; "title"?: string; };
+export type Edit = { "category": string; "description": string; "duration": string; "location": string; "price": string; "start": string; "title": string; };
 export type ErrorDetail = { "detail": string; };
 export type Example = { "id": string; "title": string; };
 export type HTTPValidationError = { "detail"?: Array<ValidationError>; };
@@ -106,7 +107,7 @@ export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unava
 export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
-export type ListingDraft = { "category": string; "condition": string; "description": string; "duration_seconds"?: number | null; "location": string; "start_price_cents": number; "starts_at"?: string | null; "title": string; };
+export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
 export type Preview = { "draft": Draft; "images": Array<string>; "photo_ids": Array<string>; "price_cents": number; "revision": string; };
@@ -273,16 +274,20 @@ export function completePasswordReset(body: PasswordReset, options: RequestOptio
   return request<void>(`/api/reset/complete`, "POST", options, body);
 }
 
-export function listSellerListings(options: RequestOptions = {}): Promise<Array<Resource>> {
-  return request<Array<Resource>>(`/api/seller/listings`, "GET", options);
+export function listSellerListings(options: RequestOptions = {}): Promise<Array<ManagedLot>> {
+  return request<Array<ManagedLot>>(`/api/seller/listings`, "GET", options);
 }
 
 export function cancelSellerListing(id: string, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/seller/listings/${encodeURIComponent(id)}`, "DELETE", options);
 }
 
-export function getSellerListing(id: string, options: RequestOptions = {}): Promise<ListingDraft> {
-  return request<ListingDraft>(`/api/seller/listings/${encodeURIComponent(id)}`, "GET", options);
+export function getSellerListing(id: string, options: RequestOptions = {}): Promise<ManagedLot> {
+  return request<ManagedLot>(`/api/seller/listings/${encodeURIComponent(id)}`, "GET", options);
+}
+
+export function editSellerListing(id: string, body: Edit, options: RequestOptions = {}): Promise<void> {
+  return request<void>(`/api/seller/listings/${encodeURIComponent(id)}`, "PATCH", options, body);
 }
 
 export function getSession(options: RequestOptions = {}): Promise<SessionMember> {

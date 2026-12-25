@@ -26,3 +26,8 @@ export function formatCountdown(secondsRemaining: number): string {
   if (hours >= 1) return `${hours}h ${minutes % 60}m`;
   return `${minutes}m ${seconds % 60}s`;
 }
+
+export function localDateInput(instant: string): string {
+  const date = new Date(instant);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
