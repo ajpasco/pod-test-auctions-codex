@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BidForm } from "./bid-form";
-import { BidOutcome } from "./bid-outcome";
+import { Result } from "./result";
 import { WatchToggle } from "../watch-toggle";
 import { Timing, LocalTime } from "../catalog/gallery";
 import type { LotDetail, Terms } from "../../lib/api";
-import { followLot, type LiveView } from "../../lib/live";
+import { followLot, resultPending, type LiveView } from "../../lib/live";
 import { formatCount, formatUsd } from "../../lib/format";
 
 export function LiveStatus({
@@ -34,11 +34,12 @@ export function LiveStatus({
       lot: initial,
       terms: initialTerms,
       reconnecting: false,
-      pending: initial.status === "live" && initial.deadline_passed,
+      pending: resultPending(initial),
       extended: false,
     }),
     [initial, initialTerms],
   );
+  const [late, setLate] = useState(false);
   const [view, setView] = useState(start);
   useEffect(
     () => followLot(apiHost, start, bidder, setView),
@@ -48,7 +49,7 @@ export function LiveStatus({
   const live = lot.status === "live";
   const scheduled = lot.status === "scheduled";
   const cancelled = lot.status === "cancelled";
-  const bidding = live && !pending;
+  const bidding = live && !pending && !late;
   const result = "/verify/lots/" + lot.id;
   return (
     <main className="catalog detail stack">
@@ -71,7 +72,7 @@ export function LiveStatus({
       {children}
       <section className="surface stack">
         <span className="state">
-          {pending ? "Bidding ended" : lot.status} · Lot {lot.lot_number} ·{" "}
+          {pending || (late && live) ? "Bidding ended" : lot.status} · Lot {lot.lot_number} ·{" "}
           {lot.category}
         </span>
         <h1>{lot.title}</h1>
@@ -86,8 +87,18 @@ export function LiveStatus({
                 ? "Bidding extended"
                 : null}
         </div>
-        {bidding && terms ? (
-          <BidForm lot={lot} initial={terms} reconnecting={reconnecting} />
+        {late && <p className="error" role="alert">This auction has ended.</p>}
+        {pending || late ? (
+          <>
+            <p>Final deadline <LocalTime instant={lot.ends_at} /></p>
+            <Link className="action primary" href={result}>
+              View public result
+            </Link>
+          </>
+        ) : !live && !scheduled && !cancelled ? (
+          <Result lot={lot} terms={terms} />
+        ) : bidding && terms ? (
+          <BidForm lot={lot} initial={terms} reconnecting={reconnecting} onLate={() => setLate(true)} />
         ) : (
           <>
             <div>
@@ -95,9 +106,7 @@ export function LiveStatus({
                 ? "Last known price"
                 : scheduled || cancelled
                   ? "Starting price"
-                  : live
-                    ? "Current price"
-                    : "Closing price"}
+                  : "Current price"}
               <br />
               <strong className="price">
                 {formatUsd(
@@ -107,10 +116,10 @@ export function LiveStatus({
                 )}
               </strong>
             </div>
-            {!cancelled && !pending && <Timing lot={lot} />}
+            {!cancelled && <Timing lot={lot} />}
             {live && (
               <p>
-                {pending ? "Final deadline" : "Ends"}{" "}
+                Ends{" "}
                 <LocalTime instant={lot.ends_at} />
               </p>
             )}
@@ -122,17 +131,6 @@ export function LiveStatus({
               <p>Cancelled · Bidding unavailable.</p>
             ) : scheduled ? (
               <p>Bidding opens at the scheduled start.</p>
-            ) : pending ? (
-              <Link className="action primary" href={result}>
-                View public result
-              </Link>
-            ) : !live ? (
-              <>
-                {terms?.previous && <BidOutcome bid={terms.previous} />}
-                <Link className="action primary" href={result}>
-                  Verify result
-                </Link>
-              </>
             ) : lot.can_bid ? (
               <p role="alert">That didn’t go through. Try again.</p>
             ) : gate ? (
@@ -154,7 +152,7 @@ export function LiveStatus({
             {lot.duration_seconds === 86400 ? "day" : "days"}
           </p>
         )}
-        {lot.is_owner && lot.bid_count > 0 && live && (
+        {lot.is_owner && lot.bid_count > 0 && bidding && (
           <p>This auction has bids and can only be cancelled by an admin.</p>
         )}
         {lot.is_owner && (

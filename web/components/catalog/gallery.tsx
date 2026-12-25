@@ -50,7 +50,7 @@ export function Timing({ lot }: { lot: CatalogLot & { as_of?: string } }) {
     <time dateTime={instant} className={urgent ? "urgent" : undefined} suppressHydrationWarning>
       {live && remaining !== null
         ? remaining <= 0
-          ? "Awaiting result"
+          ? lot.as_of ? "Checking deadline…" : "Awaiting result"
           : formatCountdown(remaining) + (urgent ? " · Ending soon" : "")
         : (scheduled ? "Starts " : live ? "Ends " : "Closed ") +
           formatLocalTime(instant, now === undefined ? "UTC" : undefined)}
@@ -125,7 +125,7 @@ export function Gallery({
               <Photo lot={lot} base={base} />
               <div className="caption">
                 <span>{lot.status}</span>
-                <Timing lot={lot} />
+                {lot.status !== "cancelled" && <Timing lot={lot} />}
                 <strong>{lot.title}</strong>
                 <b>
                   {lot.status === "scheduled" ? "Start " : ""}

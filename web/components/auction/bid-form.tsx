@@ -29,10 +29,12 @@ export function BidForm({
   lot,
   initial,
   reconnecting,
+  onLate,
 }: {
   lot: CatalogLot;
   initial: Terms;
   reconnecting: boolean;
+  onLate: () => void;
 }) {
   const local = useSyncExternalStore(
     subscribe,
@@ -80,6 +82,7 @@ export function BidForm({
           },
           { headers: { "X-CSRF-Token": csrf_token } },
         );
+        if (result.error === "This auction has ended.") return onLate();
         setTerms(result.terms);
         setDraft({ amount: value, minimum: result.terms.minimum_cents });
         setError(result.error ?? "");
@@ -161,6 +164,7 @@ export function BidForm({
             }}
             edit={(message) => {
               setBody(undefined);
+              if (message === "This auction has ended.") return onLate();
               if (message) void refresh("correct", message);
             }}
           />

@@ -45,6 +45,18 @@ For the one-minute k6 proof, use a fresh isolated local database and two API pro
 )
 ```
 
+### Record a sale or an unsold result
+
+After the local seed, run the API, web app and worker. Use the following commands in the same shell with the development environment loaded. Open the printed lot before running the last command.
+
+```sh
+lot=$(cd api && uv run python -m app.fixtures.closing porsche)
+echo "$APP_HOST/lots/$lot"
+(cd api && uv run python -m app.fixtures.closing cutoff "$lot")
+```
+
+The local cutoff command moves only this example’s deadline forward for a quick walkthrough. The worker settles it using the two accepted bids. Sign in as `catalog-confirmed@lotline.test` to see Won at $129,025 and open the winning order. Use `close-runner@lotline.test` for Lost and `close-seller@lotline.test` for the seller’s emailed order link. All three use the local passphrase above. Inspect the local inbox with `(cd api && uv run python -m app.seed --mail)` after the mail sweep. Replace `porsche` with `empty` to close a chair without bids. Stop the worker before cutoff to see the pending result, then restart it to record the outcome.
+
 ### More local examples
 
 To manage sample listings, run `(cd api && uv run python -m app.fixtures.seller_management)` after seeding. Sign in as `catalog-confirmed@lotline.test` and open **Seller listings** for the Leica with accepted bids. Publish two scheduled lots through **Sell**, edit one to **Start now**, then cancel it and open the same public link.

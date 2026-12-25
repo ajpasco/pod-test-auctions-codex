@@ -1,0 +1,71 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import type { LotDetail, Terms } from "../../lib/api";
+import { formatCount, formatUsd } from "../../lib/format";
+import { followLot, resultPending, type LiveView } from "../../lib/live";
+import { LocalTime } from "../catalog/gallery";
+import { BidOutcome } from "./bid-outcome";
+
+function Summary({ lot }: { lot: LotDetail }) {
+  return (
+    <>
+      {lot.status !== "unsold" && (
+        <strong className="price">{formatUsd(lot.current_price_cents)}</strong>
+      )}
+      {lot.winner_number != null && <p>Winner · Bidder {lot.winner_number}</p>}
+      <p>{formatCount(lot.bid_count)} accepted bids</p>
+    </>
+  );
+}
+
+export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) {
+  const order = terms?.winning_order_id;
+  return (
+    <>
+      <Summary lot={lot} />
+      {terms?.previous && <BidOutcome bid={terms.previous} />}
+      <div className="actions">
+        <Link className={order ? "action" : "action primary"} href={"/verify/lots/" + lot.id}>
+          {lot.status === "unsold" ? "Check log" : "Verify result"}
+        </Link>
+        {order && (
+          <Link className="action primary" href={"/orders/" + order}>
+            View winning order
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function PublicResult({ initial, apiHost }: { initial: LotDetail; apiHost: string }) {
+  const start = useMemo<LiveView>(() => ({
+    lot: initial, terms: null, pending: resultPending(initial),
+    extended: false, reconnecting: false,
+  }), [initial]);
+  const [{ lot, pending, reconnecting }, setView] = useState(start);
+  useEffect(() => followLot(apiHost, start, false, setView), [apiHost, start]);
+  return (
+    <section className="surface stack" aria-live="polite">
+      <h2>{lot.title}</h2>
+      {reconnecting && <p>Reconnecting</p>}
+      {pending ? (
+        <>
+          <p>Bidding ended. Result pending.</p>
+          <p>Final deadline <LocalTime instant={lot.ends_at} /></p>
+        </>
+      ) : (
+        <>
+          <p>Lot {lot.lot_number} · {lot.status}</p>
+          {["closed", "sold", "unsold"].includes(lot.status) && <Summary lot={lot} />}
+          {lot.final_fingerprint && (
+            <p>Recorded final fingerprint<br /><code>{lot.final_fingerprint}</code></p>
+          )}
+        </>
+      )}
+      <Link className="action" href={"/lots/" + lot.id}>View lot</Link>
+    </section>
+  );
+}
