@@ -22,6 +22,8 @@ try {
       await page.goto("/browse");
       await expect(page.locator("article")).toHaveCount(24);
       times.push(performance.now()-start);
+      await page.waitForLoadState("networkidle");
+      assert.ok(!(await Promise.all(bodies)).some(Boolean));
     }
     const p95=times.sort((a,b)=>a-b)[28];
     console.log("Browse p95 ms",p95);
@@ -35,6 +37,8 @@ try {
       await expect(links.first()).toHaveAttribute("href",new RegExp(next.lots[0].id));
       await page.getByRole("link",{name:"Previous",exact:true}).click();
       await expect(links.first()).toHaveAttribute("href",href);
+      await page.waitForLoadState("networkidle");
+      assert.ok(!(await Promise.all(bodies)).some(Boolean));
     }
   } else {
     for (const [number,title] of [[1268,"Leica M6 Classic"],[1308,"1989 Porsche 911 Turbo"]]) {
@@ -48,6 +52,8 @@ try {
       else await expect(main).toContainText("$129,025.00");
       await main.getByRole("link",{name:"View published copy"}).click();
       await expect(page.locator("main")).toContainText(title);
+      await page.waitForLoadState("networkidle");
+      assert.ok(!(await Promise.all(bodies)).some(Boolean));
     }
   }
   assert.ok(bodies.length>0 && !(await Promise.all(bodies)).some(Boolean));
