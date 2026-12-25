@@ -25,6 +25,9 @@ ASSOCIATION = re.compile(
 # A shortened listing title can still identify the lot in a sale description.
 SALE = re.compile(r"\b(?:bought|purchased|paid for|took home|auction|lot)\b")
 
+# Compare a number and its unit together, regardless of the space between them.
+MEASUREMENT = re.compile(r"\b(\d+(?:[.,]\d+)?)\s*([^\W\d_]+)\b")
+
 # These common words in listing titles also occur in ordinary feedback.
 COMMON_WORDS = frozenset(
     "a an and as at by for from in into of on or the to with without "
@@ -44,7 +47,8 @@ def words(text: str) -> str:
 def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) -> bool:
     text = normalized(comment)
     tokens = words(re.sub(r"\bwon['’]t\b", "wont", text))
-    lot = words(normalized(title))
+    name = normalized(title)
+    lot = words(name)
     shared = set(lot.split()).intersection(tokens.split())
     return bool(
         REFERENCE.search(text)
@@ -53,8 +57,16 @@ def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) ->
         or (SALE.search(tokens) and any(len(term) >= 4 for term in shared))
         # On the buyer's profile even a pickup note can identify the winner.
         or (rating_buyer and shared - COMMON_WORDS)
+        or (
+            rating_buyer
+            and set(MEASUREMENT.findall(name)).intersection(MEASUREMENT.findall(text))
+        )
         or (number >= 100 and f" {number} " in tokens)
     )
+
+
+def displayed_title_text(text: str) -> str:
+    return MEASUREMENT.sub(r"\1 \2", " ".join(text.split()))
 
 
 async def identifies_other_purchase(
@@ -73,12 +85,13 @@ async def identifies_other_purchase(
             orders.c.id != order["id"],
         )
     )
-    text = normalized(comment)
-    tokens = words(text)
+    comment = normalized(comment)
+    tokens = words(comment)
+    text = displayed_title_text(comment)
     for title, number in purchases:
         if f" {number} " in tokens:
             return True
-        name = normalized(title).strip()
+        name = displayed_title_text(normalized(title))
         if (
             name
             and name in text
