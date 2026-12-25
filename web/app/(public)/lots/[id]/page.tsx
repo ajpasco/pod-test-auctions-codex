@@ -60,7 +60,7 @@ export default async function LotPage({
         : "Check the deadline or your account status.";
   return (
     <LiveStatus
-      key={id}
+      key={id + (viewer.state === "member" ? viewer.member.id : viewer.state)}
       initial={lot}
       terms={terms}
       bidder={bidder}

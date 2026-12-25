@@ -4,8 +4,8 @@ import Link from "next/link";
 import {
   getBidTerms,
   reviewBid,
-  getSessionCsrf,
   ApiError,
+  type BidTerms,
   type Terms,
   type CatalogLot,
   type BidSubmission,
@@ -18,6 +18,7 @@ import {
   usdInput,
   parseUsd,
 } from "../../lib/format";
+import { sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { BidOutcome } from "./bid-outcome";
@@ -30,9 +31,11 @@ export function BidForm({
   initial,
   reconnecting,
   onLate,
+  sessionChanged,
 }: {
   lot: CatalogLot;
-  initial: Terms;
+  initial: BidTerms;
+  sessionChanged: () => void;
   reconnecting: boolean;
   onLate: () => void;
 }) {
@@ -73,7 +76,7 @@ export function BidForm({
     setBusy(true);
     try {
       if (action === "review") {
-        const { csrf_token } = await getSessionCsrf();
+        const { csrf_token } = initial;
         const result = await reviewBid(
           lot.id,
           {
@@ -91,6 +94,7 @@ export function BidForm({
         return;
       }
       const next = await getBidTerms(lot.id);
+      if (next.csrf_token !== initial.csrf_token) return sessionChanged();
       setTerms(next);
       if (action === "continue") {
         setDraft(undefined);
@@ -98,6 +102,7 @@ export function BidForm({
       }
       setError(message);
     } catch (e) {
+      if (sessionDenied(e)) return sessionChanged();
       setError(
         message || (e instanceof ApiError && e.detail) || ACTION_FAILURE,
       );
@@ -157,6 +162,7 @@ export function BidForm({
           <BidReview
             body={body.submission}
             csrf={body.csrf}
+            sessionChanged={sessionChanged}
             id={lot.id}
             accept={(result) => {
               setBody(undefined);

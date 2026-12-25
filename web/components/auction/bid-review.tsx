@@ -5,6 +5,7 @@ import {
   type BidSubmission,
   type PrivateBid,
 } from "../../lib/api";
+import { invalidContext } from "../../lib/account-entry";
 import { formatUsd } from "../../lib/format";
 
 export function BidReview({
@@ -13,8 +14,10 @@ export function BidReview({
   body,
   edit,
   accept,
+  sessionChanged,
 }: {
   id: string;
+  sessionChanged: () => void;
   csrf: string;
   body: BidSubmission;
   edit: (message?: string) => void;
@@ -34,6 +37,7 @@ export function BidReview({
       } catch (e) {
         if (signal.aborted || !(e instanceof ApiError) || e.status >= 500)
           throw e;
+        if (e.status === 401 || e.detail === invalidContext) return sessionChanged();
         edit(e.detail ?? ACTION_FAILURE);
       }
     });

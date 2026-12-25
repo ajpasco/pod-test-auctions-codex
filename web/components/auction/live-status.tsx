@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BidForm } from "./bid-form";
 import { Result } from "./result";
 import { WatchToggle } from "../watch-toggle";
 import { Timing, LocalTime } from "../catalog/gallery";
-import type { LotDetail, Terms } from "../../lib/api";
-import { followLot, resultPending, type LiveView } from "../../lib/live";
+import type { LotDetail, BidTerms } from "../../lib/api";
+import { followLot, resultPending, watchBidSession, type LiveView } from "../../lib/live";
 import { formatCount, formatUsd } from "../../lib/format";
 
 export function LiveStatus({
@@ -21,7 +21,7 @@ export function LiveStatus({
   children,
 }: {
   initial: LotDetail;
-  terms: Terms | null;
+  terms: BidTerms | null;
   bidder: boolean;
   apiHost: string;
   gate: string | null;
@@ -41,10 +41,21 @@ export function LiveStatus({
   );
   const [late, setLate] = useState(false);
   const [view, setView] = useState(start);
-  useEffect(
-    () => followLot(apiHost, start, bidder, setView),
-    [apiHost, start, bidder],
-  );
+  const [changed, setChanged] = useState(false);
+  const sessionChanged = useCallback(() => {
+    setChanged(true);
+    window.location.reload();
+  }, []);
+  useEffect(() => {
+    if (!changed) return followLot(apiHost, start, bidder, setView, sessionChanged);
+  }, [apiHost, start, bidder, changed, sessionChanged]);
+  const csrf = view.terms?.csrf_token;
+  useEffect(() => {
+    if (!changed && (csrf || gate === "/sign-in")) {
+      return watchBidSession(csrf, sessionChanged);
+    }
+  }, [csrf, gate, changed, sessionChanged]);
+  if (changed) return <main role="status">Your session changed. Reloading this lot…</main>;
   const { lot, terms, reconnecting, pending, extended } = view;
   const live = lot.status === "live";
   const scheduled = lot.status === "scheduled";
@@ -98,7 +109,14 @@ export function LiveStatus({
         ) : !live && !scheduled && !cancelled ? (
           <Result lot={lot} terms={terms} />
         ) : bidding && terms ? (
-          <BidForm lot={lot} initial={terms} reconnecting={reconnecting} onLate={() => setLate(true)} />
+          <BidForm
+            key={terms.csrf_token}
+            lot={lot}
+            initial={terms}
+            reconnecting={reconnecting}
+            onLate={() => setLate(true)}
+            sessionChanged={sessionChanged}
+          />
         ) : (
           <>
             <div>

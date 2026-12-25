@@ -93,6 +93,7 @@ export type AdminAccount = { "display_name": string | null; "email": string; "id
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidPosition = { "auction_id": string; "position": string; "title": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
+export type BidTerms = { "bid_count": number; "ceiling_cents": number; "csrf_token": string; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
 export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type CheckoutLink = { "url": string; };
 export type ConfirmationLink = { "auto_confirm": boolean; };
@@ -172,8 +173,8 @@ export function reviewBid(id: string, body: ReviewRequest, options: RequestOptio
   return request<Review>(`/api/auctions/${encodeURIComponent(id)}/bid-review`, "POST", options, body);
 }
 
-export function getBidTerms(id: string, options: RequestOptions = {}): Promise<Terms> {
-  return request<Terms>(`/api/auctions/${encodeURIComponent(id)}/bid-terms`, "GET", options);
+export function getBidTerms(id: string, options: RequestOptions = {}): Promise<BidTerms> {
+  return request<BidTerms>(`/api/auctions/${encodeURIComponent(id)}/bid-terms`, "GET", options);
 }
 
 export function placeBid(id: string, body: BidSubmission, options: RequestOptions = {}): Promise<PrivateBid> {
