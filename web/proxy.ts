@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { nextDevelopment, webSettings } from "./lib/env";
+import { features } from "./lib/feature-availability";
 import { readViewer, SESSION_COOKIE } from "./lib/session";
 
 const protectedPaths = [
@@ -30,13 +31,14 @@ export async function proxy(request: NextRequest) {
       });
     }
   }
-  const { publicImageUrl, uploadOrigin } = webSettings();
+  const { publicImageUrl, uploadOrigin, apiHost } = webSettings();
+  const connectOrigin = path === features.sell.href ? uploadOrigin : apiHost.replace(/^http/, "ws");
   const nonce = randomBytes(16).toString("base64");
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${nextDevelopment() ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `connect-src 'self' ${uploadOrigin}`,
+    `connect-src 'self' ${connectOrigin}`,
     `img-src 'self' ${uploadOrigin} data:${publicImageUrl ? ` ${new URL(publicImageUrl).origin}` : ""}`,
     "object-src 'none'",
     "frame-ancestors 'none'",

@@ -37,3 +37,13 @@ Needs STR-1, STR-7 and STR-10.
 **Founder instruction for review and QA.** For every critical or high, answer two questions in plain words. What is the chance of this happening, the way this app will really be used and run? If it happens, can we live with it? Keep it critical or high only if it could really happen and we can't live with it. If you don't know the chance, don't assume the worst: rate it medium or low. One exception keeps its rating, and the founder decides: a bid, payment or auction result that is lost or wrong, or private data shown to the wrong person.
 
 Use per-instance LISTEN/snapshots and the [approved live flow](../docs/spec.md#one-bid-from-review-to-receipt), including allowlisted HTTPS origin, authenticated HTTP position, 200 ms coalescing, randomized reconnect beginning up to 250 ms and capped at 5 s. Seed recorded results until STR-12 lands.
+
+- [BUG-39](BUG-39.md). Verify the real live WebSocket route is registered in the assembled API and accepts a valid upgrade.
+- [BUG-64](BUG-64.md). Verify a real browser connection with the configured API WebSocket origin and confirm the browser policy and live server reject unrelated origins.
+- [BUG-161](BUG-161.md). Leave a live lot open through cutoff. Replace bid controls with the ended state and expose the public result path without a reload or bid attempt.
+
+### First independent review follow-up
+
+- Keep the restored STR-8 Sell upload allowlist assertion intact. Independently verify that a browser navigating from Sell to a live lot can connect to the configured socket origin under the correct document policy.
+- Keep the database clock authoritative when the open lot stops accepting bids. Exercise a client clock ahead of the server and verify that the bidder can still act before the real cutoff. Preserve timely ended-state feedback and database cutoff validation.
+- The founder approved this repair for early cutoff and the live connection with the original STR-8 upload-policy test intact. The Watch or Unwatch result issue is deferred as [BUG-170](BUG-170.md). BUG-165 through BUG-169 stay in the backlog.

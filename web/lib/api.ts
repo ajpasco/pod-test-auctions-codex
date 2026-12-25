@@ -107,6 +107,7 @@ export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unava
 export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
+export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
@@ -130,7 +131,7 @@ export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": n
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
-export type Terms = { "bid_count": number; "ceiling_cents": number; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; };
+export type Terms = { "bid_count": number; "ceiling_cents": number; "current_price_cents": number; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; };
 export type TokenInput = { "token": string; };
 export type UpdateDraft = { "category"?: string; "description"?: string; "duration"?: string; "location"?: string; "photos"?: Array<Upload>; "price"?: string; "retained"?: Array<string>; "start"?: string; "title"?: string; };
 export type Upload = { "content_type"?: string; "size_bytes"?: number; };
@@ -175,6 +176,10 @@ export function getBidTerms(id: string, options: RequestOptions = {}): Promise<T
 
 export function placeBid(id: string, body: BidSubmission, options: RequestOptions = {}): Promise<PrivateBid> {
   return request<PrivateBid>(`/api/auctions/${encodeURIComponent(id)}/bids`, "POST", options, body);
+}
+
+export function getLiveLot(id: string, options: RequestOptions = {}): Promise<LotDetail> {
+  return request<LotDetail>(`/api/auctions/${encodeURIComponent(id)}/live`, "GET", options);
 }
 
 export function getBidPosition(id: string, options: RequestOptions = {}): Promise<PrivateBid> {

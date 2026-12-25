@@ -34,10 +34,15 @@ class Results(BaseModel):
 
 
 async def read(
-    session: AsyncSession, viewer: Principal | None, ids: list[object]
+    session: AsyncSession,
+    viewer: Principal | None,
+    ids: list[object],
+    *,
+    now: datetime | None = None,
 ) -> list[CatalogLot]:
     if not ids:
         return []
+    now = now or await db_now(session)
     a, listing, p = auctions.c, listings.c, listing_photos.c
     photo = (
         select(p.public_key)
@@ -86,7 +91,7 @@ async def read(
                 & listing.seller_id.is_not_distinct_from(member)
                 & (a.bid_count == 0)
                 & a.status.in_(("scheduled", "live"))
-                & (a.ends_at > await db_now(session))
+                & (a.ends_at > now)
             ).label("can_manage"),
             photo.label("photo"),
             watching.label("watching"),
@@ -94,7 +99,7 @@ async def read(
                 eligible
                 & listing.seller_id.is_distinct_from(member)
                 & (a.status == "live")
-                & (a.ends_at > await db_now(session))
+                & (a.ends_at > now)
             ).label("can_bid"),
         )
         .join_from(auctions, listings)

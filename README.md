@@ -25,6 +25,28 @@ On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche
 
 **Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. Receipts begin with newly accepted bids. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
 
+### Follow an open lot
+
+Run `lot=$(cd api && uv run python -m app.fixtures.live porsche)` after the local seed. Open `$APP_HOST/lots/$lot` in separate browsers as the watcher, the confirmed member and a visitor. Have the confirmed member bid 131000. Both bidders see $129,025 and 48 bids, with Outbid for the watcher and Leading for the member. Take one browser offline and reconnect to see it catch up.
+
+Run `(cd api && uv run python -m app.fixtures.live cutoff "$lot")`. After two seconds the lot shows the pending result. Run `(cd api && uv run python -m app.fixtures.live sold "$lot")` to show the recorded outcome. Use `empty` and `unsold` for the no-bid example. These local commands simulate stored results without settlement or mail.
+
+Allow WebSocket upgrades on the API host at `/ws/auctions/{id}`. Production uses WSS with the exact HTTPS `APP_HOST` origin. Each API process needs one persistent PostgreSQL connection for LISTEN in addition to its query pool.
+
+For the one-minute k6 proof, use a fresh isolated local database and two API processes sharing it. Start one on `$API_PORT` and the other one port higher, using `uv run uvicorn app.main:app --port "$API_PORT" --ws-per-message-deflate false --no-access-log` from `api/` with the respective port. Run the following from the root with k6 installed. The temporary file contains local sessions for 200 accounts. The default load is 1,000 viewers and 50 bids per second. The checks include public updates, sampled private positions and the final stored count.
+
+```sh
+(
+  set -e
+  export LIVE_FIXTURE="$(mktemp)"
+  trap 'unlink "$LIVE_FIXTURE"' EXIT
+  (cd api && uv run python -m app.fixtures.live load) > "$LIVE_FIXTURE"
+  API_HOST="$API_HOST,http://127.0.0.1:$((API_PORT + 1))" k6 run load/close-live.js
+)
+```
+
+### More local examples
+
 To manage sample listings, run `(cd api && uv run python -m app.fixtures.seller_management)` after seeding. Sign in as `catalog-confirmed@lotline.test` and open **Seller listings** for the Leica with accepted bids. Publish two scheduled lots through **Sell**, edit one to **Start now**, then cancel it and open the same public link.
 
 For the search proof use an isolated fresh local database with the API running. Run `(cd api && uv run python -m app.seed --load-test)` to bring the total to 100,000 listings, then `k6 run -e API_HOST="$API_HOST" load/search.js` with k6 installed. The script checks 100 responses and a one-second p95. Production refuses both seed modes.
