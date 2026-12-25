@@ -62,6 +62,11 @@ async def test_permissions(database, order, create_account):
         assert (await b.get(public)).json()["title"] == "Lamp"
         draft = (await a.post("/api/listings", json=VALID)).raise_for_status().json()
         draft_url = "/api/listings/" + draft["id"]
+        from load.snapshot import draft_state
+
+        saved = await draft_state(database, draft["id"], owner)
+        assert saved["revision"] == draft["revision"]
+        assert saved["title"] == VALID["title"]
         for method, url, body in [
             ("GET", private, None),
             ("DELETE", private, None),
@@ -104,6 +109,7 @@ async def test_permissions(database, order, create_account):
         ] == before
         assert (await b.get(public)).json()["title"] == "Lamp"
         assert (await b.get("/api/auctions/" + draft["id"])).status_code == 404
+        assert await draft_state(database, draft["id"], owner) == saved
 
 
 async def test_index(database):
@@ -146,6 +152,7 @@ async def test_rush(database, create_account, sale, monkeypatch):
     # Observe the unchanged concurrent requests and compare receipts individually.
     responses = Counter()
     setup = Counter()
+    setup_ms = []
     accepted = []
     request = httpx.AsyncClient.request
 
@@ -159,6 +166,7 @@ async def test_rush(database, create_account, sale, monkeypatch):
                 )
         if url.endswith("/csrf"):
             setup[result.status_code] += 1
+            setup_ms.append(result.elapsed.total_seconds() * 1000)
         return result
 
     monkeypatch.setattr(httpx.AsyncClient, "request", record)
@@ -176,6 +184,8 @@ async def test_rush(database, create_account, sale, monkeypatch):
         print(
             "CSRF",
             dict(setup),
+            "max ms",
+            round(max(setup_ms, default=0), 2),
             "submissions",
             dict(responses),
             "durable",
@@ -185,6 +195,49 @@ async def test_rush(database, create_account, sale, monkeypatch):
         )
     assert setup == {200: 50} and sum(responses.values()) == 200
     assert sorted(stored) == sorted(accepted)
+
+    from load.settle import settle_rush
+
+    key = sale[0]
+    async with database.connect() as c:
+        best = (
+            await c.execute(
+                select(db.bids, db.receipts.c.code, db.receipts.c.user_id)
+                .join(db.receipts)
+                .where(db.bids.c.auction_id == key)
+                .order_by(db.bids.c.maximum_cents.desc(), db.bids.c.sequence)
+                .limit(1)
+            )
+        ).one()
+        end = await c.scalar(
+            select(db.auctions.c.ends_at).where(db.auctions.c.id == key)
+        )
+    assert (best.code, best.maximum_cents) in accepted
+    await settle_rush(database, key)
+    async with database.connect() as c:
+        result = (
+            await c.execute(
+                select(db.auctions, db.orders.c.buyer_id, db.orders.c.final_price_cents)
+                .join(db.orders)
+                .where(db.auctions.c.id == key)
+            )
+        ).one()
+        assert (
+            result.ends_at == end and 0 <= (result.closed_at - end).total_seconds() <= 1
+        )
+        assert (
+            result.leader_number == best.bidder_number
+            and result.buyer_id == best.user_id
+        )
+    async with client_for(database, Settings.load()) as visitor:
+        lot = (await visitor.get(f"/api/auctions/{key}")).raise_for_status().json()
+        assert lot["status"] == result.status == "sold"
+        assert lot["winner_number"] == best.bidder_number
+        assert lot["current_price_cents"] == result.final_price_cents
+        assert lot["bid_count"] == len(accepted)
+        print(
+            "settled winner", lot["winner_number"], "cents", lot["current_price_cents"]
+        )
 
 
 @pytest.mark.parametrize("maximum", [99999999, 100000000])
@@ -249,3 +302,70 @@ async def test_search(database, create_account):
             assert [x["id"] for x in result["lots"]] == (
                 [str(newer), str(older)] if term == "Flintlock" else [str(newer)]
             )
+
+
+@pytest.mark.parametrize("table", [db.receipts, db.orders], ids=["receipts", "orders"])
+async def test_recovery_detects_loss_or_edit(database, order, table):
+    from load.snapshot import recovery_state
+
+    async with database.connect() as c:
+        before = await recovery_state(c)
+        if table is db.orders:
+            target = table.c.id == order[0].id
+            change = {"status": "unpaid"}
+        else:
+            target = table.c.user_id == order[0].buyer_id
+            change = {"code": "1-123456789abc"}
+        assert before[table.name] > 0
+        await c.execute(table.update().where(target).values(**change))
+        edited = await recovery_state(c)
+        assert edited[table.name] == before[table.name]
+        assert edited["digest"] != before["digest"]
+        await c.execute(table.delete().where(target))
+        missing = await recovery_state(c)
+        assert missing[table.name] == before[table.name] - 1
+        assert missing["digest"] != before["digest"]
+        # The connection rolls back both changes on exit.
+
+
+def test_live_workload_diagnostics():
+    from load.reconcile import workload
+
+    rows = [[200, 100000 + n * 5000, str(n), n % 2, False] for n in range(3000)]
+    assert workload(rows) == {
+        "per_replica": [1500, 1500],
+        "missing": 0,
+        "unexpected": 0,
+        "minimum_refusals": 0,
+    }
+    rows[1] = rows[0]
+    rows[2] = [422, 110000, None, 0, True]
+    stats = workload(rows)
+    assert stats["missing"] == stats["unexpected"] == stats["minimum_refusals"] == 1
+    assert stats["per_replica"] == [1501, 1499]
+
+
+def test_switch_uses_one_address_across_releases():
+    from contextlib import ExitStack
+    from socket import create_connection, create_server
+
+    from app.settings import setting
+    from load.handoff import traffic
+
+    port = int(setting("WEB_PORT"))
+    with ExitStack() as stack:
+        servers = [
+            stack.enter_context(create_server(("127.0.0.1", port + i)))
+            for i in range(2)
+        ]
+        switch = stack.enter_context(traffic(port + 2, port))
+        for i in (0, 1, 0):
+            switch(port + i)
+            with create_connection(("127.0.0.1", port + 2), timeout=2) as client:
+                client.sendall(b"request")
+                servers[i].settimeout(2)
+                with servers[i].accept()[0] as origin:
+                    origin.settimeout(2)
+                    assert origin.recv(7) == b"request"
+                    origin.sendall(b"reply")
+                    assert client.recv(5) == b"reply"
