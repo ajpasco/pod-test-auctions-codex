@@ -329,7 +329,7 @@ async def test_setup_hooks_and_actual_database_revision(database):
         )
         assert (
             await conn.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0004_publication_retry"
+            == "0005_payment_event_order"
         )
 
 
@@ -438,7 +438,7 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
         )
         assert (
             actual_database_and_revision
-            == f"{database_name}_dev|0004_publication_retry"
+            == f"{database_name}_dev|0005_payment_event_order"
         )
     finally:
         compose("down", "--volumes", "--remove-orphans")

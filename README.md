@@ -19,6 +19,12 @@ Setup configures the repository hooks, installs from both lockfiles, starts this
 
 Open `$APP_HOST/browse` after seeding. Search for Leica, or select Cameras and enter 2600 as the maximum to find the Hasselblad. Switch to Scheduled for the teak chair or Closed for the Technics. Compare the visitor view with `catalog-unconfirmed@lotline.test` and `catalog-confirmed@lotline.test` using the local passphrase `local-lotline-passphrase`. Rerun the seed to refresh the example deadlines. Sign in as `watcher@lotline.test` with the same passphrase to open Watchlist with the Hasselblad already saved. Use the heart to remove it or save another lot from Browse or its detail page. Reseeding preserves your changes.
 
+### Delete a sample account
+
+After seeding, run `(cd api && uv run python -m app.fixtures.deletion)` and start the worker with the apps. Use the local passphrase above and open **Account → Delete account**. Try `delete-clear@lotline.test` for immediate sign-out or `delete-last@lotline.test` to cancel a single scheduled listing and see automatic sign-out.
+
+Use `delete-pending@lotline.test` to review five obligations. Follow **View listings**, cancel the scheduled chair, track the sealed Leica snapshot, then return to Settings to open both orders and try buyer checkout. The imported Leica history is for tracking only. It has no private maxima for settlement.
+
 ### Choose auction emails
 
 On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in one hour** starts off for this sample member. Turn it on, save, then watch another live lot with under an hour left. With the worker running, check the local inbox using `(cd api && uv run python -m app.seed --mail)`. Follow the reminder link to the lot. Bidding on the same lot won’t send a second reminder. Reseeding keeps saved preferences.
@@ -88,6 +94,22 @@ echo "$APP_HOST/lots/$lot"
 ```
 
 The local cutoff command moves only this example’s deadline forward for a quick walkthrough. The worker settles it using the two accepted bids. Sign in as `catalog-confirmed@lotline.test` to see Won at $129,025 and open the winning order. Use `close-runner@lotline.test` for Lost and `close-seller@lotline.test` for the seller’s emailed order link. All three use the local passphrase above. Inspect the local inbox with `(cd api && uv run python -m app.seed --mail)` after the mail sweep. Replace `porsche` with `empty` to close a chair without bids. Stop the worker before cutoff to see the pending result, then restart it to record the outcome.
+
+### Try hosted checkout
+
+From the Porsche sale above, choose **View winning order** and **Continue to test checkout**. Development and tests use a separate page on the local API origin. Use only the sample details. Choose **Cancel and return**, reopen the same order, try an expired date such as `01 / 20`, then correct the month and year and retry. The order stays pending until provider confirmation or expiry. The fixture submits no card values and moves no money. Sign in as the seller in another browser and choose **View seller order** on the sold lot to check the closing price and deadline.
+
+After submitting, run `(cd api && uv run python -m app.fixtures.payment_outcomes expire "$lot")` to simulate the deadline. Open the printed buyer profile and check the unpaid total. Follow the seller’s Unpaid link from the local inbox. Run `(cd api && uv run python -m app.fixtures.payment_outcomes confirm "$lot")` to deliver a signed local success dated two minutes before the deadline. Reopen the same link to see Paid, the confirmation and arrival times, fee and seller amount. Reload the profile to see the corrected total. For an ordinary on-time example, run only the confirmation command after submitting a fresh order.
+
+Configure the Stripe test webhook on `API_HOST` at `/api/stripe/events` for `payment_intent.succeeded`, using the endpoint’s `STRIPE_WEBHOOK_SECRET`. Production uses Stripe hosted Checkout with the configured test key. The $1,000,000 ceiling and confirmation timing still need the separate Stripe test-mode proofs before launch.
+
+### Rate both parties
+
+After the Porsche payment is confirmed, run `(cd api && uv run python -m app.fixtures.ratings)` to give the sample buyer and seller display names. Reopen the paid order as `catalog-confirmed@lotline.test` and choose **Rate seller**. Select stars and try “Bidder 16 is Dylan Santos”. Correct the private draft to “Condition matched the photos.” and submit. Open **View public profile** to see the new rating. As `close-seller@lotline.test`, choose **Rate buyer** on the same order. Try the identifying comment again and choose **Submit stars only**. Each rating is permanent. Use a fresh sale to repeat the walkthrough.
+
+### Remove an abusive rating
+
+After seeding, run `(cd api && uv run python -m app.fixtures.admin_ratings)` to create a local paid sale with a one-star comment. Open `/profiles/<profile>` using the printed profile ID. Sign in as `ADMIN_EMAIL` with the local passphrase and open **Admin → Ratings**. Search for the printed rating ID and choose **Review rating**. Check the exact comment and both accounts, then choose **Remove rating**. Find the same ID in the audit log and reload the public profile to check the new totals and comments.
 
 ### Remove a listing as an admin
 

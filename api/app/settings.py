@@ -73,6 +73,9 @@ class Settings:
     sentry_dsn: str | None = field(default=None, repr=False)
     worker_deployment_id: str | None = None
     mail_from: str | None = field(default=None, repr=False)
+    stripe_secret_key: str | None = field(default=None, repr=False)
+    stripe_webhook_secret: str = field(default="", repr=False)
+    api_host: str = "http://127.0.0.1:8000"
     postmark_token: str | None = field(default=None, repr=False)
 
     seal_key: bytes = field(default=bytes(32), repr=False)
@@ -145,6 +148,10 @@ class Settings:
                     production=False,
                 ),
                 read("CSRF_SECRET") or "local-development-csrf-key",
+                stripe_webhook_secret=(
+                    read("STRIPE_WEBHOOK_SECRET") or "local-payment-fixture"
+                ).strip(),
+                api_host=(read("API_HOST") or "http://127.0.0.1:8000").rstrip("/"),
                 seal_key=bytes.fromhex(read("SEAL_KEY") or "00" * 32),
                 worker_deployment_id=worker_deployment_id,
             )
@@ -166,7 +173,6 @@ class Settings:
             raise ConfigurationError("R2_BUCKET must be separate from R2_PUBLIC_BUCKET")
         required(read, "FINGERPRINT_REPO", r"[\w.-]+/[\w.-]+")
         app_host = web_url(required(read, "APP_HOST"), "APP_HOST", origin=True)
-        web_url(required(read, "API_HOST"), "API_HOST", origin=True)
         web_url(required(read, "R2_PUBLIC_BASE_URL"), "R2_PUBLIC_BASE_URL")
         return cls(
             environment,
@@ -179,6 +185,9 @@ class Settings:
             worker_deployment_id=worker_deployment_id,
             seal_key=bytes.fromhex(seal_key),
             mail_from=email(required(read, "MAIL_FROM"), "MAIL_FROM", production=True),
+            api_host=web_url(required(read, "API_HOST"), "API_HOST", origin=True),
+            stripe_webhook_secret=required(read, "STRIPE_WEBHOOK_SECRET"),
+            stripe_secret_key=required(read, "STRIPE_SECRET_KEY"),
             postmark_token=required(read, "POSTMARK_API_TOKEN"),
         )
 

@@ -1,10 +1,10 @@
 from typing import Never
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from app.dependencies import CurrentUser, DatabaseSession
-from app.payments.order_creation import read_order
+from app.dependencies import CurrentUser, DatabaseSession, settings_for
+from app.payments.orders import OrderView, view
 from app.routers._reserved import private, protected, refuse
 from app.routers.contracts import PrivateOrder
 
@@ -25,11 +25,10 @@ async def list_orders() -> Never:
 @router.get(
     "/orders/{id}",
     operation_id="getOrder",
-    response_model=PrivateOrder,
     responses=protected,
     dependencies=private,
 )
 async def get_order(
-    id: UUID, session: DatabaseSession, principal: CurrentUser
-) -> PrivateOrder:
-    return await read_order(session, principal.id, id)
+    request: Request, id: UUID, session: DatabaseSession, principal: CurrentUser
+) -> OrderView:
+    return await view(session, settings_for(request), principal.id, id)

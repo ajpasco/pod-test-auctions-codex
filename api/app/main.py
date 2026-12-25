@@ -192,6 +192,19 @@ def create_app(
             detail = INVALID_INVITE_EMAIL
         elif endpoint is admin_listings.remove_admin_listing:
             detail = admin_listings.INVALID_REASON
+        elif endpoint is ratings.rate_party:
+            prompts = {
+                "stars": "Choose 1–5 stars.",
+                "comment": "Enter up to 500 characters.",
+            }
+            fields = {e["loc"][-1] for e in _error.errors() if e["loc"]}
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "detail": {k: v for k, v in prompts.items() if k in fields}
+                    or prompts
+                },
+            )
         return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.get("/healthz", operation_id="apiHealth", responses={503: {"model": Health}})
