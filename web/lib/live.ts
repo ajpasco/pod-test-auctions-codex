@@ -45,12 +45,9 @@ export function followLot(
   const id = initial.lot.id;
   let view = initial;
   let now = lotClock(initial.lot.as_of);
-  let backoff = 250;
-  let retry: number | undefined;
   let boundary: number | undefined;
   let disposed = false;
-  let stop = () => {};
-  let refresh = () => {};
+  let updates: ReturnType<typeof followUpdates> | undefined;
 
   function update(lot: LotDetail, terms: Terms | null) {
     if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
@@ -63,15 +60,89 @@ export function followLot(
     render(view);
     clearTimeout(boundary);
     if (!open(lot)) {
-      stop();
+      updates?.stop();
       return;
     }
     const scheduled = lot.status === "scheduled";
     const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
     if (!pending && (!scheduled || target > Date.parse(lot.as_of))) {
-      boundary = window.setTimeout(() => refresh(), Math.max(0, target - now()));
+      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - now()));
     }
   }
+
+  async function readLot(signal: AbortSignal, full: boolean) {
+    // Bid terms carry this account's position, status and minimum from
+    // one database snapshot, including when the public values didn't move.
+    const [publicLot, terms] = await Promise.all([
+      full ? getLiveLot(id, { signal }) : null,
+      bidder ? getBidTerms(id, { signal }) : null,
+    ]);
+    if (signal.aborted) return false;
+    const lot = publicLot ?? view.lot;
+    // Never pair a newer public count with an older private position.
+    if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
+      return false;
+    }
+    const current = terms
+      ? {
+          ...lot,
+          bid_count: terms.bid_count,
+          current_price_cents: terms.current_price_cents,
+          ends_at: terms.ends_at,
+          starts_at: terms.starts_at,
+          title: terms.title,
+          status: terms.status,
+        }
+      : lot;
+    if (current.bid_count < view.lot.bid_count) return false;
+    update(current, terms);
+    return true;
+  }
+
+  function interrupted(error?: unknown) {
+    if (error instanceof ApiError && [401, 403].includes(error.status)) {
+      bidder = false;
+      view = { ...view, terms: null };
+    }
+    view = { ...view, reconnecting: true };
+    render(view);
+  }
+
+  if (open(view.lot)) {
+    updates = followUpdates(apiHost, id, readLot, interrupted, {
+      isBidder: () => bidder,
+      lot: () => view.lot,
+      update: (lot) => update(lot, null),
+    });
+    // Keep the cutoff active even while the first handshake is pending.
+    window.queueMicrotask(() => {
+      if (view === initial && !disposed) update(view.lot, view.terms);
+    });
+  }
+  return () => {
+    disposed = true;
+    updates?.stop();
+    clearTimeout(boundary);
+  };
+}
+
+// A subscription owns its pending read, backoff and cancellation. Both
+// detail and My bids must re-read private state even on identical frames.
+export function followUpdates(
+  apiHost: string,
+  id: string,
+  readCurrent: (signal: AbortSignal, full: boolean) => Promise<boolean>,
+  interrupted: (error?: unknown) => void,
+  detail?: {
+    isBidder: () => boolean;
+    lot: () => LotDetail;
+    update: (lot: LotDetail) => void;
+  },
+) {
+  let backoff = 250;
+  let retry: number | undefined;
+  let stop = () => {};
+  let refresh = () => {};
 
   function connect() {
     const socket = new WebSocket(
@@ -94,11 +165,10 @@ export function followLot(
       clearTimeout(timeout);
       socket.close();
     };
-    function interrupt() {
+    function interrupt(error?: unknown) {
       if (signal.aborted) return;
       stop();
-      view = { ...view, reconnecting: true };
-      render(view);
+      interrupted(error);
       retry = window.setTimeout(connect, Math.random() * backoff);
       backoff = Math.min(5000, backoff * 2);
     }
@@ -122,42 +192,17 @@ export function followLot(
       const full = needLot;
       needLot = false;
       try {
-        // Bid terms carry this account's position, status and minimum from
-        // one database snapshot, including when the public values didn't move.
-        const [publicLot, terms] = await Promise.all([
-          full ? getLiveLot(id, { signal }) : null,
-          bidder ? getBidTerms(id, { signal }) : null,
-        ]);
+        const current = await readCurrent(signal, full);
         if (signal.aborted) return;
-        const lot = publicLot ?? view.lot;
-        // Never pair a newer public count with an older private position.
-        if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
+        if (!current) {
           request(true);
           return;
         }
-        const current = terms
-          ? {
-              ...lot,
-              bid_count: terms.bid_count,
-              current_price_cents: terms.current_price_cents,
-              ends_at: terms.ends_at,
-              starts_at: terms.starts_at,
-              title: terms.title,
-              status: terms.status,
-            }
-          : lot;
-        if (current.bid_count < view.lot.bid_count) return;
         clearTimeout(timeout);
         first = false;
         backoff = 250;
-        update(current, terms);
       } catch (error) {
-        if (signal.aborted) return;
-        if (error instanceof ApiError && [401, 403].includes(error.status)) {
-          bidder = false;
-          view = { ...view, terms: null };
-        }
-        interrupt();
+        interrupt(error);
       } finally {
         reading = false;
         if (pending && !signal.aborted) request(false);
@@ -173,30 +218,27 @@ export function followLot(
       const frame: Snapshot = JSON.parse(event.data);
       // A close, cancellation, activation or listing edit may leave the
       // count untouched. Read status even for an identical message.
+      const bidder = detail?.isBidder() ?? true;
+      const lot = detail?.lot();
       const full =
         !last ||
         last.bid_count === frame.bid_count ||
-        view.lot.status === "scheduled";
+        lot?.status === "scheduled";
       last = frame;
       if (bidder || full || first || reading || pending) {
         request(full || !bidder);
-      } else if (frame.bid_count >= view.lot.bid_count) {
-        update({ ...view.lot, ...frame }, null);
+      } else if (lot && frame.bid_count >= lot.bid_count) {
+        detail?.update({ ...lot, ...frame });
       }
     };
   }
 
-  if (open(view.lot)) {
-    connect();
-    // Keep the cutoff active even while the first handshake is pending.
-    window.queueMicrotask(() => {
-      if (view === initial && !disposed) update(view.lot, view.terms);
-    });
-  }
-  return () => {
-    disposed = true;
-    stop();
-    clearTimeout(boundary);
-    clearTimeout(retry);
+  connect();
+  return {
+    refresh: () => refresh(),
+    stop: () => {
+      stop();
+      clearTimeout(retry);
+    },
   };
 }

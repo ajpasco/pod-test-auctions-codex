@@ -91,6 +91,7 @@ async function request<T>(path: string, method: string, options: RequestOptions,
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
+export type BidPosition = { "auction_id": string; "position": string; "title": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
 export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type CheckoutLink = { "url": string; };
@@ -242,8 +243,8 @@ export function publishListing(id: string, body: PublishRequest, options: Reques
   return request<Published>(`/api/listings/${encodeURIComponent(id)}/publish`, "POST", options, body);
 }
 
-export function listMyBids(options: RequestOptions = {}): Promise<Array<PrivateBid>> {
-  return request<Array<PrivateBid>>(`/api/my-bids`, "GET", options);
+export function listMyBids(options: RequestOptions = {}): Promise<Array<BidPosition>> {
+  return request<Array<BidPosition>>(`/api/my-bids`, "GET", options);
 }
 
 export function listNotifications(options: RequestOptions = {}): Promise<Array<Resource>> {

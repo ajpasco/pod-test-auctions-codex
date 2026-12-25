@@ -25,6 +25,10 @@ On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche
 
 **Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. Receipts begin with newly accepted bids. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
 
+### Follow your bids
+
+Run `(cd api && uv run python -m app.fixtures.my_bids)` after seeding. Sign in as `positions@lotline.test` with the local passphrase and open **My bids** to see two live and two finished auctions. From a second browser, bid $200 on the Walnut Writing Desk as `rival@lotline.test` and watch the first browser update. Use `no-bids@lotline.test` for the empty view and `tracking@lotline.test` to follow the camera while deletion is pending. Rerunning the fixture keeps accepted bids and outcomes.
+
 ### Follow an open lot
 
 Run `lot=$(cd api && uv run python -m app.fixtures.live porsche)` after the local seed. Open `$APP_HOST/lots/$lot` in separate browsers as the watcher, the confirmed member and a visitor. Have the confirmed member bid 131000. Both bidders see $129,025 and 48 bids, with Outbid for the watcher and Leading for the member. Take one browser offline and reconnect to see it catch up.
