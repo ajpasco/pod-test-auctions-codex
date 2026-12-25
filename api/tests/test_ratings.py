@@ -227,3 +227,60 @@ async def test_latest_twenty(database, paid):
     assert data["rating_count"] == 24
     assert data["rating_average"] == pytest.approx((23 * 4 + 2) / 24)
     assert data["comments"] == ["Newest", *(f"Comment {n}" for n in range(21, 2, -1))]
+
+
+@pytest.fixture
+async def camera_listing(database, sale):
+    lot, _, _ = sale
+    async with database.begin() as conn:
+        await conn.execute(
+            db.listings.update()
+            .where(db.listings.c.id == lot)
+            .values(title="Leica M6 with 35 mm lens")
+        )
+
+
+@pytest.mark.parametrize(
+    ("draft", "correction"),
+    [
+        ("Casey picked up the LEICA today.", "Easy to work with."),
+        ("Thanks for collecting the M6!", None),
+        ("Casey collected the ３５ this morning.", "Quick pickup."),
+    ],
+)
+async def test_private_title_reference(
+    database, camera_listing, paid, draft, correction
+):
+    row, _, seller = paid
+    before = await profile(database, row.buyer_id)
+    response = await rate(database, row, seller, stars=4, comment=draft)
+    assert response.status_code == 422
+    assert response.json() == {"detail": {"comment": PRIVATE}}
+    assert await profile(database, row.buyer_id) == before
+    async with database.connect() as conn:
+        assert (
+            await conn.scalar(
+                select(db.ratings.c.id).where(db.ratings.c.order_id == row.id)
+            )
+            is None
+        )
+
+    retry = await rate(database, row, seller, stars=4, comment=correction)
+    assert retry.status_code == 204
+    public = await profile(database, row.buyer_id)
+    assert public["rating_count"] == 1 and public["rating_average"] == 4
+    assert public["comments"] == ([correction] if correction else [])
+
+
+async def test_buyer_can_describe_item(database, camera_listing, paid):
+    row, buyer, _ = paid
+    for draft in (
+        "Bidder 16 is Casey",
+        "Receipt 48-abcdef123456",
+        "Leica M6 with 35 mm lens",
+    ):
+        response = await rate(database, row, buyer, stars=5, comment=draft)
+        assert response.status_code == 422 and PRIVATE in response.text
+    safe = "The Leica was in excellent condition."
+    assert (await rate(database, row, buyer, stars=5, comment=safe)).status_code == 204
+    assert (await profile(database, row.seller_id))["comments"] == [safe]
