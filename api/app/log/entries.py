@@ -33,7 +33,7 @@ async def opening(
 
 async def append_change(
     session: AsyncSession, auction: UUID, now: datetime, kind: str, **facts: object
-) -> None:
+) -> str:
     """Append under the caller's auction row lock."""
     c = log_entries.c
     last = (
@@ -54,6 +54,7 @@ async def append_change(
         occurred_at=instant(now),
         **facts,
     )
+    digest = fingerprint(previous, event)
     await session.execute(
         log_entries.insert().values(
             id=uuid4(),
@@ -63,6 +64,7 @@ async def append_change(
             occurred_at=now,
             payload=event,
             previous_fingerprint=previous,
-            fingerprint=fingerprint(previous, event),
+            fingerprint=digest,
         )
     )
+    return digest

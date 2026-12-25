@@ -10,6 +10,7 @@ from app.accounts.invites import (
     invitation_email,
     issue_invitation,
 )
+from app.accounts.quota import consume
 from app.db.features import admin_action_private, admin_actions, notifications, users
 from app.notify.outbox import invite_event_key
 from app.settings import Settings
@@ -66,16 +67,7 @@ async def send_invitation(
     if replay is not None:
         return InviteFailure.CANCELLED if replay.cancelled_at is not None else None
 
-    count = await conn.scalar(
-        select(func.count())
-        .select_from(admin_actions.join(admin_action_private))
-        .where(
-            admin_action_private.c.actor_id == actor,
-            admin_actions.c.action == INVITE_ACTION,
-            admin_actions.c.created_at > func.clock_timestamp() - INVITE_WINDOW,
-        )
-    )
-    if count is not None and count >= INVITE_LIMIT:
+    if not await consume(session, actor, INVITE_ACTION, INVITE_WINDOW, INVITE_LIMIT):
         return InviteFailure.LIMIT_REACHED
 
     notice = await issue_invitation(conn, settings, actor, recipient, event_key)

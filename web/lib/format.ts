@@ -31,3 +31,20 @@ export function localDateInput(instant: string): string {
   const date = new Date(instant);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+
+export function usdInput(cents: number) {
+  return (cents / 100).toFixed(2);
+}
+
+export function parseUsd(value: string) {
+  if (!/^(?:[0-9]+(?:\.[0-9]{0,2})?|\.[0-9]{1,2})$/.test(value)) return null;
+  const [whole, fraction = ""] = value.split(".");
+  return Number(whole + fraction.padEnd(2, "0"));
+}
+
+export function formatDeadline(instant: string, timeZone?: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    second: "2-digit", timeZone, timeZoneName: "short",
+  }).format(new Date(instant));
+}
