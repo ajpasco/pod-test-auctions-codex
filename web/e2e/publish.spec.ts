@@ -42,7 +42,7 @@ for (const scheduled of [false,true]) {
     const upload=page.waitForResponse(r=>r.request().method()==="PUT");
     await preview.click();
     expect((await upload).ok()).toBeTruthy();
-    expect(policy.split("; ").find(x=>x.startsWith("connect-src"))).toEqual("connect-src 'self' "+webSettings().apiHost+" "+webSettings().apiHost.replace(/^http/, "ws"));
+    expect(policy.split("; ").find(x=>x.startsWith("connect-src"))).toEqual("connect-src 'self' "+webSettings().apiHost);
     const edit=page.getByRole("button",{name:"Edit listing"});
     await expect(edit).toBeVisible({timeout:10000});
     await edit.click();
