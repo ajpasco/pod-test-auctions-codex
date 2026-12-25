@@ -44,7 +44,7 @@ test("Porsche cutoff, delayed confirmation and authorized result links", async (
       await expect(tab.locator("#bid")).toHaveCount(0);
     }
     release();
-    await expect(page.getByRole("alert")).toHaveText("This auction has ended.");
+    await expect(page.locator("main").getByRole("alert")).toHaveText("This auction has ended.");
     await expect(page.locator("main")).not.toContainText(/receipt/i);
     const result = page.getByRole("link", { name: "View public result" });
     await result.focus();
