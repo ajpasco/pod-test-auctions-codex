@@ -1,3 +1,4 @@
+import { BidForm } from "../../../../components/auction/bid-form";
 import Image from "next/image";
 import { WatchToggle } from "../../../../components/watch-toggle";
 import Link from "next/link";
@@ -7,9 +8,10 @@ import {
   Timing,
   LocalTime,
 } from "../../../../components/catalog/gallery";
-import { ApiError, getLot } from "../../../../lib/api";
+import { ApiError, getLot, getBidTerms } from "../../../../lib/api";
 import { formatCount, formatUsd } from "../../../../lib/format";
 import "../../../../components/catalog/catalog.css";
+import "./bidding.css";
 
 export default async function LotPage({
   params,
@@ -40,6 +42,14 @@ export default async function LotPage({
       </main>
     );
 
+  const terms =
+    lot.status === "live" &&
+    viewer.state === "member" &&
+    viewer.member.confirmed &&
+    !lot.is_owner &&
+    !viewer.member.is_admin
+      ? await getBidTerms(id, options).catch(() => null)
+      : null;
   const cancelled = lot.status === "cancelled";
   const live = lot.status === "live";
   const scheduled = lot.status === "scheduled";
@@ -57,6 +67,11 @@ export default async function LotPage({
     <main className="catalog detail stack">
       <header className="actions">
         <WatchToggle lot={lot} />
+        {terms && !terms.unavailable && (
+          <Link href="#bid" className="action">
+            Bid
+          </Link>
+        )}
         {typeof back === "string" && back.startsWith("/browse?") && (
           <Link className="action" href={back}>
             Back to results
@@ -67,7 +82,12 @@ export default async function LotPage({
         </Link>
       </header>
       {lot.images?.length && publicImageUrl ? (
-        <div className="stack">
+        <div
+          className="lot-images"
+          role="region"
+          aria-label="Lot photos"
+          tabIndex={0}
+        >
           {lot.images.map((key, i) => (
             <Image
               key={key}
@@ -88,61 +108,62 @@ export default async function LotPage({
         <span className="state">
           {lot.status} · Lot {lot.lot_number} · {lot.category}
         </span>
-        <h1>{lot.title}</h1>
-        <div>
-          {scheduled || cancelled
-            ? "Starting price"
-            : live
-              ? "Current price"
-              : "Closing price"}
-          <br />
-          <strong className="price">
-            {formatUsd(
-              scheduled || cancelled
-                ? lot.start_price_cents
-                : lot.current_price_cents,
-            )}
-          </strong>
-        </div>
-        {!cancelled && <Timing lot={lot} />}
-        {live && (
-          <p>
-            Ends <LocalTime instant={lot.ends_at} />
-          </p>
-        )}
-        <p>{formatCount(lot.bid_count)} accepted bids</p>
-        {cancelled ? (
-          <p>Cancelled · Bidding unavailable.</p>
-        ) : scheduled ? (
-          <p>Bidding opens at the scheduled start.</p>
-        ) : live ? (
-          bid ? (
-            <>
-              <Link className="action primary" href={bid}>
-                Bid
-              </Link>
-              {lot.can_bid && (
-                <label>
-                  Your maximum (USD)
-                  <input
-                    id="bid"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-describedby="bid-help"
-                  />
-                  <small id="bid-help">
-                    Bid submission is not available yet.
-                  </small>
-                </label>
-              )}
-            </>
-          ) : (
-            <p>Bidding unavailable.</p>
-          )
+        {!terms && <h1>{lot.title}</h1>}
+        {terms ? (
+          <BidForm lot={lot} initial={terms} />
         ) : (
-          <Link className="action primary" href={"/verify/lots/" + lot.id}>
-            Verify result
-          </Link>
+          <>
+            <div>
+              {scheduled || cancelled
+                ? "Starting price"
+                : live
+                  ? "Current price"
+                  : "Closing price"}
+              <br />
+              <strong className="price">
+                {formatUsd(
+                  scheduled || cancelled
+                    ? lot.start_price_cents
+                    : lot.current_price_cents,
+                )}
+              </strong>
+            </div>
+            {!cancelled && <Timing lot={lot} />}
+            {live && (
+              <p>
+                Ends <LocalTime instant={lot.ends_at} />
+              </p>
+            )}
+            <p>{formatCount(lot.bid_count)} accepted bids</p>
+            {cancelled ? (
+              <p>Cancelled · Bidding unavailable.</p>
+            ) : scheduled ? (
+              <p>Bidding opens at the scheduled start.</p>
+            ) : live ? (
+              lot.can_bid ? (
+                <p role="alert">That didn’t go through. Try again.</p>
+              ) : bid ? (
+                <Link className="action primary" href={bid}>
+                  Bid
+                </Link>
+              ) : (
+                <p>
+                  Bidding unavailable.{" "}
+                  {lot.is_owner
+                    ? "You can’t bid on your own lot."
+                    : viewer.state === "suspended"
+                      ? "Your account is suspended."
+                      : viewer.state === "member" && viewer.member.is_admin
+                        ? "Administrators cannot bid."
+                        : "Check the deadline or your account status."}
+                </p>
+              )
+            ) : (
+              <Link className="action primary" href={"/verify/lots/" + lot.id}>
+                Verify result
+              </Link>
+            )}
+          </>
         )}
       </section>
       <section className="stack">

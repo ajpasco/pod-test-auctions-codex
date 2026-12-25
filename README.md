@@ -19,6 +19,12 @@ Setup configures the repository hooks, installs from both lockfiles, starts this
 
 Open `$APP_HOST/browse` after seeding. Search for Leica, or select Cameras and enter 2600 as the maximum to find the Hasselblad. Switch to Scheduled for the teak chair or Closed for the Technics. Compare the visitor view with `catalog-unconfirmed@lotline.test` and `catalog-confirmed@lotline.test` using the local passphrase `local-lotline-passphrase`. Rerun the seed to refresh the example deadlines. Sign in as `watcher@lotline.test` with the same passphrase to open Watchlist with the Hasselblad already saved. Use the heart to remove it or save another lot from Browse or its detail page. Reseeding preserves your changes.
 
+### Try a proxy bid
+
+On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
+
+**Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. Receipts begin with newly accepted bids. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
+
 To manage sample listings, run `(cd api && uv run python -m app.fixtures.seller_management)` after seeding. Sign in as `catalog-confirmed@lotline.test` and open **Seller listings** for the Leica with accepted bids. Publish two scheduled lots through **Sell**, edit one to **Start now**, then cancel it and open the same public link.
 
 For the search proof use an isolated fresh local database with the API running. Run `(cd api && uv run python -m app.seed --load-test)` to bring the total to 100,000 listings, then `k6 run -e API_HOST="$API_HOST" load/search.js` with k6 installed. The script checks 100 responses and a one-second p95. Production refuses both seed modes.

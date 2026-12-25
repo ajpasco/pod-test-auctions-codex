@@ -5,6 +5,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.18,<2",
     "boto3>=1.43,<2",
+    "cryptography>=51.0.1",
     "email-validator>=2.3,<3",
     "fastapi[standard]==0.168.0",
     "httpx>=0.29,<1",

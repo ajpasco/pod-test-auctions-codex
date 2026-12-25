@@ -90,7 +90,8 @@ async def find_session(
     )
     # Serialize protected writes against suspension and recheck after a wait.
     if lock_user:
-        statement = statement.with_for_update(of=users)
+        # FOR NO KEY UPDATE lets outbid notifications reference a waiting bidder.
+        statement = statement.with_for_update(of=users, key_share=True)
     member = (await session.execute(statement)).one_or_none()
     if member is not None:
         return Principal(
