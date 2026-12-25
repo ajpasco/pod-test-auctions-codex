@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.auctions.eligibility import eligible
 from app.db import features as db
-from app.notify.outbox import ACCOUNT_TOKENS, OPTIONAL_KINDS, account_token, token_hash
+from app.notify.eligibility import recipient_email
+from app.notify.outbox import ACCOUNT_TOKENS, account_token, token_hash
 from app.notify.providers import Message
 from app.settings import ConfigurationError, Settings, email
 
@@ -33,11 +34,6 @@ ACCOUNT_MESSAGES = {
     ),
 }
 AUCTION_MESSAGES = {
-    "outbid": ("You’ve been outbid", "View the current lot."),
-    "ending": (
-        "One hour left",
-        "Follow the current price and closing time on the lot page.",
-    ),
     "listing_removed": (
         "Listing removed",
         "Listing removed by an administrator. View the public cancellation record.",
@@ -51,6 +47,7 @@ AUCTION_MESSAGES = {
         "The test payment window ended. Open the order for details.",
     ),
 }
+LIVE_KINDS = {"ending", "outbid"}
 CLOSE_KINDS = {"won", "sold", "lost", "unsold"}
 ORDER_KINDS = {"won", "sold", "payment_received", "unpaid"}
 
@@ -59,21 +56,9 @@ async def eligible_message(
     conn: AsyncConnection, settings: Settings, notice: Row[Any]
 ) -> Message | None:
     kind = notice.kind
-    member = (
-        await conn.execute(
-            select(db.users.c.email, db.users.c.confirmed_at).where(
-                db.users.c.id == notice.user_id, db.users.c.suspended_at.is_(None)
-            )
-        )
-    ).one_or_none()
-    if member is None or not member.email:
-        return None
-
-    recipient: str = member.email
+    invitation: str | None = None
     action = None
     if kind in ACCOUNT_MESSAGES:
-        if kind == "confirmation" and member.confirmed_at is not None:
-            return None
         token = account_token(settings, kind, notice.id)
         table = ACCOUNT_TOKENS[kind]
         is_invite = kind == "invite"
@@ -89,7 +74,7 @@ async def eligible_message(
         if address is None:
             return None
         if is_invite:
-            recipient = address
+            invitation = address
         path, subject, description = ACCOUNT_MESSAGES[kind]
         action = {
             "invite": "Accept invite",
@@ -98,19 +83,32 @@ async def eligible_message(
         }[kind]
         path = f"{path}?{urlencode({'token': token})}"
     else:
-        if notice.target_id is None or (
-            kind not in AUCTION_MESSAGES and kind not in CLOSE_KINDS
-        ):
+        if notice.target_id is None:
             return None
-        if kind in OPTIONAL_KINDS:
-            enabled = await conn.scalar(
-                select(db.preferences.c.enabled).where(
-                    db.preferences.c.user_id == notice.user_id,
-                    db.preferences.c.kind == kind,
+        if kind in LIVE_KINDS:
+            lot = (
+                await conn.execute(
+                    select(db.listings.c.title, db.auctions.c.lot_number)
+                    .select_from(db.auctions.join(db.listings))
+                    .where(db.auctions.c.id == notice.target_id)
                 )
-            )
-            if enabled is False:
+            ).one_or_none()
+            if lot is None:
                 return None
+            if kind == "ending":
+                subject = f"Ending within one hour · {lot.title}"
+                description = (
+                    "Follow the current price and closing time on the lot page."
+                )
+            else:
+                subject = "You’ve been outbid"
+                description = f"{lot.title} · Lot {lot.lot_number}"
+            action = "View auction"
+        elif kind in AUCTION_MESSAGES:
+            subject, description = AUCTION_MESSAGES[kind]
+        elif kind not in CLOSE_KINDS:
+            return None
+
         destination = await auction_path(conn, kind, notice.user_id, notice.target_id)
         if destination is None:
             return None
@@ -119,11 +117,17 @@ async def eligible_message(
             subject, description, action = await close_message(
                 conn, kind, notice.target_id
             )
-        else:
-            subject, description = AUCTION_MESSAGES[kind]
 
+    # Read access and preferences together after the last awaited event lookup.
+    member = await recipient_email(conn, notice.user_id, kind)
+    if not member:
+        return None
     try:
-        recipient = email(recipient, "mail recipient", production=settings.production)
+        recipient = email(
+            invitation if invitation is not None else member,
+            "mail recipient",
+            production=settings.production,
+        )
     except ConfigurationError:
         return None
     destination = f"{settings.app_host}{path}"
