@@ -31,6 +31,12 @@
 - Founder’s requested verification correction: “Checking the same receipt again from a live lot must keep its live context. Keep the closed example closed. Save the actual failed sealed Leica sample offline as a download with no maximums or salts.”
 - Founder’s requested publication correction: “After publishing the edited scheduled draft, show that same lot publicly with appropriate pre-bid seller edit and cancel actions.”
 
+### Marketplace batch QA
+
+Opus 5.6 for the founder directed in `msg_5d247d7e2175`, relayed in `msg_ff46ebfd237a`, to walk one complete path at both 390 and 1280 CSS pixels. Join, publish a listing with photos, find it in the catalog, watch it, edit it, cancel it and then suspend that member. Carry the same listing and seller through the path, and use the authorized account for each action. Record the two browser paths and full batch regression in the batch QA report.
+
+Allan's correction in `msg_bbc957934716`, relayed in `msg_f2a19444924e`, rates a defect that requires a restart or crash at exactly the wrong moment as medium at most. Rate it higher when a bid, payment or result would be lost or wrong, as the PRD requires those outcomes to survive restart.
+
 ## Users
 
 | User | What they want |
