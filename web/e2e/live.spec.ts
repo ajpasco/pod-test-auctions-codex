@@ -47,6 +47,7 @@ test("configured socket upgrades in Chromium and unrelated origins stay blocked"
   // Next links keep the original document's policy throughout navigation.
   await login(page, "watcher");
   await page.goto("/sell");
+  await page.evaluate(() => (document.body.dataset.policy = "upload"));
   await page.getByRole("link", { name: "Browse", exact: true }).click();
   const connected = page
     .waitForEvent("websocket", {
@@ -56,6 +57,7 @@ test("configured socket upgrades in Chromium and unrelated origins stay blocked"
     .then((s) => s.waitForEvent("framereceived", { timeout: 5000 }));
   await page.locator(`article a[href^="/lots/${id}"]`).first().click();
   const frame = await connected;
+  await expect(page.locator("body")).not.toHaveAttribute("data-policy", "upload");
   expect(Object.keys(JSON.parse(String(frame.payload))).sort()).toEqual([
     "bid_count",
     "current_price_cents",
@@ -217,4 +219,58 @@ test("missed unsold close is recovered without reloading", async ({ page }) => {
   await page.context().setOffline(false);
   await expect(page.locator("main")).toContainText(/unsold/i);
   await expect(page.locator("body")).toHaveAttribute("data-live-test", "kept");
+});
+
+test("entering Sell from Browse loads the upload document", async ({ page }) => {
+  await login(page, "watcher");
+  await page.evaluate(() => (document.body.dataset.policy = "auction"));
+  await page.getByRole("link", { name: "Sell", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Preview listing" })).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-policy", "auction");
+});
+
+test("a fast clock cannot cut off an eligible bid or a slow clock extend bidding", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await login(page, "watcher");
+  const observer = await browser.newPage({ baseURL });
+  try {
+    const id = fixture("empty");
+    const path = "/lots/" + id;
+    await page.clock.setFixedTime(Date.now() + 300_000);
+    await observer.clock.setFixedTime(Date.now() - 300_000);
+    const synced = page.waitForResponse("**/api/auctions/" + id + "/bid-terms");
+    await Promise.all([page.goto(path), observer.goto(path), synced]);
+    await expect(page.locator("main")).toContainText("Ending soon");
+    await page.locator("#bid").fill("125.00");
+    await page.getByRole("button", { name: "Review bid" }).click();
+    await page.getByRole("button", { name: "Confirm bid" }).click();
+    await expect(page.locator("main")).toContainText("Leading");
+    await page.getByRole("button", { name: "View updated lot" }).click();
+    await expect(page.locator("#bid")).toBeEnabled();
+
+    fixture("cutoff", id);
+    await Promise.all([page, observer].map(async (tab) => {
+      await expect(tab.locator("main")).toContainText(
+        "Bidding ended. Result pending.",
+        { timeout: 3000 },
+      );
+      await expect(tab.locator("#bid")).toHaveCount(0);
+      await expect(tab.getByRole("link", { name: "View public result" })).toBeVisible();
+    }));
+    const csrf = await page.request.get("/api/session/csrf");
+    const late = await page.request.post("/api/auctions/" + id + "/bids", {
+      headers: {
+        Origin: webSettings().appHost,
+        "X-CSRF-Token": (await csrf.json()).csrf_token,
+      },
+      data: { maximum_cents: 15000, client_token: crypto.randomUUID() },
+    });
+    expect(late.status()).toBe(410);
+    expect((await late.json()).detail).toBe("This auction has ended.");
+  } finally {
+    await observer.close();
+  }
 });
