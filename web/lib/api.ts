@@ -111,6 +111,7 @@ export type Join = { "display_name": string; "email": string; "password": string
 export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
+export type PreferenceUpdate = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
 export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
 export type Preview = { "draft": Draft; "images": Array<string>; "photo_ids": Array<string>; "price_cents": number; "revision": string; };
 export type PrivateBid = { "auction_id": string; "bid_count": number; "current_price_cents": number; "ends_at": string; "extended": boolean; "maximum_cents": number; "position": string; "receipt_code": string; };
@@ -343,7 +344,7 @@ export function getPreferences(options: RequestOptions = {}): Promise<Preference
   return request<Preferences>(`/api/settings/preferences`, "GET", options);
 }
 
-export function updatePreferences(body: Preferences, options: RequestOptions = {}): Promise<void> {
+export function updatePreferences(body: PreferenceUpdate, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/settings/preferences`, "PUT", options, body);
 }
 

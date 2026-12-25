@@ -16,6 +16,7 @@ from app.fixtures.admin_accounts import seed as seed_admin_accounts
 from app.fixtures.bidding import seed as seed_bidding
 from app.fixtures.catalog import seed as seed_catalog
 from app.fixtures.invites import FIXTURE_ISSUER, FIXTURE_RECIPIENT
+from app.fixtures.preferences import seed as seed_preferences
 from app.fixtures.watches import seed as seed_watches
 from app.settings import ConfigurationError, Settings
 
@@ -30,6 +31,7 @@ async def seed_local(
         raise ConfigurationError("ADMIN_EMAIL must differ from the sample reader")
     await seed_catalog(settings, database, load_test=load_test)
     await seed_watches(settings, database)
+    await seed_preferences(settings, database)
     await seed_bidding(settings, database)
     await seed_admin_accounts(settings, database)
     async with database.begin() as conn:

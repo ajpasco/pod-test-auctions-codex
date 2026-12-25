@@ -19,6 +19,10 @@ Setup configures the repository hooks, installs from both lockfiles, starts this
 
 Open `$APP_HOST/browse` after seeding. Search for Leica, or select Cameras and enter 2600 as the maximum to find the Hasselblad. Switch to Scheduled for the teak chair or Closed for the Technics. Compare the visitor view with `catalog-unconfirmed@lotline.test` and `catalog-confirmed@lotline.test` using the local passphrase `local-lotline-passphrase`. Rerun the seed to refresh the example deadlines. Sign in as `watcher@lotline.test` with the same passphrase to open Watchlist with the Hasselblad already saved. Use the heart to remove it or save another lot from Browse or its detail page. Reseeding preserves your changes.
 
+### Choose auction emails
+
+On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in one hour** starts off for this sample member. Turn it on, save, then watch another live lot with under an hour left. With the worker running, check the local inbox using `(cd api && uv run python -m app.seed --mail)`. Follow the reminder link to the lot. Bidding on the same lot won’t send a second reminder. Reseeding keeps saved preferences.
+
 ### Try a proxy bid
 
 On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
