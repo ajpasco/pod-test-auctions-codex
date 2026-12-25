@@ -14,3 +14,5 @@ The [STR-2 independent review](../.pod/reports/STR-2-review-20261224T052552Z.md)
 - Preserve a retryable record through an interruption between the alert decision and dispatch. Include the boundary and interruption in the regression. STR-27 retains the monitoring proof if no earlier story touches this path.
 
 [STR-27 independent QA](../.pod/reports/STR-27-qa-20261225T165851Z.md) reproduced an overdue claim that appeared only on the second sweep after a batch of 24 sends. Interrupting after the marker persisted but before reporting suppressed the retry.
+
+[STR-27 follow-up review](../.pod/reports/STR-27-review-20261225T174240Z.md) found that the scorecard still calls the underlying behavior unproved. Bring the two independent QA observations above into the scorecard and keep the operator alert confirmation open.
