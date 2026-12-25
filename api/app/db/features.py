@@ -338,6 +338,7 @@ payment_events = sa.Table(
     "payment_events",
     metadata,
     sa.Column("provider_event_id", sa.String(255), primary_key=True),
+    sa.Column("order_id", sa.ForeignKey("orders.id")),
     required("kind", sa.String(80)),
     sa.Column("provider_payment_id", sa.String(255), index=True),
     sa.Column("provider_session_id", sa.String(255)),

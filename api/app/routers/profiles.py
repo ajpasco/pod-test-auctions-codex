@@ -1,9 +1,10 @@
-from typing import Never
 from uuid import UUID
 
 from fastapi import APIRouter
 
-from app.routers._reserved import refuse, unavailable
+from app.dependencies import DatabaseSession
+from app.payments.expiry import profile
+from app.routers._reserved import unavailable
 from app.routers.contracts import PublicProfile
 
 router = APIRouter(prefix="/api", tags=["profiles"])
@@ -15,5 +16,5 @@ router = APIRouter(prefix="/api", tags=["profiles"])
     response_model=PublicProfile,
     responses=unavailable,
 )
-async def get_profile(id: UUID) -> Never:
-    refuse()
+async def get_profile(id: UUID, session: DatabaseSession) -> PublicProfile:
+    return await profile(session, id)

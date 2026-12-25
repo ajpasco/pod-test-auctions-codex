@@ -93,7 +93,9 @@ The local cutoff command moves only this example’s deadline forward for a quic
 
 From the Porsche sale above, choose **View winning order** and **Continue to test checkout**. Development and tests use a separate page on the local API origin. Use only the sample details. Choose **Cancel and return**, reopen the same order, try an expired date such as `01 / 20`, then correct the month and year and retry. The order stays pending until provider confirmation or expiry. The fixture submits no card values and moves no money. Sign in as the seller in another browser and choose **View seller order** on the sold lot to check the closing price and deadline.
 
-Production uses Stripe hosted Checkout with the configured test key. The $1,000,000 ceiling and confirmation timing still need the separate Stripe test-mode proofs before launch.
+After submitting, run `(cd api && uv run python -m app.fixtures.payment_outcomes expire "$lot")` to simulate the deadline. Open the printed buyer profile and check the unpaid total. Follow the seller’s Unpaid link from the local inbox. Run `(cd api && uv run python -m app.fixtures.payment_outcomes confirm "$lot")` to deliver a signed local success dated two minutes before the deadline. Reopen the same link to see Paid, the confirmation and arrival times, fee and seller amount. Reload the profile to see the corrected total. For an ordinary on-time example, run only the confirmation command after submitting a fresh order.
+
+Configure the Stripe test webhook on `API_HOST` at `/api/stripe/events` for `payment_intent.succeeded`, using the endpoint’s `STRIPE_WEBHOOK_SECRET`. Production uses Stripe hosted Checkout with the configured test key. The $1,000,000 ceiling and confirmation timing still need the separate Stripe test-mode proofs before launch.
 
 ### Remove a listing as an admin
 

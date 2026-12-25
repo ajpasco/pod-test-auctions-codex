@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getOrder, openCheckout, type OrderView } from "../../lib/api";
 import { formatUsd } from "../../lib/format";
 import { sessionDenied, watchBidSession } from "../../lib/live";
+import { OrderStatus } from "./order-status";
 import { LocalTime } from "../catalog/gallery";
 
 const failure = "That didn’t go through. Try again.";
@@ -30,7 +31,7 @@ export function OrderSummary({ initial, csrf, returned }: {
     // Schedule a fresh authorized read at the next server-provided boundary.
     const boundary = buyer && !canPay && !pending ? order.available_at : order.due_at;
     const remaining = Date.parse(boundary) - Date.parse(order.server_time);
-    const delay = pending ? Math.min(remaining, 5000) : remaining;
+    const delay = pending || !buyer ? Math.min(remaining, 5000) : remaining;
     const controller = new AbortController();
     let timer = window.setTimeout(refresh, Math.max(0, delay));
     async function refresh() {
@@ -70,8 +71,6 @@ export function OrderSummary({ initial, csrf, returned }: {
     }
   }
 
-  const status = expired ? "Payment window expired" : pending ? "Payment confirmation pending"
-    : due ? "Payment due" : order.status === "paid" ? "Paid" : "Unpaid";
   return (
     <>
       <h1>{buyer ? "Winning order" : "Seller order"}</h1>
@@ -79,11 +78,15 @@ export function OrderSummary({ initial, csrf, returned }: {
         <h2>{order.title}</h2>
         <strong className="price" style={{ fontSize: "2rem" }}>{formatUsd(order.final_price_cents)}</strong>
         <div className="stack" role="status">
-          <strong>{status}</strong>
-          <p>{buyer && due ? "Pay by" : "Payment deadline"} · <LocalTime instant={order.due_at} /></p>
-          {cancelled && <p>Checkout cancelled. Your order still needs payment.</p>}
-          {pending && <p>Waiting for confirmation from the payment provider.</p>}
-          {due && !pending && <p>{buyer ? "Test mode · No money moves." : "Waiting for the buyer’s test payment."}</p>}
+          {due ? (
+            <>
+              <strong>{pending ? "Payment confirmation pending" : "Payment due"}</strong>
+              <p>{buyer ? "Pay by" : "Payment deadline"} · <LocalTime instant={order.due_at} /></p>
+              {cancelled && <p>Checkout cancelled. Your order still needs payment.</p>}
+              {pending && <p>Waiting for confirmation from the payment provider.</p>}
+              {!pending && <p>{buyer ? "Test mode · No money moves." : "Waiting for the buyer’s test payment."}</p>}
+            </>
+          ) : <OrderStatus order={order} />}
           {checking && <p>Checking order…</p>}
         </div>
         {error && <p className="error" role="alert">{failure}</p>}

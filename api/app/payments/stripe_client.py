@@ -143,3 +143,15 @@ class StripeCheckout:
             attempt,
             await self.request("POST", f"/{attempt.provider_session_id}/expire"),
         )
+
+    async def payment_session(self, payment: str) -> dict[str, object]:
+        # PaymentIntent metadata identifies the order, not the Checkout attempt.
+        page = await self.request("GET", params={"payment_intent": payment})
+        items = page.get("data")
+        if (
+            not isinstance(items, list)
+            or len(items) != 1
+            or not isinstance(items[0], dict)
+        ):
+            raise ValueError("Missing payment session")
+        return items[0]

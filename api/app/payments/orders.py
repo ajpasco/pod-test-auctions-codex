@@ -7,7 +7,14 @@ from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auctions import clock
-from app.db.features import auctions, listings, orders
+from app.db.features import (
+    auctions,
+    listings,
+    orders,
+    payment_events,
+    settlements,
+    users,
+)
 from app.db.features import checkout_sessions as sessions
 from app.payments.order_creation import checkout_open
 from app.payments.stripe_client import Attempt, StripeCheckout
@@ -16,6 +23,12 @@ from app.settings import Settings
 
 
 class OrderView(PrivateOrder):
+    confirmed_at: datetime | None
+    received_at: datetime | None
+    reported_late: bool
+    fee_cents: int | None
+    seller_amount_cents: int | None
+    seller_name: str | None
     title: str
     buyer: bool
     pending: bool
@@ -100,11 +113,44 @@ async def view(
     now = (await clock.db_now(session)).astimezone(UTC)
     active = checkout_open(row["status"], row["available_at"], row["due_at"], now)
     buyer = row["buyer_id"] == user
+    paid = row["status"] == "paid"
+    arrival = (
+        await session.scalar(
+            select(payment_events.c.received_at)
+            .join(settlements)
+            .where(settlements.c.order_id == key)
+        )
+        if paid
+        else None
+    )
+    seller = (
+        await session.scalar(
+            select(users.c.display_name).where(
+                users.c.id == row["seller_id"], users.c.email.is_not(None)
+            )
+        )
+        if paid and buyer
+        else None
+    )
     return OrderView(
-        **row,
+        id=row["id"],
+        auction_id=row["auction_id"],
+        final_price_cents=row["final_price_cents"],
+        due_at=row["due_at"],
+        title=row["title"],
+        available_at=row["available_at"],
+        status="unpaid"
+        if row["status"] == "due" and now >= row["due_at"]
+        else row["status"],
+        seller_name=seller,
+        confirmed_at=row["paid_at"],
+        received_at=arrival,
+        reported_late=arrival is not None and arrival >= row["due_at"],
+        fee_cents=row["fee_cents"] if paid and not buyer else None,
+        seller_amount_cents=row["seller_amount_cents"] if paid and not buyer else None,
         buyer=buyer,
         pending=active and submitted,
-        expired=row["status"] == "due" and now >= row["due_at"],
+        expired=not paid and now >= row["due_at"],
         can_checkout=active and not submitted and buyer,
         server_time=now,
         provider_unavailable=unavailable,
