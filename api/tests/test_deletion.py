@@ -276,3 +276,77 @@ async def test_anonymous_publication_and_rating_survive_deletion(database, order
         assert (await client.get(base)).text == before
         assert str(row.buyer_id) not in profile.text
         assert (await client.get(f"/api/orders/{row.id}")).json()["rating"] is None
+
+
+async def test_erasure_scopes_moderation_to_linked_records(
+    database, sale, create_account
+):
+    from test_admin_cancellation import remove
+    from test_publication import lot
+
+    listing, other, _ = sale
+    member, raw = await create_account(admin=False)
+    actor, admin = await create_account(admin=True)
+    auction = uuid4()
+    other_name = f"May Fields {other.hex[:6]}"
+    async with database.begin() as conn:
+        # Published auctions have a different ID from the listing in the audit.
+        await conn.execute(
+            d.auctions.update().where(d.auctions.c.id == listing).values(id=auction)
+        )
+        for user, name in [(member, "May"), (other, other_name)]:
+            await conn.execute(
+                d.users.update().where(d.users.c.id == user).values(display_name=name)
+            )
+
+    owned = await lot(database, member)
+    neutral = await lot(database, member)
+    unrelated = await lot(database, other)
+    assert (await submit(database, auction, raw, 15000)).is_success
+    reasons = {
+        listing: "Bidder 1 is MAY",
+        owned: "Seller May supplied the image",
+        neutral: "Duplicate photograph",
+        unrelated: f"  {other_name} — check the May invoice.\nKeep original.  ",
+    }
+    for target, reason in reasons.items():
+        assert (await remove(database, admin, target, reason)).status_code == 204
+
+    async def audit():
+        async with database.connect() as conn:
+            actions = (
+                await conn.execute(
+                    select(d.admin_actions)
+                    .where(d.admin_actions.c.target_ref.in_(reasons))
+                    .order_by(d.admin_actions.c.id)
+                )
+            ).all()
+            private = dict(
+                (
+                    await conn.execute(
+                        select(
+                            d.admin_actions.c.target_ref,
+                            d.admin_action_private.c.reason,
+                        )
+                        .join(d.admin_action_private)
+                        .where(d.admin_action_private.c.actor_id == actor)
+                    )
+                ).all()
+            )
+            return actions, private
+
+    actions, saved = await audit()
+    assert len(actions) == len(reasons) and saved == reasons
+    public = {
+        key: await evidence(database, key)
+        for key in [auction, owned, neutral, unrelated]
+    }
+    assert (await status(database, raw, request=True))["state"] == "deleted"
+    expected = {**reasons, listing: None, owned: None}
+    for retry in (False, True):
+        if retry:
+            await jobs.sweep(database)
+        await revoked(database, raw)
+        assert await audit() == (actions, expected)
+        for key, before in public.items():
+            assert await evidence(database, key) == before
