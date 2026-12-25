@@ -27,10 +27,6 @@ class Hosted(BaseModel):
     payment_intent: str | None = None
 
 
-class Rejected(ValueError):
-    """Stripe definitively refused creation before opening a session."""
-
-
 class StripeCheckout:
     def __init__(self, settings: Settings):
         key = settings.stripe_secret_key
@@ -59,8 +55,6 @@ class StripeCheckout:
                 data=data,
                 params=params,
             )
-        if key and response.status_code in (400, 401, 402, 403):
-            raise Rejected
         response.raise_for_status()
         body = response.json()
         if not isinstance(body, dict):
@@ -76,6 +70,7 @@ class StripeCheckout:
                 attempt.provider_session_id and hosted.id != attempt.provider_session_id
             )
             or body.get("client_reference_id") != str(attempt.order_id)
+            or (hosted.status == "expired" and body.get("payment_status") != "unpaid")
             or body.get("currency") != "usd"
             or body.get("amount_total") != attempt.final_price_cents
             or body.get("expires_at") != int(attempt.expires_at.timestamp())
