@@ -1,11 +1,16 @@
+import asyncio
+from collections.abc import AsyncIterator
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.auctions import bidding
 from app.dependencies import (
     CurrentUser,
     DatabaseSession,
+    database_for,
     require_confirmed,
     settings_for,
 )
@@ -14,13 +19,30 @@ from app.routers.contracts import BidSubmission, PrivateBid
 
 router = APIRouter(prefix="/api", tags=["bids"])
 
+_bid_slots: WeakValueDictionary[tuple[AsyncEngine, UUID], asyncio.Semaphore] = (
+    WeakValueDictionary()
+)
+
+
+async def bid_slot(request: Request, id: UUID) -> AsyncIterator[None]:
+    # Queue before authentication checks out a connection. One bidder can
+    # prepare while another holds the lot lock. PostgreSQL still orders bids
+    # across replicas. Idle lots fall out of the weak map automatically.
+    slots = _bid_slots.setdefault((database_for(request), id), asyncio.Semaphore(2))
+    async with slots:
+        yield
+
 
 @router.post(
     "/auctions/{id}/bids",
     operation_id="placeBid",
     response_model=PrivateBid,
     responses=protected,
-    dependencies=[*member_write, Depends(require_confirmed)],
+    dependencies=[
+        Depends(bid_slot, scope="function"),
+        *member_write,
+        Depends(require_confirmed),
+    ],
 )
 async def place_bid(
     request: Request,
