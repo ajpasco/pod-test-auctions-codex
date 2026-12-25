@@ -4,17 +4,30 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import RowMapping, func, select, update
+from sqlalchemy import RowMapping, func, literal, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auctions.clock import db_now
-from app.db.features import auction_handoffs, auctions, listings, users
+from app.db.features import (
+    admin_action_private,
+    admin_actions,
+    auction_bidders,
+    auction_handoffs,
+    auctions,
+    bids,
+    deletion_handoffs,
+    listings,
+    notifications,
+    published_fingerprints,
+    users,
+)
 from app.db.features import listing_photos as photos
 from app.listings.drafts import START, Draft, owned, preview_revision, seller_lock
 from app.listings.photos import ERROR
 from app.listings.search import cents
 from app.log.encoding import instant
-from app.log.entries import append_change, opening
+from app.log.entries import ADMIN_REMOVAL, append_change, opening
 
 if TYPE_CHECKING:
     from app.listings.manage import Edit
@@ -223,11 +236,109 @@ async def edit(session: AsyncSession, user: UUID, id: UUID, body: Edit) -> None:
     await session.commit()
 
 
-async def cancel(session: AsyncSession, user: UUID, id: UUID) -> None:
-    _, now = await lock_open(session, user, id, editing=False)
-    await transition(session, id, status="cancelled", closed_at=now)
-    await append_change(session, id, now, "cancelled")
-    await session.execute(
-        auction_handoffs.insert().values(auction_id=id, kind="cancel")
+async def recheck_deletions(
+    session: AsyncSession, participants: set[UUID], recorded: datetime
+) -> None:
+    accounts = users.c
+    pending = (
+        select(accounts.id, accounts.deletion_requested_at, literal(recorded))
+        .where(
+            accounts.id.in_(participants), accounts.deletion_requested_at.is_not(None)
+        )
+        .order_by(accounts.id)
     )
+    await session.execute(
+        insert(deletion_handoffs)
+        .from_select(["user_id", "requested_at", "next_attempt_at"], pending)
+        .on_conflict_do_update(
+            index_elements=["user_id"], set_={"next_attempt_at": recorded}
+        )
+    )
+
+
+async def cancel(
+    session: AsyncSession, user: UUID, id: UUID, *, admin_reason: str | None = None
+) -> None:
+    """Seller actions address the auction. Admin actions address the listing."""
+    if admin_reason is None:
+        auction = id
+        _, now = await lock_open(session, user, auction, editing=False)
+        await append_change(session, auction, now, "cancelled")
+        participants = {user}
+    else:
+        from app.auctions.closing import guard_removal
+
+        actor = await session.scalar(
+            select(users.c.id)
+            .where(
+                users.c.id == user,
+                users.c.is_admin,
+                users.c.suspended_at.is_(None),
+                users.c.email.is_not(None),
+            )
+            .with_for_update(read=True)
+        )
+        lot, now = await guard_removal(session, id)
+        if not actor:
+            raise HTTPException(403, "Administrator access required")
+        if lot["status"] == "cancelled":
+            return
+        action = uuid4()
+        await session.execute(
+            admin_actions.insert().values(
+                id=action,
+                actor_ref=uuid4(),
+                target_ref=id,
+                action="remove_listing",
+                created_at=now,
+            )
+        )
+        await session.execute(
+            admin_action_private.insert().values(
+                action_id=action, actor_id=user, reason=admin_reason
+            )
+        )
+        auction = lot["id"]
+        digest = await append_change(
+            session, auction, now, "cancelled", message=ADMIN_REMOVAL
+        )
+        participants = set()
+        if lot["bid_count"]:
+            await session.execute(
+                published_fingerprints.insert().values(
+                    auction_id=auction, fingerprint=digest
+                )
+            )
+            bidder = auction_bidders.c
+            participants.update(
+                await session.scalars(
+                    select(bidder.user_id)
+                    .join_from(auction_bidders, bids)
+                    .where(bidder.auction_id == auction, bidder.user_id.is_not(None))
+                    .distinct()
+                )
+            )
+            if participants:
+                await session.execute(
+                    notifications.insert(),
+                    [
+                        dict(
+                            id=uuid4(),
+                            user_id=member,
+                            kind="listing_removed",
+                            event_key=str(auction),
+                            target_id=auction,
+                        )
+                        for member in participants
+                    ],
+                )
+        if lot["seller_id"]:
+            participants.add(lot["seller_id"])
+    await transition(
+        session, auction, status="cancelled", closed_at=now, leader_number=None
+    )
+    await session.execute(
+        auction_handoffs.insert().values(auction_id=auction, kind="cancel")
+    )
+    await recheck_deletions(session, participants, now)
     await session.commit()

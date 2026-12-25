@@ -77,6 +77,10 @@ echo "$APP_HOST/lots/$lot"
 
 The local cutoff command moves only this example’s deadline forward for a quick walkthrough. The worker settles it using the two accepted bids. Sign in as `catalog-confirmed@lotline.test` to see Won at $129,025 and open the winning order. Use `close-runner@lotline.test` for Lost and `close-seller@lotline.test` for the seller’s emailed order link. All three use the local passphrase above. Inspect the local inbox with `(cd api && uv run python -m app.seed --mail)` after the mail sweep. Replace `porsche` with `empty` to close a chair without bids. Stop the worker before cutoff to see the pending result, then restart it to record the outcome.
 
+### Remove a listing as an admin
+
+After seeding, run `(cd api && uv run python -m app.fixtures.admin_cancellation)`. Open the printed lot in a signed-out window. In another browser, sign in with `ADMIN_EMAIL` and the local passphrase. Go to **Admin → Listings**, search for the printed lot number and choose **Remove listing**. Enter a private reason and confirm. Compare **Admin → Audit log** with the signed-out cancellation record and check the printed receipt code. With the worker running, use `(cd api && uv run python -m app.seed --mail)` to find both bidders’ **Listing removed** messages.
+
 ### More local examples
 
 To manage sample listings, run `(cd api && uv run python -m app.fixtures.seller_management)` after seeding. Sign in as `catalog-confirmed@lotline.test` and open **Seller listings** for the Leica with accepted bids. Publish two scheduled lots through **Sell**, edit one to **Start now**, then cancel it and open the same public link.

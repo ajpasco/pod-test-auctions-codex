@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.features import auctions, listings, log_entries, published_fingerprints
+from app.log.entries import ADMIN_REMOVAL
 from app.routers.contracts import Publication, PublicEvidence
 from app.settings import setting
 
@@ -53,6 +54,8 @@ async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
             for key in fields
             if key in row.payload and isinstance(row.payload[key], (str, int))
         }
+        if row.kind == "cancelled" and row.payload.get("message") == ADMIN_REMOVAL:
+            entry["message"] = ADMIN_REMOVAL
         entry.update(
             previous_fingerprint=row.previous_fingerprint, fingerprint=row.fingerprint
         )

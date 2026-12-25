@@ -106,6 +106,8 @@ async def eligible_message(
             action = "View auction"
         elif kind in AUCTION_MESSAGES:
             subject, description = AUCTION_MESSAGES[kind]
+            if kind == "listing_removed":
+                action = "View cancellation"
         elif kind not in CLOSE_KINDS:
             return None
 

@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.features import log_entries
 from app.log.encoding import fingerprint, instant
 
+ADMIN_REMOVAL = "Listing removed by an administrator"
+
 
 async def opening(
     session: AsyncSession,

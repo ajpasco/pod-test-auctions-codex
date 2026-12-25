@@ -91,6 +91,7 @@ async function request<T>(path: string, method: string, options: RequestOptions,
 export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
+export type AdminListing = { "auction_id": string; "bid_count": number; "id": string; "lot_number": number; "status": string; "title": string; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidPosition = { "auction_id": string; "position": string; "title": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
@@ -110,7 +111,7 @@ export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unava
 export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
-export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type PreferenceUpdate = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
@@ -156,6 +157,10 @@ export function listAdminAudit(options: RequestOptions = {}): Promise<Array<Audi
 
 export function inviteMember(body: InviteSubmission, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/admin/invites`, "POST", options, body);
+}
+
+export function listAdminListings(query: { q?: string } = {}, options: RequestOptions = {}): Promise<Array<AdminListing>> {
+  return request<Array<AdminListing>>(withQuery(`/api/admin/listings`, query), "GET", options);
 }
 
 export function removeAdminListing(id: string, body: Removal, options: RequestOptions = {}): Promise<void> {

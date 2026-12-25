@@ -190,6 +190,8 @@ def create_app(
             detail = INVALID_CREDENTIALS
         elif endpoint is admin_invites.invite_member:
             detail = INVALID_INVITE_EMAIL
+        elif endpoint is admin_listings.remove_admin_listing:
+            detail = admin_listings.INVALID_REASON
         return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.get("/healthz", operation_id="apiHealth", responses={503: {"model": Health}})

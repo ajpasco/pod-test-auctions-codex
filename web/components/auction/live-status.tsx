@@ -146,7 +146,10 @@ export function LiveStatus({
               {formatCount(lot.bid_count)} accepted bids
             </p>
             {cancelled ? (
-              <p>Cancelled · Bidding unavailable.</p>
+              <>
+                <p>Cancelled · {lot.cancellation_message && lot.cancellation_message + ". "}Bidding unavailable.</p>
+                <Link className="action primary" href={result}>View cancellation</Link>
+              </>
             ) : scheduled ? (
               <p>Bidding opens at the scheduled start.</p>
             ) : lot.can_bid ? (
