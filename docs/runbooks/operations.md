@@ -4,7 +4,7 @@
 
 Monitor `/healthz` on both app origins. API readiness requires PostgreSQL and a worker heartbeat for the same build SHA and deployment ID at most 30 seconds old, with a new heartbeat expected every 10 seconds. Inspect health and JSON error metadata for the failing service and request ID. Target 99.5% monthly availability.
 
-`bin/deployed-commit` compares the built Git SHA reported by both `/version` routes. `bin/live-check` requires HTTP 200 from each health URL. Once closed logs ship, set `CLOSED_LOG_URL` to the public endpoint for the newest closed log, which returns 404 only when there are no closed logs. If that endpoint returns a log, the check runs the standalone verifier. `CLOSED_LOG_VERIFIER` can override the default `tools/verifier/verify.mjs` with a path to the verifier. During the baseline there are no closed logs. A release that adds them must configure the endpoint for the live check.
+`bin/deployed-commit` compares the built Git SHA reported by both `/version` routes. `bin/live-check` requires HTTP 200 from each health URL. Set `CLOSED_LOG_URL` to the public endpoint for the newest closed log, which returns 404 only when there are no closed logs. If that endpoint returns a log, the check runs the standalone verifier. `CLOSED_LOG_VERIFIER` can override the default `tools/verifier/verify.mjs` with a path to the verifier. Use a monitored feed or an operator-selected closed auction URL. Confirm the selected lot exists before treating a response as evidence. The newest-log smoke check cannot certify the complete inventory.
 
 ## Private backup and restore
 
@@ -17,7 +17,7 @@ PGSERVICEFILE="$RESTORE_PG_SERVICE_FILE" pg_restore --no-password --exit-on-erro
   --no-owner --no-privileges --dbname=service=lotline-restore database.dump
 ```
 
-Keep outbound mail, publication and payments disabled in that environment. Start the matching release, check health and verify every closed log once auctions are available. Record the backup key, elapsed recovery time and proof results. Reconcile completed account deletions before returning restored data to service.
+Keep outbound mail, publication and payments disabled in that environment. Start the matching release, check health and verify every closed log. Record the backup key, elapsed recovery time and proof results. Reconcile completed account deletions before returning restored data to service.
 
 ## Rollback
 
@@ -62,3 +62,11 @@ FROM published_fingerprints WHERE auction_id = '<auction UUID>';
 ```
 
 On `publication_failed`, check repository visibility, access, rate limits and service availability. Pending failures retry after one minute. A scheduler or database failure can also produce this alert with a request ID that has no matching row. Check worker health and queue connectivity. On `publication_conflict`, preserve both records and alert the founder. Compare the on-site JSON and recorded fingerprint with the repository file and its history. Never overwrite the file or edit the log. The worker rechecks conflicts hourly. After recovery, reload verification and compare the linked record with the download.
+
+## Evidence retained for recovery
+
+Take at least one private backup daily. Before launch and every month thereafter, retrieve the previous night's object and matching release, keys and media inventory. Record time, revision, size and digest. Block outbound network access to payment, publication and mail providers before starting restored processes. Reconcile erasures completed after the dump against the authoritative deletion record before anyone can access the restored data. Restore and compare private originals, staged images and public variants by digest. Check startup, health and seal access. Keep the restored environment isolated. The [local rehearsal](../../bin/restore) accepts only `--rehearse` with disposable test data.
+
+Use an authorized read-only snapshot to enumerate every terminal auction, including cancellations. Compare the IDs against the complete verifier output, without pagination limits. For each ID download `/api/auctions/<id>/log`, run `node tools/verifier/verify.mjs file.json`, compare status, winner and price to storage, and compare the fingerprint to the independent copy where required. A missing, unreadable or failing log holds release. Preserve the IDs, verification results and exceptions with the recovery duration. Keep raw data private.
+
+During a rolling change poll both health routes and a representative page, retain the old worker and measure consecutive heartbeats. Check a bid on both a connected and a reconnected client before draining. During rollback compare durable bid IDs, amounts, receipts, final results and orders before and after. Reconcile concurrent accepts separately. Never rewind the database. Record continuous availability and recovery duration. Calculate monthly uptime as healthy monitored time divided by total monitored time, target at least 99.5%. Investigate monitoring gaps. Repeat the [five-minute delivery check](launch.md#error-alert-delivery) after routing changes.

@@ -4,7 +4,7 @@ Lotline is an invite-only US auction site for collectors and independent sellers
 
 ## Local setup
 
-Install Git, Docker with Compose v2, a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
+Install Git, Docker with Compose v2.1.1 or later (the first release with `up --wait`, verified locally on v5.8.1), a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
 
 Run setup and seed from the repository root.
 
@@ -31,7 +31,7 @@ On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in o
 
 ### Try a proxy bid
 
-On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
+For the complete sale, use [the settlement walkthrough](#launch-proofs-and-complete-sample-histories). For live bidding only, on a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
 
 **Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. New bids generate receipts. The Leica also includes the original public bid snapshot. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
 
@@ -180,3 +180,20 @@ Run the API, worker and web app with the same local environment and sample seed.
 For production set `R2_ACCOUNT_ID` on the web server as well as the API and worker. Use the same private and public R2 bucket settings on both Python services. Configure private bucket CORS to allow only the exact `APP_HOST` origin for PUT and GET with Content-Type, and allow GET from that origin on `R2_PUBLIC_BASE_URL`. Keep public access disabled on the private bucket. Original upload URLs expire in five minutes. The worker stages cleaned previews privately and releases only WebP variants after publication.
 
 For a pair of offline sample images, run `uv run python -m app.fixtures.sell` in `api` with the local environment. Select sunrise.png followed by sunset.png from the printed folder and list them as “Coastal print pair” under Art.
+
+## Launch proofs and complete sample histories
+
+See the [STR-27 scorecard](docs/proofs/README.md) for commands, measurements, failed attempts and the founder checklist. Run each proof separately, with the other local services stopped. After setup and `checks/test`, run `load/run samples` to place Porsche bids 48 and 49, wait for settlement, cancel Leica through the admin API, compare both published copies and rehearse restoration. Allow about three minutes. The live and scale runs use k6 v1.5.0. For the recorded two-replica proof use `load/run live` on a quiet machine. It defaults k6’s `GOMAXPROCS` to 4 and reconciles every bid response against storage. Allow the full two-minute extension for `load/run rush`. Use `load/run payload` for a separate production web build with synthetic local settings. The [rollback instructions](docs/proofs/README.md#how-to-reproduce) install each artifact’s dependencies in place.
+
+For a manual walkthrough run `bin/setup` in a fresh worktree with an **empty development volume** and a free port block. Keep the same settings in all terminals. Use the following in place of the ordinary seed. Changing only the database name on an existing Compose volume will not create another database. Have the service terminals ready to start immediately after seeding.
+
+```sh
+eval "$(bin/setup env)"
+PYTHONPATH="$PWD/api" api/.venv/bin/python load/walkthrough.py
+```
+
+Keep the apps ready in separate terminals. The fixture prints both lot URLs and initial receipt codes. Open 1308 as `catalog-confirmed@lotline.test` with the local passphrase, enter 131000, then 131025. Check receipt 49 now and after the final two minutes. Bidder 16 wins at $129,025. In another window use the configured local admin to remove 1268 with a private reason before it ends. Verify its sealed cancellation and the published copy. Both lots start within two minutes of close, so prepare both windows or repeat on another fresh database. This fixture uses real acceptances and fresh fingerprints. The earlier anonymous catalog snapshots, including the supplied Leica code, remain available for the original browse and live-lookup examples. Do not mix the two seeds.
+
+For focused pytest with custom settings, **export** both `POD_PORT` and `POD_DATABASE` before `eval "$(bin/setup env test)"` and keep them exported through migration and pytest. A one-command prefix is insufficient. Reserve a free ten-port block. The regression's fresh-clone test uses base + 5, also the default development database port. If keeping development running, use a separate block for tests or shift the test base by one within an allocated block when the required ports are free.
+
+If Docker reports no available non-overlapping IPv4 address pool, use a temporary override for this local project only. Set `COMPOSE_FILE` to the absolute paths of `compose.yaml` and the override joined with a colon. Put `services: {postgres: {network_mode: bridge}}` in the override. Run setup or checks in that shell, keep the loopback port binding, then use the same configuration for teardown and unset `COMPOSE_FILE`. Leave other projects and networks intact.
