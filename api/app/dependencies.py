@@ -70,6 +70,17 @@ async def current_user(principal: CurrentSession) -> Principal:
 CurrentUser = Annotated[Principal, Depends(current_user)]
 
 
+async def expected_member(request: Request, principal: CurrentUser) -> Principal:
+    # The page may predate a cookie change. Only the session selects the user.
+    expected = request.headers.get("X-Expected-Member")
+    if expected is not None and expected != str(principal.id):
+        raise HTTPException(403, "Session changed")
+    return principal
+
+
+ExpectedMember = Annotated[Principal, Depends(expected_member)]
+
+
 def csrf_token(settings: Settings, context: str) -> str:
     return hmac.digest(settings.csrf_secret.encode(), context.encode(), "sha256").hex()
 
