@@ -41,3 +41,9 @@ Use per-instance LISTEN/snapshots and the [approved live flow](../docs/spec.md#o
 - [BUG-39](BUG-39.md). Verify the real live WebSocket route is registered in the assembled API and accepts a valid upgrade.
 - [BUG-64](BUG-64.md). Verify a real browser connection with the configured API WebSocket origin and confirm the browser policy and live server reject unrelated origins.
 - [BUG-161](BUG-161.md). Leave a live lot open through cutoff. Replace bid controls with the ended state and expose the public result path without a reload or bid attempt.
+
+### First independent review follow-up
+
+- Keep the restored STR-8 Sell upload allowlist assertion intact. Independently verify that a browser navigating from Sell to a live lot can connect to the configured socket origin under the correct document policy.
+- Keep the database clock authoritative when the open lot stops accepting bids. Exercise a client clock ahead of the server and verify that the bidder can still act before the real cutoff. Preserve timely ended-state feedback and database cutoff validation.
+- The founder approved this repair for early cutoff and the live connection with the original STR-8 upload-policy test intact. The Watch or Unwatch result issue is deferred as [BUG-170](BUG-170.md). BUG-165 through BUG-169 stay in the backlog.
