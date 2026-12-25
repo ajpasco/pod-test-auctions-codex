@@ -45,5 +45,5 @@ Use per-instance LISTEN/snapshots and the [approved live flow](../docs/spec.md#o
 ### First independent review follow-up
 
 - Keep the restored STR-8 Sell upload allowlist assertion intact. Independently verify that a browser navigating from Sell to a live lot can connect to the configured socket origin under the correct document policy.
-- Apply recorded results from refreshed props even if the open socket has yet to catch up or is recovering. Exercise an ordinary Watch or Unwatch refresh around cutoff and verify that the public result or the authorized private outcome appears without a manual reload.
 - Keep the database clock authoritative when the open lot stops accepting bids. Exercise a client clock ahead of the server and verify that the bidder can still act before the real cutoff. Preserve timely ended-state feedback and database cutoff validation.
+- The founder approved this repair for early cutoff and the live connection with the original STR-8 upload-policy test intact. The Watch or Unwatch result issue is deferred as [BUG-170](BUG-170.md). BUG-165 through BUG-169 stay in the backlog.
