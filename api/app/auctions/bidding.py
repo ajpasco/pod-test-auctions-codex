@@ -34,6 +34,7 @@ from app.routers.contracts import BidSubmission, LotUpdate, PrivateBid
 
 
 class Terms(LotUpdate):
+    deletion_pending: bool = Field(default=False, exclude_if=lambda value: not value)
     status: str
     starts_at: datetime
     step_cents: int
@@ -137,6 +138,7 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
             )
         )
     return Terms(
+        deletion_pending=row.deletion_requested_at is not None,
         seller_order_id=seller_order,
         winning_order_id=winning_order,
         status=row.status,

@@ -251,7 +251,7 @@ async def recheck_deletions(
         insert(deletion_handoffs)
         .from_select(["user_id", "requested_at", "next_attempt_at"], pending)
         .on_conflict_do_update(
-            index_elements=["user_id"], set_={"next_attempt_at": recorded}
+            index_elements=["user_id"], set_={"next_attempt_at": func.clock_timestamp()}
         )
     )
 

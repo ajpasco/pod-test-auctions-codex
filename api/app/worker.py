@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.accounts.jobs import erase_photo, run_deletions
 from app.auctions.activation import activate_due
 from app.auctions.jobs import close_due
 from app.build_info import load_artifact_settings
@@ -201,6 +202,14 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                     )
                 await asyncio.sleep(2)
 
+        @app.task(
+            name="erase_private_photo",
+            queue="photos",
+            retry=procrastinate.RetryStrategy(wait=60),
+        )
+        async def erase_private_photo(original: str, photo: str) -> None:
+            await asyncio.to_thread(erase_photo, settings, original, photo)
+
         async def process_photos() -> None:
             await drain(database, settings)
 
@@ -294,11 +303,13 @@ async def run(settings: Settings) -> None:
             group.create_task(heartbeat_loop(database, settings, stopping))
             closer = group.create_task(close_due(database, settings.seal_key))
             activation = group.create_task(activate_due(database))
+            deletions = group.create_task(run_deletions(database, settings))
             payments = group.create_task(run_payments(database, settings))
             mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
             closer.cancel()
             activation.cancel()
+            deletions.cancel()
             payments.cancel()
             mail_task.cancel()
     finally:

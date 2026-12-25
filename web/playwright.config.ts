@@ -8,6 +8,7 @@ const publishing = [
   "**/bid-account.spec.ts",
   "**/checkout.spec.ts",
   "**/close.spec.ts",
+  "**/deletion.spec.ts",
   "**/live.spec.ts",
   "**/my-bids.spec.ts",
   "**/payment-outcomes.spec.ts",
