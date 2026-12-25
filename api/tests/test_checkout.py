@@ -325,14 +325,13 @@ async def test_stripe_test_mode_contract_and_completed_session(
         assert calls == ["POST", "GET"]
 
 
-@pytest.mark.parametrize("outcome", ["match", "confirmed_absent", "late_match"])
+@pytest.mark.parametrize(
+    "outcome", ["match", "late_match", "empty", "timeout", "refused", "complete"]
+)
 async def test_cached_creation_error(database, order, monkeypatch, outcome):
-    """A cached 500 and an empty history never authorize a second payable session."""
+    """Only a successful empty search frees an unsaved key for replacement."""
     from dataclasses import replace
     from urllib.parse import parse_qs
-    from uuid import uuid4
-
-    from app.payments import checkout as payments
 
     row, buyer, _, time = order
     time[0] = row.due_at - 3600 * SECOND
@@ -345,9 +344,7 @@ async def test_cached_creation_error(database, order, monkeypatch, outcome):
     requests = []
     history = []
     payable = {}
-    visible = False
-    offline = False
-    refused = False
+    offline = outcome == "late_match"
 
     async def stripe(self, request):
         assert request.url.host == "api.stripe.com"
@@ -356,9 +353,11 @@ async def test_cached_creation_error(database, order, monkeypatch, outcome):
                 history.append(len(requests))
                 if offline:
                     return httpx.Response(503)
-                items = list(payable.values()) if visible else []
+                items = list(payable.values())
                 return httpx.Response(200, json={"data": items, "has_more": False})
-            (existing,) = payable.values()
+            if offline:
+                return httpx.Response(503)
+            existing = payable[next(reversed(payable))]
             assert request.url.path == "/v1/checkout/sessions/" + existing["id"]
             return httpx.Response(200, json=existing)
 
@@ -371,9 +370,11 @@ async def test_cached_creation_error(database, order, monkeypatch, outcome):
         assert data["expires_at"] == [str(int(row.due_at.timestamp()))]
         requests.append((key, request.content))
         original = key == requests[0][0]
-        if refused:
+        if original and outcome == "refused":
             return httpx.Response(403)
-        if not original or outcome != "confirmed_absent":
+        if original and outcome == "timeout":
+            raise httpx.ReadTimeout("unknown outcome")
+        if not original or outcome != "empty":
             ref = "cs_test_" + key
             payable[key] = dict(
                 id=ref,
@@ -387,6 +388,8 @@ async def test_cached_creation_error(database, order, monkeypatch, outcome):
                 livemode=False,
             )
         if original:
+            if outcome == "complete":
+                payable[key].update(status="complete", url=None)
             headers = {"Idempotent-Replayed": "true"} if len(requests) > 1 else {}
             return httpx.Response(500, headers=headers)
         return httpx.Response(200, json=payable[key])
@@ -394,53 +397,60 @@ async def test_cached_creation_error(database, order, monkeypatch, outcome):
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", stripe)
     async with client_for(database, settings, buyer) as client:
         await csrf(client)
-        for _ in range(2):
+        failure = await client.post(path)
+        assert failure.status_code == 503 and "url" not in failure.text
+        (first,) = await attempts(database, row)
+        assert first.status == "uncertain" and first.provider_session_id is None
+        assert len(requests) == 1 and requests[0][0] == str(first.idempotency_key)
+        assert not history
+        time[0] += SECOND
+
+        if offline:
             failure = await client.post(path)
             assert failure.status_code == 503 and "url" not in failure.text
-            time[0] += SECOND
-        (first,) = await attempts(database, row)
-        assert first.status == "uncertain" and history == [1]
-        assert requests[0] == requests[1]
-        assert requests[0][0] == str(first.idempotency_key)
-
-        if outcome == "match":
-            # Refusal of a later request says nothing about the original one.
-            refused = True
-            assert (await client.post(path)).status_code == 503
-            refused = False
-            (still_unknown,) = await attempts(database, row)
-            assert still_unknown.status == "uncertain"
-            visible = True
-        else:
-            # Independent provider confirmation is scoped to exactly this key.
-            confirm = payments.confirm_no_session
-            assert await confirm(settings, uuid4()) == "ineligible"
-            offline = True
-            assert await confirm(settings, first.idempotency_key) == "pending"
+            assert history == [1] and len(requests) == 1
+            assert await attempts(database, row) == [first]
             offline = False
-            assert (await attempts(database, row))[0].status == "uncertain"
-            visible = True
-            expected = "released" if outcome == "confirmed_absent" else "recovered"
-            assert await confirm(settings, first.idempotency_key) == expected
-            assert history == [1, 2, 2]
 
         replies = await asyncio.gather(client.post(path), client.post(path))
+        assert history == ([1, 1] if outcome == "late_match" else [1])
         (only,) = payable.values()
-        assert all(reply.json() == {"url": only["url"]} for reply in replies)
         saved = await attempts(database, row)
-        assert (
-            saved[-1].status == "open" and saved[-1].provider_session_id == only["id"]
-        )
-        if outcome == "confirmed_absent":
+        assert saved[-1].provider_session_id == only["id"]
+        if outcome == "complete":
+            assert all(r.status_code == 409 and "url" not in r.text for r in replies)
+            assert saved[-1].status == "complete"
+        else:
+            assert all(reply.json() == {"url": only["url"]} for reply in replies)
+            assert saved[-1].status == "open"
+            # A failed retrieval cannot release a saved session for replacement.
+            offline = True
+            failure = await client.post(path)
+            assert failure.status_code == 503 and "url" not in failure.text
+            assert await attempts(database, row) == saved
+            offline = False
+            assert (await client.post(path)).json() == {"url": only["url"]}
+        if outcome in ("empty", "timeout", "refused"):
             assert len(saved) == 2 and saved[0].status == "rejected"
-            assert len(requests) == 3 and requests[-1][0] != requests[0][0]
+            assert len(requests) == 2 and requests[-1][0] != requests[0][0]
+            assert requests[-1][0] == str(saved[-1].idempotency_key)
         else:
             assert len(saved) == 1 and saved[0].idempotency_key == first.idempotency_key
-            assert len(requests) == (3 if outcome == "match" else 2)
-        assert (
-            await payments.confirm_no_session(settings, first.idempotency_key)
-            == "ineligible"
-        )
+            assert len(requests) == 1
+        if outcome == "match":
+            only.update(status="expired", payment_status="paid", url=None)
+            blocked = await client.post(path)
+            assert not blocked.is_success and "url" not in blocked.text
+            assert len(requests) == 1
+            assert await attempts(database, row) == saved
+            only.update(payment_status="unpaid")
+            renewed = await client.post(path)
+            assert len(requests) == 2 and requests[-1][0] != requests[0][0]
+            old, new = await attempts(database, row)
+            assert old.status == "expired" and old.provider_session_id == only["id"]
+            replacement = payable[requests[-1][0]]
+            assert renewed.json() == {"url": replacement["url"]}
+            assert new.provider_session_id == replacement["id"]
         async with database.connect() as conn:
             current = (
                 await conn.execute(select(db.orders).where(db.orders.c.id == row.id))
