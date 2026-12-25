@@ -18,7 +18,9 @@ import styles from "./form.module.css";
 export function ManageListing({
   lot,
   base,
+  lastBlocker,
 }: {
+  lastBlocker: boolean;
   lot: ManagedLot;
   base: string;
 }) {
@@ -49,6 +51,10 @@ export function ManageListing({
       if (mode === "cancel") {
         await cancelSellerListing(lot.id, options);
         setMessage("Your listing was cancelled before its first bid.");
+        if (lastBlocker) {
+          setMode("view");
+          return;
+        }
       } else {
         const time = value("startTime");
         await editSellerListing(
@@ -129,7 +135,7 @@ export function ManageListing({
                 Edit
               </button>
             )}
-            {lot.can_manage && (
+            {lot.can_manage && !(lastBlocker && message) && (
               <button className="action" onClick={() => choose("cancel")}>
                 Cancel
               </button>

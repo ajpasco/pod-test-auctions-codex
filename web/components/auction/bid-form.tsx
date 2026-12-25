@@ -1,7 +1,9 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
+  downloadLog,
+  type PublicEvidence,
   getBidTerms,
   reviewBid,
   ApiError,
@@ -18,6 +20,7 @@ import {
   usdInput,
   parseUsd,
 } from "../../lib/format";
+import { sessionChannel } from "../../lib/account-entry";
 import { sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
@@ -58,6 +61,12 @@ export function BidForm({
   const [accepted, setAccepted] = useState<PrivateBid>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const channel = sessionChannel();
+    if (!channel) return;
+    channel.onmessage = () => sessionChanged();
+    return () => channel.close();
+  }, [sessionChanged]);
   const shown =
     accepted && accepted.bid_count > terms.bid_count ? accepted : terms;
   const previous = terms.previous;
@@ -140,8 +149,11 @@ export function BidForm({
         </p>
       )}
       {previous && !accepted && <BidOutcome bid={previous} />}
+      {initial.deletion_pending && (
+        <Tracking id={lot.id} count={shown.bid_count} />
+      )}
       <fieldset className="bid-controls" disabled={reconnecting}>
-        {accepted ? (
+        {initial.deletion_pending ? null : accepted ? (
           <>
             <BidOutcome
               bid={
@@ -229,6 +241,73 @@ export function BidForm({
           </form>
         )}
       </fieldset>
+    </>
+  );
+}
+
+function Tracking({ id, count }: { id: string; count: number }) {
+  const [log, setLog] = useState<PublicEvidence>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    downloadLog(id, { signal })
+      .then((value) => {
+        if (!signal.aborted) {
+          setLog(value);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [id, count, retry]);
+  return (
+    <>
+      <details>
+        <summary className="action">Public bid history</summary>
+        {failed ? (
+          <p role="alert">
+            {ACTION_FAILURE}{" "}
+            <button className="action" onClick={() => setRetry(retry + 1)}>
+              Try again
+            </button>
+          </p>
+        ) : !log ? (
+          <p>Loading…</p>
+        ) : (
+          <ul>
+            {log.entries
+              .filter((entry) => entry.kind === "bid")
+              .reverse()
+              .map((entry) => (
+                <li key={String(entry.sequence)}>
+                  Bid {formatCount(Number(entry.bid_sequence))} · Bidder{" "}
+                  {formatCount(Number(entry.bidder_number))} · Sealed
+                </li>
+              ))}
+          </ul>
+        )}
+      </details>
+      <div className="actions">
+        {log && !failed && (
+          <a
+            className="action"
+            download={"lotline-" + id + ".json"}
+            href={
+              "data:application/json," +
+              encodeURIComponent(JSON.stringify(log, null, 2))
+            }
+          >
+            Save live log
+          </a>
+        )}
+        <a className="action" href="/settings">
+          Back to deletion status
+        </a>
+      </div>
     </>
   );
 }

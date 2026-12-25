@@ -19,6 +19,12 @@ Setup configures the repository hooks, installs from both lockfiles, starts this
 
 Open `$APP_HOST/browse` after seeding. Search for Leica, or select Cameras and enter 2600 as the maximum to find the Hasselblad. Switch to Scheduled for the teak chair or Closed for the Technics. Compare the visitor view with `catalog-unconfirmed@lotline.test` and `catalog-confirmed@lotline.test` using the local passphrase `local-lotline-passphrase`. Rerun the seed to refresh the example deadlines. Sign in as `watcher@lotline.test` with the same passphrase to open Watchlist with the Hasselblad already saved. Use the heart to remove it or save another lot from Browse or its detail page. Reseeding preserves your changes.
 
+### Delete a sample account
+
+After seeding, run `(cd api && uv run python -m app.fixtures.deletion)` and start the worker with the apps. Use the local passphrase above and open **Account → Delete account**. Try `delete-clear@lotline.test` for immediate sign-out or `delete-last@lotline.test` to cancel a single scheduled listing and see automatic sign-out.
+
+Use `delete-pending@lotline.test` to review five obligations. Follow **View listings**, cancel the scheduled chair, track the sealed Leica snapshot, then return to Settings to open both orders and try buyer checkout. The imported Leica history is for tracking only. It has no private maxima for settlement.
+
 ### Choose auction emails
 
 On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in one hour** starts off for this sample member. Turn it on, save, then watch another live lot with under an hour left. With the worker running, check the local inbox using `(cd api && uv run python -m app.seed --mail)`. Follow the reminder link to the lot. Bidding on the same lot won’t send a second reminder. Reseeding keeps saved preferences.
