@@ -186,9 +186,8 @@ async def test_healthy_close(database, create_account, sale, sold):
 
 @pytest.mark.parametrize("fraction", [0, 750123])
 async def test_tie_window(database, sale, create_account, monkeypatch, fraction):
-    from app.payments.order_creation import checkout_open
-
     from app.auctions import closing
+    from app.payments.order_creation import checkout_open
 
     key, seller, _ = sale
     buyer, first = await create_account(admin=False)
