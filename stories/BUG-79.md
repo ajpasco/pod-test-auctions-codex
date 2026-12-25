@@ -13,3 +13,5 @@ The [foundation batch review](../.pod/reports/lotline-run2-foundation-batch-revi
 Verify generated and live confirmation error shapes and preserve the approved private recovery responses.
 
 The [marketplace batch review](../.pod/reports/lotline-run2-marketplace-batch-review-20261225T011115Z.md) found that active listing and seller listing routes also advertise array-shaped validation errors while actual failures include strings and field dictionaries. Compare the generated shapes with real local responses for those routes.
+
+The [bidding batch review](../.pod/reports/lotline-run2-bidding-batch-review-20261225T063732Z.md) found mismatches on active bid, private position and order routes. Compare actual and generated failures for a stale submission, ended auction, quota refusal, validation and an unavailable private record.
