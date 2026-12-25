@@ -2,7 +2,7 @@ export const features = {
   browse: { label: "Browse", href: "/browse", enabled: true },
   signIn: { label: "Sign in", href: "/sign-in", enabled: true },
   watchlist: { label: "Watchlist", href: "/watchlist", enabled: true },
-  myBids: { label: "My bids", href: "/my-bids", enabled: false },
+  myBids: { label: "My bids", href: "/my-bids", enabled: true },
   sell: { label: "Sell", href: "/sell", enabled: true },
   sellerListings: { label: "Seller listings", href: "/seller-listings", enabled: true },
   receipts: { label: "Receipts", href: "/receipts", enabled: false },

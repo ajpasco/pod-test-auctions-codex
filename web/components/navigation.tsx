@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
+import { PolicyLink } from "./policy-link";
 import { features } from "../lib/feature-availability";
 import { readViewer, SESSION_COOKIE } from "../lib/session";
 import { SignOutButton } from "./account/sign-out-button";
@@ -24,7 +24,7 @@ export async function Navigation() {
     <nav className="actions" aria-label="Main navigation">
       {viewer.state === "suspended" && <p role="alert" className="error">This account is suspended.</p>}
       {available.filter(({ enabled }) => enabled).map(({ href, label }) => (
-        <Link className="action" key={href} href={href}>{label}</Link>
+        <PolicyLink className="action" key={href} href={href}>{label}</PolicyLink>
       ))}
       {viewer.state === "member" && <SignOutButton />}
     </nav>

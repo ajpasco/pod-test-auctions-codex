@@ -41,7 +41,7 @@ test("registered writes preserve the session, origin, CSRF and JSON body", async
     ] as const) {
       const upstream = await request.fetch(new URL(path, webSettings().apiHost).href, { method, headers, data });
       const forwarded = await request.fetch(path, { method, headers, data });
-      expect(upstream.status()).toBe(method === "PATCH" ? 404 : 503);
+      expect(upstream.status()).toBe(method === "DELETE" ? 503 : 404);
       expect(forwarded.status()).toBe(upstream.status());
       expect(await forwarded.json()).toEqual(await upstream.json());
     }

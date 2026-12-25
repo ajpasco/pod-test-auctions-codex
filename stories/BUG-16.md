@@ -2,7 +2,7 @@
 
 Severity: low
 Category: visual
-Status: open
+Status: fixed
 
 ## Finding
 
@@ -36,4 +36,4 @@ The founder deferred this correction to the frozen mockup. The applicable produc
 
 ## Partial verification
 
-STR-3 QA confirmed that the sign-in heading and form both begin at x=404 at 1280 CSS pixels and the reset link is reachable. [QA report](../.pod/reports/STR-3-qa-20261224T142811Z.md). This portion merged in [PR #7](https://github.com/ajpasco/pod-test-auctions-codex/pull/7). The bid-review portion stays open for STR-10.
+STR-3 QA confirmed that the sign-in heading and form both begin at x=404 at 1280 CSS pixels and the reset link is reachable. [QA report](../.pod/reports/STR-3-qa-20261224T142811Z.md). This portion merged in [PR #7](https://github.com/ajpasco/pod-test-auctions-codex/pull/7). [STR-10 QA](../.pod/reports/STR-10-qa-20261225T030811Z.md) confirmed the desktop bid-review alignment on all thirteen eligible live lots.

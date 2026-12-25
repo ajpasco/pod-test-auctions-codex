@@ -1,0 +1,290 @@
+import {
+  ApiError,
+  getBidTerms,
+  getLiveLot,
+  getSessionCsrf,
+  type LotDetail,
+  type BidTerms,
+} from "./api";
+import { sessionChannel } from "./account-entry";
+
+// A quiet lot may receive no socket frames while the cookie changes in another
+// tab. Notifications are hints only. Never adopt a new token for an old form.
+export function watchBidSession(csrf: string | undefined, changed: () => void) {
+  const channel = sessionChannel();
+  let request: AbortController;
+  async function check() {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    try {
+      const current = await getSessionCsrf({ signal });
+      if (!signal.aborted && current.csrf_token !== csrf) changed();
+    } catch (error) {
+      // A network interruption alone must not discard a same-session retry.
+      if (!signal.aborted && csrf && sessionDenied(error)) changed();
+    }
+  }
+  function restore() {
+    if (document.visibilityState === "visible") void check();
+  }
+  channel?.addEventListener("message", check);
+  window.addEventListener("focus", check);
+  window.addEventListener("pageshow", check);
+  document.addEventListener("visibilitychange", restore);
+  void check();
+  return () => {
+    request.abort();
+    channel?.close();
+    window.removeEventListener("focus", check);
+    window.removeEventListener("pageshow", check);
+    document.removeEventListener("visibilitychange", restore);
+  };
+}
+
+export function sessionDenied(error: unknown) {
+  return error instanceof ApiError && [401, 403].includes(error.status);
+}
+
+type Snapshot = Pick<
+  LotDetail,
+  "bid_count" | "current_price_cents" | "ends_at"
+>;
+
+export type LiveView = {
+  lot: LotDetail;
+  terms: BidTerms | null;
+  reconnecting: boolean;
+  pending: boolean;
+  extended: boolean;
+};
+
+function open(lot: LotDetail) {
+  return lot.status === "live" || lot.status === "scheduled";
+}
+
+export function resultPending(lot: LotDetail) {
+  return open(lot) && lot.deadline_passed;
+}
+
+// Project a database sample forward using elapsed time only. The estimate
+// drives the countdown and schedules reads, never a decision to end bidding.
+export function lotClock(asOf: string) {
+  const origin = Date.parse(asOf) - performance.now();
+  return () => origin + performance.now();
+}
+
+// One subscription per detail view. Each connection owns its timers and HTTP
+// requests, so a late response from an old socket cannot revive an old view.
+export function followLot(
+  apiHost: string,
+  initial: LiveView,
+  bidder: boolean,
+  render: (view: LiveView) => void,
+  sessionChanged?: () => void,
+) {
+  const id = initial.lot.id;
+  let view = initial;
+  let now = lotClock(initial.lot.as_of);
+  let boundary: number | undefined;
+  let disposed = false;
+  let updates: ReturnType<typeof followUpdates> | undefined;
+
+  function update(lot: LotDetail, terms: BidTerms | null) {
+    if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
+    const pending = resultPending(lot);
+    const extended =
+      view.extended ||
+      (lot.bid_count > view.lot.bid_count &&
+        Date.parse(lot.ends_at) > Date.parse(view.lot.ends_at));
+    view = { lot, terms, extended, pending, reconnecting: false };
+    render(view);
+    clearTimeout(boundary);
+    if (!open(lot)) {
+      updates?.stop();
+      return;
+    }
+    const scheduled = lot.status === "scheduled";
+    const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
+    if (!pending && (!scheduled || target > Date.parse(lot.as_of))) {
+      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - now()));
+    }
+  }
+
+  async function readLot(signal: AbortSignal, full: boolean) {
+    // Bid terms carry this account's position, status and minimum from
+    // one database snapshot, including when the public values didn't move.
+    const [publicLot, terms] = await Promise.all([
+      full ? getLiveLot(id, { signal }) : null,
+      bidder ? getBidTerms(id, { signal }) : null,
+    ]);
+    if (signal.aborted) return false;
+    if (terms && view.terms && terms.csrf_token !== view.terms.csrf_token) {
+      sessionChanged?.();
+      return false;
+    }
+    const lot = publicLot ?? view.lot;
+    // Never pair a newer public count with an older private position.
+    if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
+      return false;
+    }
+    const current = terms
+      ? {
+          ...lot,
+          bid_count: terms.bid_count,
+          current_price_cents: terms.current_price_cents,
+          ends_at: terms.ends_at,
+          starts_at: terms.starts_at,
+          title: terms.title,
+          status: terms.status,
+        }
+      : lot;
+    if (current.bid_count < view.lot.bid_count) return false;
+    update(current, terms);
+    return true;
+  }
+
+  function interrupted(error?: unknown) {
+    if (sessionDenied(error)) {
+      sessionChanged?.();
+      bidder = false;
+      view = { ...view, terms: null };
+    }
+    view = { ...view, reconnecting: true };
+    render(view);
+  }
+
+  if (open(view.lot)) {
+    updates = followUpdates(apiHost, id, readLot, interrupted, {
+      isBidder: () => bidder,
+      lot: () => view.lot,
+      update: (lot) => update(lot, null),
+    });
+    // Keep the cutoff active even while the first handshake is pending.
+    window.queueMicrotask(() => {
+      if (view === initial && !disposed) update(view.lot, view.terms);
+    });
+  }
+  return () => {
+    disposed = true;
+    updates?.stop();
+    clearTimeout(boundary);
+  };
+}
+
+// A subscription owns its pending read, backoff and cancellation. Both
+// detail and My bids must re-read private state even on identical frames.
+export function followUpdates(
+  apiHost: string,
+  id: string,
+  readCurrent: (signal: AbortSignal, full: boolean) => Promise<boolean>,
+  interrupted: (error?: unknown) => void,
+  detail?: {
+    isBidder: () => boolean;
+    lot: () => LotDetail;
+    update: (lot: LotDetail) => void;
+  },
+) {
+  let backoff = 250;
+  let retry: number | undefined;
+  let stop = () => {};
+  let refresh = () => {};
+
+  function connect() {
+    const socket = new WebSocket(
+      apiHost.replace(/^http/, "ws") + "/ws/auctions/" + id,
+    );
+    const controller = new AbortController();
+    const { signal } = controller;
+    let first = true;
+    let reading = false;
+    let pending = false;
+    let needLot = true;
+    let nextRead = 0;
+    let timer: number | undefined;
+    let last: Snapshot | undefined;
+    const timeout = window.setTimeout(interrupt, 10000);
+    window.addEventListener("offline", interrupt, { signal });
+    stop = () => {
+      controller.abort();
+      clearTimeout(timer);
+      clearTimeout(timeout);
+      socket.close();
+    };
+    function interrupt(error?: unknown) {
+      if (signal.aborted) return;
+      stop();
+      interrupted(error);
+      retry = window.setTimeout(connect, Math.random() * backoff);
+      backoff = Math.min(5000, backoff * 2);
+    }
+
+    function request(full: boolean) {
+      pending = true;
+      needLot ||= full;
+      if (!reading && !timer && last) {
+        timer = window.setTimeout(
+          read,
+          Math.max(0, nextRead - performance.now()),
+        );
+      }
+    }
+
+    async function read() {
+      timer = undefined;
+      reading = true;
+      pending = false;
+      nextRead = performance.now() + 200;
+      const full = needLot;
+      needLot = false;
+      try {
+        const current = await readCurrent(signal, full);
+        if (signal.aborted) return;
+        if (!current) {
+          request(true);
+          return;
+        }
+        clearTimeout(timeout);
+        first = false;
+        backoff = 250;
+      } catch (error) {
+        interrupt(error);
+      } finally {
+        reading = false;
+        if (pending && !signal.aborted) request(false);
+      }
+    }
+
+    refresh = () => {
+      if (!signal.aborted) request(true);
+    };
+    socket.onerror = socket.onclose = interrupt;
+    socket.onmessage = (event) => {
+      if (signal.aborted) return;
+      const frame: Snapshot = JSON.parse(event.data);
+      // A close, cancellation, activation or listing edit may leave the
+      // count untouched. Read status even for an identical message.
+      const bidder = detail?.isBidder() ?? true;
+      const lot = detail?.lot();
+      const full =
+        !last ||
+        last.bid_count === frame.bid_count ||
+        lot?.status === "scheduled";
+      last = frame;
+      if (bidder || full || first || reading || pending) {
+        request(full || !bidder);
+      } else if (lot && frame.bid_count >= lot.bid_count) {
+        detail?.update({ ...lot, ...frame });
+      }
+    };
+  }
+
+  connect();
+  return {
+    refresh: () => refresh(),
+    stop: () => {
+      stop();
+      clearTimeout(retry);
+    },
+  };
+}

@@ -1,6 +1,16 @@
 import { ApiError, getSignInContext } from "./api";
 
-const invalidContext = "Request origin or CSRF token is invalid";
+export const invalidContext = "Request origin or CSRF token is invalid";
+
+export function sessionChannel() {
+  return typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("lotline-session");
+}
+
+export function notifySessionChange() {
+  const channel = sessionChannel();
+  channel?.postMessage("check");
+  channel?.close();
+}
 
 export async function accountEntry(
   signal: AbortSignal,
@@ -21,4 +31,5 @@ export async function accountEntry(
     }
     await attempt();
   }
+  notifySessionChange();
 }

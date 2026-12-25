@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { WatchToggle } from "../watch-toggle";
 import Link from "next/link";
 import Image from "next/image";
+import { lotClock } from "../../lib/live";
 import type { CatalogLot } from "../../lib/api";
 import { formatCountdown, formatCount, formatLocalTime, formatUsd } from "../../lib/format";
 
@@ -30,25 +31,26 @@ export function Photo({ lot, base }: { lot: CatalogLot; base?: string }) {
   );
 }
 
-export function Timing({ lot }: { lot: CatalogLot }) {
+export function Timing({ lot }: { lot: CatalogLot & { as_of?: string } }) {
   const [now, setNow] = useState<number>();
   const live = lot.status === "live";
   const scheduled = lot.status === "scheduled";
   const instant = scheduled ? lot.starts_at : lot.ends_at;
   useEffect(() => {
-    const tick = () => setNow(Date.now());
+    const clock = lot.as_of ? lotClock(lot.as_of) : Date.now;
+    const tick = () => setNow(clock());
     tick();
     if (!live) return;
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [live]);
+  }, [live, lot.as_of]);
   const remaining = now === undefined ? null : (Date.parse(instant) - now) / 1000;
   const urgent = live && remaining !== null && remaining > 0 && remaining < 900;
   return (
     <time dateTime={instant} className={urgent ? "urgent" : undefined} suppressHydrationWarning>
       {live && remaining !== null
         ? remaining <= 0
-          ? "Awaiting result"
+          ? lot.as_of ? "Checking deadline…" : "Awaiting result"
           : formatCountdown(remaining) + (urgent ? " · Ending soon" : "")
         : (scheduled ? "Starts " : live ? "Ends " : "Closed ") +
           formatLocalTime(instant, now === undefined ? "UTC" : undefined)}
@@ -123,7 +125,7 @@ export function Gallery({
               <Photo lot={lot} base={base} />
               <div className="caption">
                 <span>{lot.status}</span>
-                <Timing lot={lot} />
+                {lot.status !== "cancelled" && <Timing lot={lot} />}
                 <strong>{lot.title}</strong>
                 <b>
                   {lot.status === "scheduled" ? "Start " : ""}

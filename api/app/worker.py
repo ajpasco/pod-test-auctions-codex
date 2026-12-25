@@ -18,13 +18,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.auctions.activation import activate_due
+from app.auctions.jobs import close_due
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
 from app.listings.jobs import PENDING, drain
 from app.monitoring import configure_monitoring, record
-from app.notify.jobs import drain_notifications, release_claim
+from app.notify.jobs import drain_notifications, release_claim, scan_ending_reminders
 from app.notify.providers import mail_provider
 from app.settings import ConfigurationError, Settings
 
@@ -147,6 +148,11 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
     async with mail_provider(settings, database) as provider:
 
         async def process_mail(timestamp: int) -> None:
+            started = monotonic()
+            try:
+                await scan_ending_reminders(database)
+            except SQLAlchemyError:
+                report_mail_worker_failure(started)
             try:
                 await drain_notifications(database, settings, provider)
             except SQLAlchemyError:
@@ -247,9 +253,11 @@ async def run(settings: Settings) -> None:
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(heartbeat_loop(database, settings, stopping))
+            closer = group.create_task(close_due(database, settings.seal_key))
             activation = group.create_task(activate_due(database))
             mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
+            closer.cancel()
             activation.cancel()
             mail_task.cancel()
     finally:

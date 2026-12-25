@@ -1,13 +1,20 @@
 from datetime import datetime
 
 from pydantic import BaseModel
-from sqlalchemy import exists, func, select
+from sqlalchemy import case, exists, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.sessions import Principal
 from app.auctions.clock import db_now
-from app.db.features import auctions, listing_photos, listings, users, watches
+from app.db.features import (
+    auctions,
+    listing_photos,
+    listings,
+    published_fingerprints,
+    users,
+    watches,
+)
 from app.listings.search import PAGE_SIZE, PRICE_ERROR, Search, cents, matches
 from app.routers.contracts import PublicLot
 
@@ -24,6 +31,8 @@ class CatalogLot(PublicLot):
     can_manage: bool
     watching: bool
     can_bid: bool
+    winner_number: int | None
+    final_fingerprint: str | None
 
 
 class Results(BaseModel):
@@ -34,10 +43,15 @@ class Results(BaseModel):
 
 
 async def read(
-    session: AsyncSession, viewer: Principal | None, ids: list[object]
+    session: AsyncSession,
+    viewer: Principal | None,
+    ids: list[object],
+    *,
+    now: datetime | None = None,
 ) -> list[CatalogLot]:
     if not ids:
         return []
+    now = now or await db_now(session)
     a, listing, p = auctions.c, listings.c, listing_photos.c
     photo = (
         select(p.public_key)
@@ -65,6 +79,8 @@ async def read(
             a.id,
             a.lot_number,
             a.status,
+            case((a.status == "sold", a.leader_number)).label("winner_number"),
+            published_fingerprints.c.fingerprint.label("final_fingerprint"),
             a.starts_at,
             a.ends_at,
             a.current_price_cents,
@@ -86,7 +102,7 @@ async def read(
                 & listing.seller_id.is_not_distinct_from(member)
                 & (a.bid_count == 0)
                 & a.status.in_(("scheduled", "live"))
-                & (a.ends_at > await db_now(session))
+                & (a.ends_at > now)
             ).label("can_manage"),
             photo.label("photo"),
             watching.label("watching"),
@@ -94,10 +110,11 @@ async def read(
                 eligible
                 & listing.seller_id.is_distinct_from(member)
                 & (a.status == "live")
-                & (a.ends_at > await db_now(session))
+                & (a.ends_at > now)
             ).label("can_bid"),
         )
         .join_from(auctions, listings)
+        .outerjoin(published_fingerprints, published_fingerprints.c.auction_id == a.id)
         .where(
             a.id.in_(ids),
             listing.status == "published",

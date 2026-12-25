@@ -136,6 +136,16 @@ LOTS = [
         "Automatic chronograph with contrasting registers and a racing strap.",
     ),
     (
+        1220,
+        "Vintage Studio Desk Lamp",
+        "Design",
+        "Boston, MA",
+        100,
+        0,
+        200000,
+        "Adjustable brass shade and weighted base.",
+    ),
+    (
         1310,
         "Danish Teak Lounge Chair",
         "Design",

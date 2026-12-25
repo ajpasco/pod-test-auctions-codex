@@ -75,6 +75,8 @@ class Settings:
     mail_from: str | None = field(default=None, repr=False)
     postmark_token: str | None = field(default=None, repr=False)
 
+    seal_key: bytes = field(default=bytes(32), repr=False)
+
     @property
     def production(self) -> bool:
         return self.environment == "production"
@@ -143,6 +145,7 @@ class Settings:
                     production=False,
                 ),
                 read("CSRF_SECRET") or "local-development-csrf-key",
+                seal_key=bytes.fromhex(read("SEAL_KEY") or "00" * 32),
                 worker_deployment_id=worker_deployment_id,
             )
 
@@ -154,7 +157,7 @@ class Settings:
             "R2_SECRET_ACCESS_KEY",
         ):
             required(read, name)
-        required(read, "SEAL_KEY", r"[a-fA-F0-9]{64}")
+        seal_key = required(read, "SEAL_KEY", r"[a-fA-F0-9]{64}")
         required(read, "R2_ACCOUNT_ID", r"[a-fA-F0-9]{32}")
         private_bucket = required(read, "R2_BUCKET", r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
         if private_bucket == required(
@@ -174,6 +177,7 @@ class Settings:
             required(read, "CSRF_SECRET", r"[a-fA-F0-9]{64}"),
             web_url(required(read, "SENTRY_DSN_API"), "SENTRY_DSN_API", dsn=True),
             worker_deployment_id=worker_deployment_id,
+            seal_key=bytes.fromhex(seal_key),
             mail_from=email(required(read, "MAIL_FROM"), "MAIL_FROM", production=True),
             postmark_token=required(read, "POSTMARK_API_TOKEN"),
         )

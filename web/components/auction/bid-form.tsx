@@ -1,0 +1,234 @@
+"use client";
+import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import {
+  getBidTerms,
+  reviewBid,
+  ApiError,
+  type BidTerms,
+  type Terms,
+  type CatalogLot,
+  type BidSubmission,
+  type PrivateBid,
+} from "../../lib/api";
+import {
+  formatCount,
+  formatDeadline,
+  formatUsd,
+  usdInput,
+  parseUsd,
+} from "../../lib/format";
+import { sessionDenied } from "../../lib/live";
+import { Timing } from "../catalog/gallery";
+import { ACTION_FAILURE } from "../../lib/action-state";
+import { BidOutcome } from "./bid-outcome";
+import { BidReview } from "./bid-review";
+
+const subscribe = () => () => {};
+
+export function BidForm({
+  lot,
+  initial,
+  reconnecting,
+  onLate,
+  sessionChanged,
+}: {
+  lot: CatalogLot;
+  initial: BidTerms;
+  sessionChanged: () => void;
+  reconnecting: boolean;
+  onLate: () => void;
+}) {
+  const local = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  // A review or confirmation can beat its own socket notification. Never
+  // revert its price while waiting for the matching live read.
+  const [reviewed, setTerms] = useState<Terms>();
+  const terms =
+    reviewed && reviewed.bid_count > initial.bid_count ? reviewed : initial;
+  const [draft, setDraft] = useState<{ amount: string; minimum: number }>();
+  const value = draft?.amount ?? usdInput(terms.suggested_cents);
+  const [body, setBody] = useState<{
+    submission: BidSubmission;
+    csrf: string;
+  }>();
+  const [accepted, setAccepted] = useState<PrivateBid>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const shown =
+    accepted && accepted.bid_count > terms.bid_count ? accepted : terms;
+  const previous = terms.previous;
+  function change(amount: string) {
+    setDraft({ amount, minimum: terms.minimum_cents });
+    setError("");
+  }
+  function adjust(sign: number) {
+    const base = parseUsd(value) ?? terms.suggested_cents;
+    change(usdInput(Math.max(0, base + sign * terms.step_cents)));
+  }
+  async function refresh(
+    action: "review" | "continue" | "correct",
+    message = "",
+  ) {
+    setBusy(true);
+    try {
+      if (action === "review") {
+        const { csrf_token } = initial;
+        const result = await reviewBid(
+          lot.id,
+          {
+            amount: value,
+            displayed_minimum_cents: draft?.minimum ?? terms.minimum_cents,
+          },
+          { headers: { "X-CSRF-Token": csrf_token } },
+        );
+        if (result.error === "This auction has ended.") return onLate();
+        setTerms(result.terms);
+        setDraft({ amount: value, minimum: result.terms.minimum_cents });
+        setError(result.error ?? "");
+        if (result.submission)
+          setBody({ submission: result.submission, csrf: csrf_token });
+        return;
+      }
+      const next = await getBidTerms(lot.id);
+      if (next.csrf_token !== initial.csrf_token) return sessionChanged();
+      setTerms(next);
+      if (action === "continue") {
+        setDraft(undefined);
+        setAccepted(undefined);
+      }
+      setError(message);
+    } catch (e) {
+      if (sessionDenied(e)) return sessionChanged();
+      setError(
+        message || (e instanceof ApiError && e.detail) || ACTION_FAILURE,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div>
+        {reconnecting
+          ? "Last known price"
+          : accepted
+            ? "Public price"
+            : "Current price"}{" "}
+        ·{" "}
+        <strong className="price">
+          {formatUsd(shown.current_price_cents)}
+        </strong>
+      </div>
+      <div>
+        <Timing lot={{ ...lot, ...shown }} /> ·{" "}
+        {reconnecting && "Last known bid count · "}
+        {formatCount(shown.bid_count)} accepted bids
+      </div>
+      <small>
+        {accepted?.extended ? "Time extended · " : "Ends "}
+        <time dateTime={shown.ends_at}>
+          {formatDeadline(shown.ends_at, local ? undefined : "UTC")}
+        </time>
+      </small>
+      {(error || (!accepted && terms.unavailable)) && (
+        <p role="alert" className="error">
+          {error || terms.unavailable}
+        </p>
+      )}
+      {previous && !accepted && <BidOutcome bid={previous} />}
+      <fieldset className="bid-controls" disabled={reconnecting}>
+        {accepted ? (
+          <>
+            <BidOutcome
+              bid={
+                previous && previous.bid_count > accepted.bid_count
+                  ? previous
+                  : accepted
+              }
+            />
+            <button
+              className="action primary"
+              disabled={busy}
+              onClick={() => refresh("continue")}
+            >
+              View updated lot
+            </button>
+          </>
+        ) : body ? (
+          <BidReview
+            body={body.submission}
+            csrf={body.csrf}
+            sessionChanged={sessionChanged}
+            id={lot.id}
+            accept={(result) => {
+              setBody(undefined);
+              setAccepted(result);
+            }}
+            edit={(message) => {
+              setBody(undefined);
+              if (message === "This auction has ended.") return onLate();
+              if (message) void refresh("correct", message);
+            }}
+          />
+        ) : (error || terms.unavailable) === "This auction has ended." ? (
+          <Link className="action primary" href={"/verify/lots/" + lot.id}>
+            View public result
+          </Link>
+        ) : terms.unavailable ? null : (
+          <form
+            className="bid-entry"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void refresh("review");
+            }}
+          >
+            <label htmlFor="bid">Your maximum (USD)</label>
+            <div className="amount">
+              <button
+                className="action"
+                type="button"
+                aria-label="Decrease maximum"
+                disabled={busy}
+                onClick={() => adjust(-1)}
+              >
+                −
+              </button>
+              <input
+                id="bid"
+                autoComplete="off"
+                inputMode="decimal"
+                maxLength={128}
+                aria-required="true"
+                aria-describedby="bid-help"
+                value={value}
+                disabled={busy}
+                onChange={(e) => change(e.target.value)}
+              />
+              <button
+                className="action"
+                type="button"
+                aria-label="Increase maximum"
+                disabled={busy}
+                onClick={() => adjust(1)}
+              >
+                +
+              </button>
+            </div>
+            <small id="bid-help">
+              Required · {formatUsd(terms.minimum_cents)}–
+              {formatUsd(terms.ceiling_cents)} · {formatUsd(terms.step_cents)}{" "}
+              increment
+            </small>
+            <button className="action primary" disabled={busy}>
+              {busy ? "Checking…" : previous ? "Review increase" : "Review bid"}
+            </button>
+          </form>
+        )}
+      </fieldset>
+    </>
+  );
+}

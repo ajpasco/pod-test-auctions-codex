@@ -14,6 +14,7 @@ from app.db.features import notifications
 from app.monitoring import record
 from app.notify.messages import eligible_message
 from app.notify.providers import HistoryUnavailable, MailProvider, Refused, Uncertain
+from app.notify.reminders import enqueue_due
 from app.settings import Settings
 
 RETRY_DELAY = timedelta(seconds=30)
@@ -231,5 +232,6 @@ async def drain_notifications(
                 group.create_task(deliver(identifier))
 
 
-async def scan_ending_reminders(_record_id: str) -> None:
-    raise NotImplementedError("Feature job unavailable")
+async def scan_ending_reminders(database: AsyncEngine) -> None:
+    async with database.begin() as conn:
+        await enqueue_due(conn)

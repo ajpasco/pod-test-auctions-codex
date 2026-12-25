@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { PolicyLink } from "../policy-link";
 import { formatUsd, formatLocalTime } from "../../lib/format";
 import type { Draft, Published } from "../../lib/api";
 
@@ -79,15 +79,15 @@ export function Confirmation({
           {formatLocalTime(lot.starts_at)}
         </p>
         <div className="actions">
-          <Link className="action" href={"/lots/" + lot.id}>
+          <PolicyLink className="action" href={"/lots/" + lot.id}>
             View public listing
-          </Link>
-          <Link className="action primary" href={"/seller-listings/" + lot.id}>
+          </PolicyLink>
+          <PolicyLink className="action primary" href={"/seller-listings/" + lot.id}>
             Manage listing
-          </Link>
-          <Link className="action" href="/seller-listings">
+          </PolicyLink>
+          <PolicyLink className="action" href="/seller-listings">
             View your listings
-          </Link>
+          </PolicyLink>
         </div>
       </section>
     </main>

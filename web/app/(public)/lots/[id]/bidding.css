@@ -1,0 +1,76 @@
+.detail .lot-images {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  gap: 12px;
+}
+.lot-images img {
+  flex: none;
+  scroll-snap-align: start;
+  object-fit: contain;
+}
+.detail form.bid-entry {
+  grid-template-columns: 100%;
+  gap: 8px;
+  padding: 12px;
+}
+.bid-entry .amount {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 8px;
+}
+.bid-entry input {
+  font-size: 18px;
+  font-weight: 650;
+  text-align: center;
+}
+.detail .surface {
+  gap: 10px;
+}
+@media (max-width: 700px) {
+  .catalog.detail {
+    gap: 8px;
+  }
+  .detail header {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .detail header > * {
+    white-space: nowrap;
+    flex: none;
+  }
+  .detail .art,
+  .detail .lot-images img {
+    height: 170px;
+    max-height: 170px;
+    aspect-ratio: auto;
+  }
+  .detail .surface {
+    gap: 6px;
+    padding: 12px;
+  }
+  .detail h1 {
+    font-size: 22px;
+  }
+  .detail .price {
+    font-size: 23px;
+  }
+  .detail form.bid-entry {
+    padding: 8px;
+  }
+  .detail form.bid-entry .action {
+    font-size: 16px;
+  }
+}
+
+.live-notice:empty {
+  display: none;
+}
+.live-notice {
+  color: var(--warning);
+  font-weight: 650;
+}
+.bid-controls {
+  display: contents;
+}

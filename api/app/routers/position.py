@@ -1,9 +1,10 @@
-from typing import Never
 from uuid import UUID
 
 from fastapi import APIRouter
 
-from app.routers._reserved import private, protected, refuse
+from app.auctions import bidding
+from app.dependencies import CurrentUser, DatabaseSession
+from app.routers._reserved import private, protected
 from app.routers.contracts import PrivateBid
 
 router = APIRouter(prefix="/api", tags=["position"])
@@ -16,5 +17,7 @@ router = APIRouter(prefix="/api", tags=["position"])
     responses=protected,
     dependencies=private,
 )
-async def get_bid_position(id: UUID) -> Never:
-    refuse()
+async def get_bid_position(
+    id: UUID, session: DatabaseSession, principal: CurrentUser
+) -> PrivateBid:
+    return await bidding.position(session, principal.id, id)

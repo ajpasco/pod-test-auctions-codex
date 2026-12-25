@@ -2,7 +2,7 @@
 
 Severity: medium
 Category: test
-Status: open
+Status: fixed
 
 ## Evidence
 
@@ -15,4 +15,4 @@ The [STR-1 independent review](../.pod/reports/STR-1-review-20261224T044632Z.md)
 
 ## Merged admin evidence
 
-The signed-out request returned 401 and a signed-in member received 403. Neither produced an invitation, notification or audit row. [Independent STR-4 QA](../.pod/reports/STR-4-qa-20261224T153037Z.md) verified this result and [PR #8](https://github.com/ajpasco/pod-test-auctions-codex/pull/8) merged it into the foundation batch. The assembled WebSocket assertion remains open in STR-11.
+The signed-out request returned 401 and a signed-in member received 403. Neither produced an invitation, notification or audit row. [Independent STR-4 QA](../.pod/reports/STR-4-qa-20261224T153037Z.md) verified this result and [PR #8](https://github.com/ajpasco/pod-test-auctions-codex/pull/8) merged it into the foundation batch. [Independent STR-11 QA](../.pod/reports/STR-11-qa-20261225T042722Z.md) verified assembled live upgrades on two API instances.
