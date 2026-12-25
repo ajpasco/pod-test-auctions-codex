@@ -282,7 +282,8 @@ async def test_stripe_test_mode_contract_and_completed_session(
     )
     path = f"/api/orders/{row.id}/checkout"
     order_url = f"{settings.app_host}/orders/{row.id}"
-    hosted = "https://checkout.stripe.com/c/pay/cs_test_fixture"
+    reference = f"cs_test_{row.id.hex}"
+    hosted = f"https://checkout.stripe.com/c/pay/{reference}"
     calls = []
 
     async def stripe(self, request):
@@ -299,11 +300,11 @@ async def test_stripe_test_mode_contract_and_completed_session(
             assert body["cancel_url"] == [order_url + "?checkout=cancelled"]
             assert body["success_url"][0].startswith(order_url + "?")
         else:
-            assert request.url.path == "/v1/checkout/sessions/cs_test_fixture"
+            assert request.url.path == f"/v1/checkout/sessions/{reference}"
         return httpx.Response(
             200,
             json=dict(
-                id="cs_test_fixture",
+                id=reference,
                 url=hosted if len(calls) == 1 else None,
                 status="open" if len(calls) == 1 else "complete",
                 livemode=False,
