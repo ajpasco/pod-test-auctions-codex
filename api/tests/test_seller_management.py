@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from psycopg.conninfo import conninfo_to_dict
 from sqlalchemy import func, select, true, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,9 +53,8 @@ async def example(session):
 
 
 async def test_activation_terms_and_cancellation():
-    from app.listings.manage import Edit
-
     from app.auctions.lifecycle import activate, cancel, edit
+    from app.listings.manage import Edit
 
     engine = create_database(Settings.load())
     async with (
@@ -118,9 +118,8 @@ async def test_activation_terms_and_cancellation():
 @pytest.mark.parametrize("transition", ["bid", "cutoff", "close"])
 @pytest.mark.parametrize("editing", [False, True])
 async def test_lock_refusal(transition, editing):
-    from app.listings.manage import Edit
-
     from app.auctions.lifecycle import cancel, edit
+    from app.listings.manage import Edit
 
     engine = create_database(Settings.load())
     a = db.auctions
@@ -198,8 +197,17 @@ async def test_invitation_during_slow_photos(monkeypatch, query, caplog):
     settings = Settings.load()
     url = make_url(settings.database_url)
     if query:
+        named = url.update_query_dict({"host": f"localhost:{url.port}"})
+        parsed = conninfo_to_dict(
+            worker.mail_queue_conninfo(
+                replace(
+                    settings, database_url=named.render_as_string(hide_password=False)
+                )
+            )
+        )
+        assert (parsed["host"], parsed["port"]) == ("localhost", str(url.port))
         url = url.update_query_dict(
-            {"host": f"localhost:{url.port}", "sslmode": "disable"}
+            {"host": f"127.0.0.1:{url.port}", "sslmode": "disable"}
         )
     settings = replace(
         settings,
