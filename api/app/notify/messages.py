@@ -38,18 +38,10 @@ AUCTION_MESSAGES = {
         "Listing removed",
         "Listing removed by an administrator. View the public cancellation record.",
     ),
-    "payment_received": (
-        "Test payment received",
-        "Open your order to see the payment status.",
-    ),
-    "unpaid": (
-        "Your order is unpaid",
-        "The test payment window ended. Open the order for details.",
-    ),
 }
 LIVE_KINDS = {"ending", "outbid"}
-CLOSE_KINDS = {"won", "sold", "lost", "unsold"}
 ORDER_KINDS = {"won", "sold", "payment_received", "unpaid"}
+CLOSE_KINDS = ORDER_KINDS | {"lost", "unsold"}
 
 
 async def eligible_message(
@@ -164,6 +156,19 @@ async def close_message(
             )
         ).one()
         price = dollars(order.final_price_cents)
+        if kind == "payment_received":
+            return (
+                "Test payment received",
+                f"The {order.title} order has a confirmed test payment of {price}.",
+                "View paid order",
+            )
+        if kind == "unpaid":
+            deadline = order.due_at.strftime("%b %d, %I:%M:%S %p %Z")
+            return (
+                "Your order is unpaid",
+                f"The test payment window for {order.title} ({price}) ended on {deadline}.",
+                "View order",
+            )
         if kind == "sold":
             return (
                 f"Your {order.title} sold",

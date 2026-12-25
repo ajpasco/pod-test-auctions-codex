@@ -28,6 +28,7 @@ from app.log.jobs import publish_fingerprint
 from app.monitoring import configure_monitoring, record
 from app.notify.jobs import drain_notifications, release_claim, scan_ending_reminders
 from app.notify.providers import mail_provider
+from app.payments.jobs import run_payments
 from app.settings import ConfigurationError, Settings
 
 MAIL_SWEEP_SECONDS = 10
@@ -293,10 +294,12 @@ async def run(settings: Settings) -> None:
             group.create_task(heartbeat_loop(database, settings, stopping))
             closer = group.create_task(close_due(database, settings.seal_key))
             activation = group.create_task(activate_due(database))
+            payments = group.create_task(run_payments(database, settings))
             mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
             closer.cancel()
             activation.cancel()
+            payments.cancel()
             mail_task.cancel()
     finally:
         await database.dispose()
