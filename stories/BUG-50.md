@@ -2,8 +2,12 @@
 
 Severity: low
 Category: prd
-Status: open
+Status: fixed
 Owner: STR-9
+
+## Verification
+
+[Independent STR-9 QA](../.pod/reports/STR-9-qa-20261225T002119Z.md) verified the fix. Normal local worker startup produced no listener traceback, delivered one invitation, and recovered from a simulated outage.
 
 ## Evidence
 
