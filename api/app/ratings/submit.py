@@ -27,7 +27,9 @@ async def submit(session: AsyncSession, user: UUID, key: UUID, body: Rating) -> 
     comment = body.comment if body.comment and body.comment.strip() else None
     if comment and "\x00" in comment:
         raise HTTPException(422, {"comment": "Enter plain text."})
-    if comment and identifying(comment, order["title"], order["lot_number"]):
+    if comment and identifying(
+        comment, order["title"], order["lot_number"], rating_buyer=not buyer
+    ):
         raise HTTPException(
             422,
             {

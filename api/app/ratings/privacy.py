@@ -20,6 +20,12 @@ ASSOCIATION = re.compile(
 # A shortened listing title can still identify the lot in a sale description.
 SALE = re.compile(r"\b(?:bought|purchased|paid for|took home|auction|lot)\b")
 
+# These common words in listing titles also occur in ordinary feedback.
+COMMON_WORDS = frozenset(
+    "a an and as at by for from in into of on or the to with without "
+    "i it s this that was is were are very good great excellent new".split()
+)
+
 
 def normalized(value: str) -> str:
     text = unicodedata.normalize("NFKC", value).casefold()
@@ -30,15 +36,17 @@ def words(text: str) -> str:
     return " " + " ".join(re.findall(r"[^\W_]+", text)) + " "
 
 
-def identifying(comment: str, title: str, number: int) -> bool:
+def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) -> bool:
     text = normalized(comment)
     tokens = words(re.sub(r"\bwon['’]t\b", "wont", text))
     lot = words(normalized(title))
-    title_terms = {term for term in lot.split() if len(term) >= 4}
+    shared = set(lot.split()).intersection(tokens.split())
     return bool(
         REFERENCE.search(text)
         or ASSOCIATION.search(tokens)
         or (lot.strip() and lot in tokens)
-        or (SALE.search(tokens) and title_terms.intersection(tokens.split()))
+        or (SALE.search(tokens) and any(len(term) >= 4 for term in shared))
+        # On the buyer's profile even a pickup note can identify the winner.
+        or (rating_buyer and shared - COMMON_WORDS)
         or (number >= 100 and f" {number} " in tokens)
     )
