@@ -10,6 +10,7 @@ from test_checkout import SECOND, attempts, checkout, order
 from test_invites import client_for
 from test_payment_expiry import (
     disable,
+    isolate_payment_clock,  # noqa: F401 - shared autouse fixture
     post,
     profile,
     read,
