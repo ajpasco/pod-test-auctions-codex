@@ -350,3 +350,9 @@ Orca decision `msg_2d61f923572a`, December 23, 2026. Add just these four approve
 4. STR-17 and STR-21, REQ-10 AC2. Use ordinary closes across two auctions with an overlapping bidder. Confirm consistent per-auction pseudonyms across public results, download and independent copy, with no bidder names, emails, account IDs or persistent cross-auction identifier. Local labels like Bidder 1 may repeat.
 
 Keep both Stripe proofs unproven. The separate CI lock proof succeeded on PR #1, job 159020124297. The [revised coverage trace](../.pod/memory/stories-coverage-20261224T025622Z.md) records the four remaining assertions. Planning only. No product changes, tests, external services, kit changes, merge or release.
+
+### Founder’s review and QA decisions
+
+For batch review and batch QA, describe how likely any critical or high finding is in normal use and operation, and whether the business can live with the consequence. Send both answers and the finding to the founder for the rating decision. If the severity check refuses a lower rating, record a real workaround when available and send the finding to the founder when none exists. Orca decision `msg_a73622a461d6`.
+
+A defect that requires a restart or crash at exactly the wrong moment is medium at most unless it can lose or change a bid, payment or auction result. Orca decision `msg_f2a19444924e`.

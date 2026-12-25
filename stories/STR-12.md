@@ -33,6 +33,12 @@ Needs STR-1, STR-2, STR-8, STR-9, STR-10 and STR-11.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for the builder.** Before you hand back `done`, read your whole diff once, as the reviewer will. In your report, name the code and test that meet each acceptance criterion, and list every existing test you changed and what it no longer checks. Compare your screenshots with the mockup for anything missing that a person needs. Fix only what would be critical or high, and list the rest.
+
 **Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
 
+**Founder instruction for review and QA.** For every critical or high, answer two questions in plain words. What is the chance of this happening, the way this app will really be used and run? If it happens, can we live with it? Keep it critical or high only if it could really happen and we can't live with it. If you don't know the chance, don't assume the worst: rate it medium or low. One exception keeps its rating, and the founder decides: a bid, payment or auction result that is lost or wrong, or private data shown to the wrong person.
+
 Scan immediately on worker startup and every 250 ms independently of slow jobs. Use one locked due lot per transaction, skip locked rows, preserve full auction timestamp precision and enqueue durable follow-ups. Keep public results free of buyer identity or order details. Close uses the committed change signal for STR-11’s open observers and private position views.
+
+- [BUG-147](BUG-147.md). Cancel a watched lot before its deadline and reload Watchlist. The shared card shows Cancelled with the actual cancellation time or no timestamp.

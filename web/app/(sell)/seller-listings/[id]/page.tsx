@@ -1,3 +1,10 @@
-import { reservedPage } from "../../../../components/shared/reserved-page";
+import Listings from "../page";
 
-export default reservedPage();
+export default async function Listing({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return <Listings searchParams={Promise.resolve({ lot: id })} />;
+}

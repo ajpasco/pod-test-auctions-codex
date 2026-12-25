@@ -31,6 +31,16 @@ Needs STR-1 and STR-8.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for the builder.** Before you hand back `done`, read your whole diff once, as the reviewer will. In your report, name the code and test that meet each acceptance criterion, and list every existing test you changed and what it no longer checks. Compare your screenshots with the mockup for anything missing that a person needs. Fix only what would be critical or high, and list the rest.
+
 **Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
 
 Use `auctions.lifecycle.activate`, `edit` and `cancel` with the auction row lock and the database clock. Reserve after-commit update and deletion work for the relevant consumers. Bind the worker’s scheduled activation separately from final close so due lots open before bidding and can safely activate under the bid lock.
+
+- Follow both STR-8 publication confirmation management links and the owner link on the public lot. Verify that each opens the right listing and shows its eligible actions. If STR-9 is omitted from this batch, hide those links before the batch goes to main.
+- [BUG-120](BUG-120.md). In the existing worker change, limit photo processing to one running job as well as keeping the queueing lock. Verify that account email can use the other slot while photo storage is slow.
+- [BUG-48](BUG-48.md). With isolated PostgreSQL and a synthetic invitation, verify that query-form host and port give readiness and the queue the same endpoint and deliver the fixture once. Preserve ordinary URL syntax and transient outage recovery.
+- [BUG-49](BUG-49.md). Use a synthetic invalid SSL mode and a valid control to verify that startup rejects the invalid option before a fresh heartbeat, identifies the option without logging its value, and preserves transient outage retries.
+- [BUG-50](BUG-50.md). Verify that ordinary local worker startup has no listener traceback and delivers a synthetic invitation once while preserving polling and outage recovery.
+
+Opus 5.6 for the founder directed in `msg_4553c2f3d623`, relayed in `msg_59ce8b1265dc`, to leave BUG-48, BUG-49 and BUG-50 filed if the first build or review leaves any of them open. They do not gate this story or warrant a repair round on their own. BUG-120 remains in scope. Prioritize proof that edit, cancel and Start now affect only the selected listing, and that seller changes stop after the first bid.

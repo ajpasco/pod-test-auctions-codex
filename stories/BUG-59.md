@@ -3,7 +3,6 @@
 Severity: low
 Category: visual
 Status: open
-Owner: STR-18
 
 ## Evidence
 
@@ -11,4 +10,4 @@ The [independent STR-4 QA](../.pod/reports/STR-4-qa-20261224T151247Z.md) submitt
 
 ## Acceptance
 
-Show the comparison at the batch stop. If the founder chooses to align the heading, carry the decision into [STR-18](STR-18.md) when reviewing shared Admin presentation and maintain inline accessible error feedback.
+Show the comparison at the batch stop. If the founder chooses to align the heading, maintain inline accessible error feedback.

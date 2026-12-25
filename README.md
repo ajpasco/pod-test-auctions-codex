@@ -17,6 +17,12 @@ eval "$(bin/setup env)"
 
 Setup configures the repository hooks, installs from both lockfiles, starts this worktree’s PostgreSQL and migrates it. The seed uses `ADMIN_EMAIL` for the development admin, adds a separate sample reader and creates one sample sent message in the local inbox. Override `ADMIN_EMAIL` in your shell before loading the environment.
 
+Open `$APP_HOST/browse` after seeding. Search for Leica, or select Cameras and enter 2600 as the maximum to find the Hasselblad. Switch to Scheduled for the teak chair or Closed for the Technics. Compare the visitor view with `catalog-unconfirmed@lotline.test` and `catalog-confirmed@lotline.test` using the local passphrase `local-lotline-passphrase`. Rerun the seed to refresh the example deadlines. Sign in as `watcher@lotline.test` with the same passphrase to open Watchlist with the Hasselblad already saved. Use the heart to remove it or save another lot from Browse or its detail page. Reseeding preserves your changes.
+
+To manage sample listings, run `(cd api && uv run python -m app.fixtures.seller_management)` after seeding. Sign in as `catalog-confirmed@lotline.test` and open **Seller listings** for the Leica with accepted bids. Publish two scheduled lots through **Sell**, edit one to **Start now**, then cancel it and open the same public link.
+
+For the search proof use an isolated fresh local database with the API running. Run `(cd api && uv run python -m app.seed --load-test)` to bring the total to 100,000 listings, then `k6 run -e API_HOST="$API_HOST" load/search.js` with k6 installed. The script checks 100 responses and a one-second p95. Production refuses both seed modes.
+
 With the worker running, queue a sample invitation with `(cd api && uv run python -m app.fixtures.mail)`. Run the `app.seed --mail` command above again after the worker’s next poll and look for `lotline-mail-fixture@lotline.test`. Newly delivered invitations include an **Accept invite** link in `html_body` and the same join URL in the plain-text `body`. Rerun the fixture to refresh the sample after the link expires or the local inbox is cleared.
 
 Run each command in a separate terminal after loading `eval "$(bin/setup env)"` in that terminal.
@@ -28,6 +34,10 @@ npm --prefix web run dev -- --hostname 127.0.0.1 --port "$WEB_PORT"
 ```
 
 Load sign-in accounts with `(cd api && uv run python -m app.fixtures.login)`. At `$APP_HOST/sign-in`, use `ADMIN_EMAIL` or `login-reader@lotline.test` with the local fixture passphrase `local-lotline-passphrase`. Both open Browse and can sign out there. Under **Admin**, choose **Invite member**, enter a local address such as `newmember@lotline.test` and send the invite. With the worker running, inspect the join link for that address using `app.seed --mail`. Use `login-suspended@lotline.test` with the same fixture passphrase to see the suspended account screen. Open `/orders` after signing out to see the sign-in prompt.
+
+For password recovery, run `(cd api && uv run python -m app.fixtures.password_reset)`. From **Sign in**, choose **Forgot password?** and enter the printed local address. With the worker running, find **Reset your Lotline password** for that address in `app.seed --mail`. Open the single-use link within one hour, save a matching password twice and sign in with it.
+
+With the local seed loaded, open **Admin** and search for Dylan Santos or Avery Brooks. Dylan starts active and Avery starts suspended. Confirm **Suspend access** or **Restore access**, then open **Audit log** to see the change. In a separate browser, use `dylan@lotline.test` and the same local fixture passphrase to check access before and after suspension. Reseeding preserves your moderation decisions.
 
 Open the invitation in a signed-out window. Enter a unique display name and the invited address, then enter a password of 12–128 characters twice. Create the account and open **Browse auctions** or check the local inbox for **Confirm your Lotline email**. The confirmation link leads to Browse with the member signed in. The sample lot and **Sell** both lead an unconfirmed member to the resend screen. To queue an invitation for a fresh local address, run `(cd api && uv run python -m app.fixtures.join)` and find the printed address in the local inbox.
 
@@ -52,3 +62,11 @@ After API changes, regenerate the typed web client with `(cd api && uv run pytho
 ## Founder-managed release
 
 The founder operates staging and production. Stamp the candidate Python artifact and build the web app from the same approved commit. Set a fresh `WORKER_DEPLOYMENT_ID` on the candidate API and worker for each production rollout so readiness confirms the replacement worker, including when the commit SHA matches a previous deployment. See the [launch runbook](docs/runbooks/launch.md) for production settings, initial admin, release preparation and five-minute alert verification. The [operations runbook](docs/runbooks/operations.md) covers health, private R2 backup, restore and rollback. The release launcher’s deployment checks are disabled by the current release configuration.
+
+### Preview and publish a listing
+
+Run the API, worker and web app with the same local environment and sample seed. Sign in as `catalog-confirmed@lotline.test` with `local-lotline-passphrase`. Choose Sell, enter a title, description, category and price, and select one or more JPEG, PNG or HEIC photos. Try Schedule for tomorrow, Preview listing, Edit listing and change the time. Publish and follow View public listing. Choose Start now on a new draft for a live example. Local uploads use the API origin and a database-specific folder under the system temporary directory. Use sample photos only.
+
+For production set `R2_ACCOUNT_ID` on the web server as well as the API and worker. Use the same private and public R2 bucket settings on both Python services. Configure private bucket CORS to allow only the exact `APP_HOST` origin for PUT and GET with Content-Type, and allow GET from that origin on `R2_PUBLIC_BASE_URL`. Keep public access disabled on the private bucket. Original upload URLs expire in five minutes. The worker stages cleaned previews privately and releases only WebP variants after publication.
+
+For a pair of offline sample images, run `uv run python -m app.fixtures.sell` in `api` with the local environment. Select sunrise.png followed by sunset.png from the printed folder and list them as “Coastal print pair” under Art.

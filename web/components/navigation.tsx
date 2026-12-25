@@ -6,13 +6,12 @@ import { SignOutButton } from "./account/sign-out-button";
 
 export async function Navigation() {
   const viewer = await readViewer((await cookies()).get(SESSION_COOKIE)?.value);
-  const publicFeatures = [features.browse, features.verifyReceipt];
+  const publicFeatures = [features.browse, features.verifyReceipt, features.sell];
   const available = viewer.state === "member"
     ? [
         ...publicFeatures,
         features.watchlist,
         features.myBids,
-        features.sell,
         features.sellerListings,
         features.receipts,
         features.orders,
@@ -23,6 +22,7 @@ export async function Navigation() {
 
   return (
     <nav className="actions" aria-label="Main navigation">
+      {viewer.state === "suspended" && <p role="alert" className="error">This account is suspended.</p>}
       {available.filter(({ enabled }) => enabled).map(({ href, label }) => (
         <Link className="action" key={href} href={href}>{label}</Link>
       ))}

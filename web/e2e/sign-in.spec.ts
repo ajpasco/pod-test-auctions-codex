@@ -102,3 +102,69 @@ test("protected pages prompt sign-in and suspended members can Browse publicly",
   await page.getByRole("link", { name: "Check a receipt" }).click();
   await expect(page.getByRole("heading", { name: "Check a receipt" })).toBeVisible();
 });
+
+async function expireFixturePause(email: string) {
+  await promisify(execFile)(".venv/bin/python", ["-c", `
+import asyncio, hmac, sys
+from sqlalchemy import update
+from app.accounts.login import LOGIN_FAILURE, LOGIN_PAUSE, LOGIN_WINDOW
+from app.db.engine import create_database
+from app.db.features import rate_limits
+from app.settings import Settings
+
+async def expire(email):
+    settings = Settings.load()
+    settings.require_local()
+    key = hmac.digest(settings.csrf_secret.encode(), f"sign-in:{email}".encode(), "sha256")
+    database = create_database(settings)
+    try:
+        async with database.begin() as conn:
+            result = await conn.execute(
+                update(rate_limits)
+                .where(rate_limits.c.key == key.hex(),
+                       rate_limits.c.kind.in_([LOGIN_FAILURE, LOGIN_PAUSE]))
+                .values(window_start=rate_limits.c.window_start - LOGIN_WINDOW)
+                .returning(rate_limits.c.kind)
+            )
+            assert LOGIN_PAUSE in result.scalars()
+    finally:
+        await database.dispose()
+
+asyncio.run(expire(sys.argv[1]))
+`, email], { cwd: "../api" });
+}
+
+for (const width of [390, 1280]) {
+  test(`paused member can retry on the open screen after expiry at ${width}px`, async ({ page, context }) => {
+    const { stdout } = await promisify(execFile)(".venv/bin/python", ["-m", "app.fixtures.password_reset"], { cwd: "../api" });
+    const email = stdout.trim();
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/sign-in");
+    const alert = page.getByRole("main").getByRole("alert");
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await submit(page, email, "wrong-password");
+      await expect(alert).toHaveText(incorrect);
+    }
+
+    const refusal = page.waitForResponse((response) =>
+      response.url().endsWith("/api/session/sign-in") && response.status() === 429);
+    await submit(page, email);
+    await refusal;
+    await expect(alert).toHaveText("Try signing in again in 15 minutes.");
+    const [reset] = await Promise.all([
+      context.waitForEvent("page"),
+      page.getByRole("link", { name: "Reset password" }).click({ modifiers: ["ControlOrMeta"] }),
+    ]);
+    await expect(reset.getByRole("heading", { name: "Reset password" })).toBeVisible();
+    await reset.close();
+
+    await expireFixturePause(email);
+    const retry = page.getByRole("button", { name: "Try signing in again" });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+    await submit(page, email);
+    await expect(page).toHaveURL(/\/browse$/);
+    await expect(page.getByRole("link", { name: "Account", exact: true })).toBeVisible();
+  });
+}

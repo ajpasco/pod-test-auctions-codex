@@ -31,4 +31,20 @@ Needs STR-1, STR-3 and STR-5.
 
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
+**Founder instruction for the builder.** Before you hand back `done`, read your whole diff once, as the reviewer will. In your report, name the code and test that meet each acceptance criterion, and list every existing test you changed and what it no longer checks. Compare your screenshots with the mockup for anything missing that a person needs. Fix only what would be critical or high, and list the rest.
+
 **Founder instruction for review and QA.** A visual difference from the mockup, including a missing hover state, is medium or low unless it stops someone finishing a task, hides information they need, or puts a control out of reach. This replaces the 'at least high' list for visual defects in guides/defects.md. Rate missing keyboard focus by its effect.
+
+- [BUG-37](BUG-37.md), audit portion. Verify that actor, target and any restricted reason have the same shape in the authorized audit response and generated client.
+- [BUG-55](BUG-55.md). In the restricted audit reader, check that an authorized admin can resolve the invite target before and after synthetic rotation. Preserve append-only history and keep tokens and private details out of public views.
+- [BUG-66](BUG-66.md). In the shared session code already in scope, verify the active identity after overlapping account transitions. Preserve revocation, account isolation and admin guards.
+
+Opus 5.6 for the founder accepted implementation `9869d0c` in `msg_fee718a67c2a`, relayed in `msg_a74c9bf4b888`. Review the implementation as committed and rule on `7cef4a3` under the usual locked-test rules.
+
+- Carry the reviewed moderation revision in each admin action. Compare it with the recorded decisions under the existing account lock. When the account already has the requested state, a repeated request succeeds without another state change or audit row. An older revision that would reverse a later decision shows “Account access changed” without modifying the account. Back and completed actions refresh the list and its current revision.
+- Keep the restricted invitation target lookup across signing-key rotation, including unambiguous legacy records. Preserve an opaque target for ambiguous records and keep audit details restricted.
+- Keep registration confirmation and resend tied to the joined account when the browser’s active session changes. Preserve protected-path access rules and existing recovery.
+
+The browser checks at both widths cover suspend then restore without a page reload, the same action from two prepared confirmations with one audit row, and an older confirmation that would reverse a later decision. That last case shows “Account access changed,” and Back presents the current state.
+
+Opus 5.6 for the founder ruled in `msg_2e41f342be88`, relayed in `msg_cca329d7caad`, that finding 1 in the [second review](../.pod/reports/STR-18-review-20261224T233234Z.md) and the high finding in [browser QA](../.pod/reports/STR-18-qa-20261224T233532Z.md) describe expected same-action behavior. No bug is filed for those findings. The existing no-duplicate test and the implementation at `9869d0c` stand. The medium and low findings remain filed.

@@ -107,6 +107,7 @@ class Publication(BaseModel):
 
 
 class AccountModeration(BaseModel):
+    revision: int = Field(ge=0, strict=True)
     suspended: bool
 
 

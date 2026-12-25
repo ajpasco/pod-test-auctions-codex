@@ -50,11 +50,17 @@ export function webSettings(read: Reader = environment) {
       supportEmail: read("SUPPORT_EMAIL"),
       alertEmail: undefined,
       sentryDsn: undefined,
-      publicImageUrl: undefined,
+      uploadOrigin: read("API_HOST") ?? "http://127.0.0.1:8000",
+      publicImageUrl: (read("API_HOST") ?? "http://127.0.0.1:8000") + "/api/local-media/public",
     };
   }
   return {
     production: true,
+    get uploadOrigin() {
+      const account = required(read, "R2_ACCOUNT_ID");
+      if (!/^[a-f0-9]{32}$/i.test(account)) throw new Error("Invalid R2_ACCOUNT_ID");
+      return `https://${account}.r2.cloudflarestorage.com`;
+    },
     alertEmail: email(read, "SENTRY_ALERT_EMAIL"),
     appHost: httpsUrl(read, "APP_HOST", "origin"),
     apiHost: httpsUrl(read, "API_HOST", "origin"),

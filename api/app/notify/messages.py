@@ -29,7 +29,7 @@ ACCOUNT_MESSAGES = {
     "reset": (
         "/reset/complete",
         "Reset your Lotline password",
-        "Use this link to reset your password.",
+        "Use this link to reset your password within one hour.",
     ),
 }
 AUCTION_MESSAGES = {
@@ -121,7 +121,7 @@ async def eligible_message(
         return None
     destination = f"{settings.app_host}{path}"
     body = f"{description}\n\n{destination}"
-    if kind in ("invite", "confirmation"):
+    if kind in ACCOUNT_MESSAGES:
         sender = settings.mail_from or "notifications@lotline.test"
         return Message(
             recipient,
@@ -132,7 +132,11 @@ async def eligible_message(
                 description,
                 destination,
                 sender,
-                "Accept invite" if kind == "invite" else "Confirm email",
+                {
+                    "invite": "Accept invite",
+                    "confirmation": "Confirm email",
+                    "reset": "Reset password",
+                }[kind],
             ),
         )
     return Message(recipient, subject, body)

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { signIn } from "../../lib/api";
 import { accountEntry } from "../../lib/account-entry";
 import { useActionState } from "../../lib/action-state";
@@ -18,8 +18,9 @@ export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
   confirmationRecovery?: boolean;
 }) {
   const { state, run } = useActionState<void>();
+  const [retrying, setRetrying] = useState(false);
   const pending = state.phase === "pending";
-  const message = state.phase === "failed" ? state.message : undefined;
+  const message = state.phase === "failed" && !retrying ? state.message : undefined;
   const restricted = suspendedSession || message === suspended;
   const heading = restricted ? "Account suspended"
     : message === paused ? "Sign-in paused"
@@ -28,6 +29,7 @@ export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setRetrying(false);
     const fields = new FormData(event.currentTarget);
     const email = String(fields.get("email") ?? "");
     const password = String(fields.get("password") ?? "");
@@ -52,6 +54,9 @@ export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
         ) : message === paused ? (
           <div className="surface stack">
             <p className={`${styles.notice} ${styles.warning}`} role="alert">{paused}</p>
+            <button className="action primary" type="button" onClick={() => setRetrying(true)}>
+              Try signing in again
+            </button>
             <Link className="action" href="/reset">Reset password</Link>
           </div>
         ) : (

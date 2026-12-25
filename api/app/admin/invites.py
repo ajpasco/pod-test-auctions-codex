@@ -79,6 +79,13 @@ async def send_invitation(
         return InviteFailure.LIMIT_REACHED
 
     notice = await issue_invitation(conn, settings, actor, recipient, event_key)
+    # Preserve the request reference so the private reader can match the
+    # recipient-qualified event even after the mail signing key rotates.
+    await conn.execute(
+        notifications.update()
+        .where(notifications.c.id == notice)
+        .values(target_id=request_id)
+    )
     audit_id = uuid4()
     await conn.execute(
         insert(admin_actions).values(

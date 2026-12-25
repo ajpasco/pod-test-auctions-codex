@@ -10,23 +10,47 @@ from uuid import UUID, uuid4
 import procrastinate
 from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
 from psycopg import OperationalError, ProgrammingError
-from psycopg.conninfo import conninfo_to_dict, timeout_from_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo, timeout_from_conninfo
 from psycopg_pool import PoolTimeout
-from sqlalchemy import func
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.auctions.activation import activate_due
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
+from app.listings.jobs import PENDING, drain
 from app.monitoring import configure_monitoring, record
 from app.notify.jobs import drain_notifications, release_claim
 from app.notify.providers import mail_provider
 from app.settings import ConfigurationError, Settings
 
 MAIL_SWEEP_SECONDS = 10
+STALLED_WORKER_SECONDS = 30
+
+
+async def recover_photo_sweep(database: AsyncEngine) -> None:
+    # Pruning clears worker_id but leaves the running lock. A quick restart
+    # can also precede pruning, so check the worker heartbeat in that case.
+    # Fail only the abandoned sweep. Its replacement reads durable photo state.
+    async with database.begin() as conn:
+        await conn.execute(
+            text("""
+                UPDATE procrastinate_jobs AS job
+                SET status = 'failed', attempts = attempts + 1
+                WHERE job.queue_name = 'photos' AND job.task_name = 'listing_photos'
+                  AND job.lock = 'listing-photos' AND job.status = 'doing'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM procrastinate_workers AS worker
+                      WHERE worker.id = job.worker_id
+                        AND worker.last_heartbeat >= now() - make_interval(secs => :timeout)
+                  )
+            """),
+            {"timeout": STALLED_WORKER_SECONDS},
+        )
 
 
 async def heartbeat(database: AsyncEngine, settings: Settings | None = None) -> None:
@@ -93,16 +117,27 @@ async def open_mail_queue(app: procrastinate.App) -> AsyncIterator[None]:
 
 
 def mail_queue_conninfo(settings: Settings) -> str:
-    url = database_url(settings, "postgresql").render_as_string(hide_password=False)
+    url = database_url(settings)
     try:
-        options = conninfo_to_dict(url)
+        _, kwargs = url.get_dialect()().create_connect_args(url)
+        conninfo = make_conninfo(**kwargs)
+        options = conninfo_to_dict(conninfo)
     except ProgrammingError:
         raise ConfigurationError("Invalid DATABASE_URL") from None
     try:
         timeout_from_conninfo(options)
     except ProgrammingError:
         raise ConfigurationError("Invalid connect_timeout in DATABASE_URL") from None
-    return url
+    if options.get("sslmode", "prefer") not in {
+        "disable",
+        "allow",
+        "prefer",
+        "require",
+        "verify-ca",
+        "verify-full",
+    }:
+        raise ConfigurationError("Invalid sslmode in DATABASE_URL")
+    return conninfo
 
 
 async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> None:
@@ -122,6 +157,32 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                     status=503,
                     duration_ms=0,
                 )
+
+        async def process_photos() -> None:
+            await drain(database, settings)
+
+        photo_task = app.task(name="listing_photos", queue="photos")(process_photos)
+
+        async def schedule_photos() -> None:
+            while True:
+                try:
+                    async with database.connect() as conn:
+                        pending = await conn.scalar(select(1).where(PENDING).limit(1))
+                    if pending:
+                        await recover_photo_sweep(database)
+                        with suppress(AlreadyEnqueued):
+                            await photo_task.configure(
+                                lock="listing-photos", queueing_lock="listing-photos"
+                            ).defer_async()
+                except ConnectorException, SQLAlchemyError:
+                    record(
+                        "worker",
+                        "photo_queue_failed",
+                        request_id=str(uuid4()),
+                        status=503,
+                        duration_ms=0,
+                    )
+                await asyncio.sleep(0.4)
 
         task = app.task(name="drain_notifications", queue="mail")(process_mail)
         sweep = task.configure(queueing_lock="lotline-mail-sweep")
@@ -145,13 +206,18 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
         # Own the scheduler's lifetime alongside the queue worker.
         async with open_mail_queue(app), asyncio.TaskGroup() as group:
             scheduler = group.create_task(schedule_mail())
+            photo_scheduler = group.create_task(schedule_photos())
             queue_task = asyncio.current_task()
             try:
                 while True:
                     started = monotonic()
                     try:
                         await app.run_worker_async(
-                            queues=["mail"],
+                            queues=["mail", "photos"],
+                            concurrency=2,
+                            stalled_worker_timeout=STALLED_WORKER_SECONDS,
+                            listen_notify=False,
+                            fetch_job_polling_interval=0.4,
                             install_signal_handlers=False,
                             shutdown_graceful_timeout=9,
                             delete_jobs="successful",
@@ -167,6 +233,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                         await asyncio.sleep(MAIL_SWEEP_SECONDS)
             finally:
                 scheduler.cancel()
+                photo_scheduler.cancel()
 
 
 async def run(settings: Settings) -> None:
@@ -180,8 +247,10 @@ async def run(settings: Settings) -> None:
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(heartbeat_loop(database, settings, stopping))
+            activation = group.create_task(activate_due(database))
             mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
+            activation.cancel()
             mail_task.cancel()
     finally:
         await database.dispose()

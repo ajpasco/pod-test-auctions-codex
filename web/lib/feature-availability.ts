@@ -1,10 +1,10 @@
 export const features = {
   browse: { label: "Browse", href: "/browse", enabled: true },
   signIn: { label: "Sign in", href: "/sign-in", enabled: true },
-  watchlist: { label: "Watchlist", href: "/watchlist", enabled: false },
+  watchlist: { label: "Watchlist", href: "/watchlist", enabled: true },
   myBids: { label: "My bids", href: "/my-bids", enabled: false },
-  sell: { label: "Sell", href: "/sell", enabled: false },
-  sellerListings: { label: "Seller listings", href: "/seller-listings", enabled: false },
+  sell: { label: "Sell", href: "/sell", enabled: true },
+  sellerListings: { label: "Seller listings", href: "/seller-listings", enabled: true },
   receipts: { label: "Receipts", href: "/receipts", enabled: false },
   verifyReceipt: { label: "Check a receipt", href: "/verify/receipt", enabled: true },
   orders: { label: "Orders", href: "/orders", enabled: false },
