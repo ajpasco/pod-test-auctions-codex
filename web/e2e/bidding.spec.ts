@@ -57,3 +57,78 @@ test("lot review, correction, pending and uncertain confirmation", async ({
     "Enter more than your previous maximum",
   );
 });
+
+test("phone gallery leaves room to bid and a failed send can retry", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(60000);
+  async function login(tab: typeof page, member: string) {
+    await tab.goto("/sign-in");
+    await tab.getByLabel("Email").fill(member + "@lotline.test");
+    await tab.getByLabel("Password").fill("local-lotline-passphrase");
+    await tab.getByRole("button", { name: "Sign in", exact: true }).click();
+    await tab.waitForURL("**/browse");
+  }
+  await login(page, "catalog-confirmed");
+  await page.goto("/sell");
+  const field = (name: string) => page.locator('[name="' + name + '"]');
+  await field("title").fill("Brass lamp with two photographs");
+  await field("description").fill("Adjustable metal shade");
+  await field("category").selectOption("Design");
+  await field("price").fill("100.00");
+  await field("duration").selectOption("5");
+  const photos = await page.evaluate(() =>
+    ["olive", "gold"].map((color) => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 300, 150);
+      return canvas.toDataURL().split(",")[1];
+    }),
+  );
+  await field("photos").setInputFiles(
+    photos.map((data, i) => ({
+      name: i + ".png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    })),
+  );
+  await page.getByText("Preview listing", { exact: true }).click();
+  await page.getByRole("button", { name: /Publish/ }).click({ timeout: 12000 });
+  await page.getByText("View public listing").click({ timeout: 12000 });
+  await page.waitForURL("**/lots/*");
+  const bidder = await browser.newPage({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    await login(bidder, "watcher");
+    await bidder.goto(page.url());
+    const images = bidder.locator("main img");
+    await expect(images).toHaveCount(2);
+    await expect(images.first()).toBeInViewport({ ratio: 1 });
+    await expect(bidder.locator("#bid")).toBeInViewport({ ratio: 1 });
+    const review = bidder.getByText("Review bid", { exact: true });
+    await expect(review).toBeInViewport({ ratio: 1 });
+    await images.last().scrollIntoViewIfNeeded();
+    await expect(images.last()).toBeInViewport({ ratio: 1 });
+    await bidder.getByLabel("Increase maximum").click();
+    await expect(bidder.locator("#bid")).toHaveValue("110.00");
+    await bidder.getByLabel("Decrease maximum").click();
+    await expect(bidder.locator("#bid")).toHaveValue("105.00");
+    await review.click();
+    await bidder.route("**/auctions/*/bids", (route) => route.abort(), {
+      times: 1,
+    });
+    await bidder.getByText("Confirm bid", { exact: true }).click();
+    await expect(bidder.locator("main code")).toHaveCount(0);
+    await bidder.getByText("Retry confirmation").click();
+    await expect(bidder.locator("main code")).toHaveText(/^1-[a-f0-9]{12}$/);
+    await page.reload();
+    await expect(page.locator("main")).not.toContainText("$105.00");
+  } finally {
+    await bidder.close();
+  }
+});
