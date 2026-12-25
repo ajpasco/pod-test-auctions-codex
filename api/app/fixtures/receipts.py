@@ -9,13 +9,9 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.auctions.clock import db_now
-from app.auctions.lifecycle import transition
-from app.db.engine import create_database
 from app.db.features import auctions, log_entries
-from app.fixtures import closing
+from app.fixtures.cancellation_verification import main as cancelled_example
 from app.log.encoding import instant
-from app.log.entries import append_change
 from app.settings import Settings
 
 SNAPSHOT = Path(__file__).resolve().parents[3] / "idea/lotline-1268.json"
@@ -61,33 +57,6 @@ async def seed(settings: Settings, database: AsyncEngine) -> None:
                 )
             )
             previous = bid["hash"]
-
-
-async def cancelled_example() -> None:
-    """Create a separate cancelled lot without changing the live catalog sample."""
-    settings = Settings.load()
-    settings.require_local()
-    database = create_database(settings)
-    try:
-        key = await closing.seed(settings, database)
-        async with AsyncSession(database) as session, session.begin():
-            await session.execute(
-                select(auctions.c.id).where(auctions.c.id == key).with_for_update()
-            )
-            now = await db_now(session)
-            await transition(session, key, status="cancelled", closed_at=now)
-            await append_change(session, key, now, "cancelled")
-            bid = (
-                await session.execute(
-                    select(log_entries.c.payload, log_entries.c.fingerprint)
-                    .where(log_entries.c.auction_id == key, log_entries.c.kind == "bid")
-                    .order_by(log_entries.c.sequence.desc())
-                    .limit(1)
-                )
-            ).one()
-        print(key, f"{bid.payload['bid_sequence']}-{bid.fingerprint[:12]}")
-    finally:
-        await database.dispose()
 
 
 if __name__ == "__main__":

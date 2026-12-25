@@ -128,11 +128,64 @@ function replay(terms: Entry, bids: Entry[], reveals: Entry[], winnerCheck: Chec
   return { winner, price: winner === null ? null : price };
 }
 
-export async function verify(log: PublicEvidence) {
+function sealedResult(title: unknown, fingerprint: string, ruleVersion: unknown, cancellation: Check, integrity: Check) {
+  const skipped: Check = { status: "Not applicable" };
+  return {
+    ok: cancellation.status === "Pass" && integrity.status === "Pass",
+    title, fingerprint, ruleVersion, winner: null, price: null,
+    checks: { cancellation, integrity, reveals: skipped, winner: skipped, price: skipped },
+  };
+}
+
+export type Illustration = {
+  fixture: string;
+  lot: number;
+  auction: string;
+  status: string;
+  finalFingerprint: string;
+  events: Entry[];
+};
+
+// The mockup predates the versioned log. Its bids lack the production
+// payloads, so compare the ordered public events to the supplied snapshot.
+async function verifyIllustration(log: Illustration) {
+  const { events, finalFingerprint } = log;
+  const cancellation = pass(), integrity = pass();
+  const last = events.at(-1);
+  if (log.status !== "cancelled" || last?.kind !== "cancelled" ||
+      last.reason !== "Listing removed by an administrator." ||
+      events.slice(0, -1).some(e => e.kind !== "opened" && e.kind !== "accepted_bid")) {
+    fail(cancellation, last);
+  }
+  const canonical = events.map(e => JSON.stringify(e, Object.keys(e).sort())).join("\n");
+  const snapshot = await digest(encode.encode(canonical));
+  if (log.lot !== 1268 || log.auction !== "Leica M6 Classic" ||
+      snapshot !== "196155a4c221ce079eab92a49650a3b95f435a9c52cc47f7b0df64ad487fb97d" ||
+      last?.fingerprint !== finalFingerprint) fail(integrity);
+  return sealedResult(log.auction, finalFingerprint, "illustration", cancellation, integrity);
+}
+
+function cancellationCheck(entries: Entry[], hasBids: boolean) {
+  const cancellation = pass();
+  const last = entries.at(-1);
+  const removed = "Listing removed by an administrator";
+  if (last?.kind !== "cancelled" || !Number.isFinite(micros(last.occurred_at)) ||
+      ((hasBids || last.message !== undefined) && last.message !== removed) ||
+      entries.slice(0, -1).some(event => event.kind === "cancelled") ||
+      entries.some(event => event.kind === "closed" || event.kind === "reveal" ||
+        ["maximum_cents", "salt", "winner_number", "final_price_cents", "reason"].some(key => key in event))) {
+    fail(cancellation, last);
+  }
+  return cancellation;
+}
+
+export async function verify(log: PublicEvidence | Illustration) {
+  if (!("entries" in log)) return verifyIllustration(log);
   const checks = {
     integrity: pass(), reveals: pass(), winner: pass(), price: pass(), cutoff: pass(), seller: pass(),
   };
   const { entries, fingerprint } = log;
+  const cancelled = log.status === "cancelled" || entries.some(e => e.kind === "cancelled");
   const ruleVersion = entries[0]?.rule_version;
   const bids: Entry[] = [], reveals: Entry[] = [];
   let terms: Entry = {};
@@ -142,6 +195,9 @@ export async function verify(log: PublicEvidence) {
     if (event.rule_version !== 1 || event.sequence !== i + 1 || event.auction_id !== log.auction_id ||
         !await intact(event, previous)) fail(checks.integrity, event);
     previous = String(event.fingerprint);
+    if (cancelled && !(micros(event.occurred_at) >= (i ? micros(entries[i - 1].occurred_at) : -Infinity))) {
+      fail(checks.integrity, event);
+    }
 
     if (i === 0 && event.kind !== "opening") fail(checks.integrity, event);
     if (closed && event.kind !== "reveal") fail(checks.integrity, event);
@@ -150,7 +206,8 @@ export async function verify(log: PublicEvidence) {
       case "edited":
         if ((event.kind === "opening") !== (i === 0) || bids.length ||
             typeof event.title !== "string" || !event.title) fail(checks.integrity, event);
-        if (!integer(event.seller_number) || event.seller_number < 0 || (i > 0 && terms.seller_number !== event.seller_number)) {
+        if (!cancelled && (!integer(event.seller_number) || event.seller_number < 0 ||
+            (i > 0 && terms.seller_number !== event.seller_number))) {
           fail(checks.seller, event);
         }
         terms = event;
@@ -158,11 +215,19 @@ export async function verify(log: PublicEvidence) {
       case "bid":
         bids.push(event);
         if (event.bid_sequence !== bids.length) fail(checks.integrity, event);
+        if (cancelled) {
+          if (!integer(event.bidder_number) || event.bidder_number < 1 ||
+              typeof event.seal !== "string" || !/^[a-f0-9]{64}$/.test(event.seal)) fail(checks.integrity, event);
+          break;
+        }
         if (!integer(event.bidder_number) || event.bidder_number < 1 ||
             event.bidder_number === terms.seller_number) fail(checks.seller, event);
         break;
       case "extension":
         if (entries[i - 1]?.kind !== "bid" || event.bid_sequence !== bids.length) fail(checks.integrity, event);
+        break;
+      case "cancelled":
+        if (i !== entries.length - 1) fail(checks.integrity, event);
         break;
       case "closed":
         closed = event;
@@ -174,6 +239,11 @@ export async function verify(log: PublicEvidence) {
       default:
         fail(checks.integrity, event);
     }
+  }
+  if (cancelled) {
+    if (previous !== fingerprint || entries.at(-1)?.kind !== "cancelled") fail(checks.integrity);
+    const cancellation = cancellationCheck(entries, bids.length > 0);
+    return sealedResult(terms.title, fingerprint, ruleVersion, cancellation, checks.integrity);
   }
   if (!closed || previous !== fingerprint) fail(checks.integrity, entries.at(-1));
   for (const [i, bid] of bids.entries()) {

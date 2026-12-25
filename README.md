@@ -41,6 +41,12 @@ In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unso
 
 Choose **Download JSON** and run `node tools/verifier/verify.mjs path/to/download.json` from the repository root. See the [offline verifier guide](tools/verifier/README.md) for check results and exit codes. The separate accelerated cutoff walkthrough below deliberately shortens the original deadline, so its cutoff check fails.
 
+### Verify a cancellation
+
+After seeding, run `(cd api && uv run python -m app.fixtures.cancellation_verification)`. Enter the printed receipt code in **Check a receipt** and choose **View cancellation checks**. Inspect **Public event history**, download the sealed JSON and run the same Node command as above. Only cancellation and log integrity apply.
+
+Open **Failed check example** for the offline Leica record. **Save failed sealed sample** and **See standalone result** use the same file. Its recorded fingerprint differs from the last event, so the verifier exits with code 1. **Passing example** keeps the same events and uses the matching fingerprint. The illustrative format predates version 1, so the verifier compares its ordered events against the supplied snapshot.
+
 ### Follow your bids
 
 Run `(cd api && uv run python -m app.fixtures.my_bids)` after seeding. Sign in as `positions@lotline.test` with the local passphrase and open **My bids** to see two live and two finished auctions. From a second browser, bid $200 on the Walnut Writing Desk as `rival@lotline.test` and watch the first browser update. Use `no-bids@lotline.test` for the empty view and `tracking@lotline.test` to follow the camera while deletion is pending. Rerunning the fixture keeps accepted bids and outcomes.
