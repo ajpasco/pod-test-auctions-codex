@@ -58,4 +58,4 @@ Use `auctions.bidding.place`, full database-clock precision and one transaction 
 ### First independent review follow-up
 
 - Prevent a deadlock between an incoming challenger and the current leader raising while waiting for the same lot lock. Preserve serialization of account restrictions, bid acceptance and outbid intent. Verify that both valid submissions can finish under that overlap.
-- Bind confirmation to the material terms the bidder reviewed. If a seller edit wins after review and the new minimum still permits the amount, require a fresh review, retain the entered amount and record no bid, receipt, extension or outbid intent. Preserve the original response for an authorized replay of a completed bid.
+- The founder approved this repair for the deadlock only. The seller edit race is deferred as [BUG-160](BUG-160.md). The other eight medium findings remain in the backlog.
