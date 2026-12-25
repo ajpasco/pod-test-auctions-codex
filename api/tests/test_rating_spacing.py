@@ -59,6 +59,7 @@ async def test_measurement_spacing(database, sale, paid, title, draft, correctio
         ("Sample   blue  frame", "Sample blue frame"),
         ("Sample blue frame", "Sample  blue\tframe"),
         ("Sample   35 mm lens", "Sample 35mm lens"),
+        ("Sample 25µm filter", "Sample 25 µm filter"),
     ],
 )
 async def test_other_paid_title_spacing(database, paid, purchase, title, reference):

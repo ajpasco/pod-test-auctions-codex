@@ -14,6 +14,9 @@ __all__ = ["create_account", "database", "order", "paid", "sale"]
     [
         ("5Star wall clock", "5 star service—thank you."),
         ("Sample 35 mm lens", "Arrived 35 minutes early. Very helpful."),
+        ("Sample 35 mm lens", "Thanks for the 35-minute pickup window."),
+        ("Sample 5in frame", "A 5 in every category."),
+        ("Sample 5 in frame", "A 5 in every category."),
     ],
 )
 async def test_numerical_praise_publishes_once(database, sale, paid, title, praise):
@@ -42,3 +45,17 @@ def test_feedback_quantity_does_not_hide_an_item_reference():
         assert identifying(
             f"{praise} Collected the {reference}.", title, 101, rating_buyer=True
         )
+
+
+@pytest.mark.parametrize(
+    ("title", "draft"),
+    [
+        ("Sample 25µm filter", "Collected the 25 µm."),
+        ("Sample 25 µm filter", "Collected the 25µm."),
+        ("Sample 5in frame", "Collected the 5 in."),
+        ("Sample 5in frame", "A 5 in every category. Collected the 5 in."),
+        ("Sample 5 in frame", "Collected the 5in."),
+    ],
+)
+def test_measurement_stays_private(title, draft):
+    assert identifying(draft, title, 101, rating_buyer=True)
