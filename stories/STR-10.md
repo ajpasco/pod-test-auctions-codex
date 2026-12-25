@@ -49,3 +49,5 @@ Needs STR-1, STR-2, STR-5, STR-7, STR-8 and STR-9.
 **Founder instruction for review and QA.** For every critical or high, answer two questions in plain words. What is the chance of this happening, the way this app will really be used and run? If it happens, can we live with it? Keep it critical or high only if it could really happen and we can't live with it. If you don't know the chance, don't assume the worst: rate it medium or low. One exception keeps its rating, and the founder decides: a bid, payment or auction result that is lost or wrong, or private data shown to the wrong person.
 
 Use `auctions.bidding.place`, full database-clock precision and one transaction for ordered bid, seal, receipt, price, extension, outbid intent and change signal. Keep original outcomes for authorized retries. Include all REQ-3 AC3 amount limits and messages.
+
+- [BUG-111](BUG-111.md). On a live lot with multiple photos, the first 390 × 844 CSS pixel viewport must show the lot photo, the maximum input and Review bid together before scrolling. Keep the full gallery available.
