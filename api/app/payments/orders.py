@@ -3,6 +3,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException
+from pydantic import BaseModel
 from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +13,7 @@ from app.db.features import (
     listings,
     orders,
     payment_events,
+    ratings,
     settlements,
     users,
 )
@@ -22,6 +24,45 @@ from app.routers.contracts import PrivateOrder
 from app.settings import Settings
 
 
+class RatingTarget(BaseModel):
+    id: UUID
+    display_name: str
+    submitted: bool
+
+
+async def rating_target(
+    session: AsyncSession, order: RowMapping, buyer: bool
+) -> RatingTarget | None:
+    """Called with a party-scoped order from payments.orders.find."""
+    if order["status"] != "paid":
+        return None
+    other = order["seller_id" if buyer else "buyer_id"]
+    if other is None:
+        return None
+    submitted = (
+        select(ratings.c.id)
+        .where(
+            ratings.c.order_id == order["id"],
+            ratings.c.rater_role == ("buyer" if buyer else "seller"),
+        )
+        .exists()
+    )
+    row = (
+        await session.execute(
+            select(users.c.display_name, submitted.label("submitted")).where(
+                users.c.id == other, users.c.email.is_not(None)
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    return RatingTarget(
+        id=other,
+        display_name=row.display_name or "Lotline member",
+        submitted=row.submitted,
+    )
+
+
 class OrderView(PrivateOrder):
     confirmed_at: datetime | None
     received_at: datetime | None
@@ -29,6 +70,7 @@ class OrderView(PrivateOrder):
     fee_cents: int | None
     seller_amount_cents: int | None
     seller_name: str | None
+    rating: RatingTarget | None
     title: str
     buyer: bool
     pending: bool
@@ -44,7 +86,7 @@ async def find(
 ) -> RowMapping:
     c = orders.c
     query = (
-        select(orders, listings.c.title)
+        select(orders, listings.c.title, auctions.c.lot_number)
         .select_from(orders)
         .join(auctions)
         .join(listings)
@@ -123,15 +165,7 @@ async def view(
         if paid
         else None
     )
-    seller = (
-        await session.scalar(
-            select(users.c.display_name).where(
-                users.c.id == row["seller_id"], users.c.email.is_not(None)
-            )
-        )
-        if paid and buyer
-        else None
-    )
+    rating = await rating_target(session, row, buyer)
     return OrderView(
         id=row["id"],
         auction_id=row["auction_id"],
@@ -142,7 +176,8 @@ async def view(
         status="unpaid"
         if row["status"] == "due" and now >= row["due_at"]
         else row["status"],
-        seller_name=seller,
+        seller_name=rating.display_name if buyer and rating else None,
+        rating=rating,
         confirmed_at=row["paid_at"],
         received_at=arrival,
         reported_late=arrival is not None and arrival >= row["due_at"],

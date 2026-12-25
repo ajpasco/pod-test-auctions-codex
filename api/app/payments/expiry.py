@@ -3,20 +3,18 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import HTTPException
-from sqlalchemy import RowMapping, func, select
+from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auctions import clock
 from app.auctions.lifecycle import recheck_deletions
 from app.db.features import checkout_sessions as sessions
-from app.db.features import orders, ratings, users
+from app.db.features import orders
 from app.fixtures.checkout import LocalCheckout
 from app.notify.eligibility import recipient_email
 from app.notify.outbox import enqueue_auction
 from app.payments.checkout import save
 from app.payments.stripe_client import Attempt, StripeCheckout
-from app.routers.contracts import PublicProfile
 from app.settings import Settings
 
 ACTIVE = ("creating", "uncertain", "open")
@@ -101,40 +99,3 @@ async def close_checkout(session: AsyncSession, settings: Settings, key: UUID) -
         attempt.provider_session_id = hosted.id
         hosted = await provider.expire(attempt)
     await save(session, key, hosted)
-
-
-async def profile(session: AsyncSession, key: UUID) -> PublicProfile:
-    now = await clock.db_now(session)
-    unpaid = (
-        select(func.count())
-        .select_from(orders)
-        .where(
-            orders.c.buyer_id == key,
-            (orders.c.status == "unpaid")
-            | ((orders.c.status == "due") & (orders.c.due_at <= now)),
-        )
-    )
-    visible = (
-        select(func.count())
-        .select_from(ratings)
-        .where(ratings.c.rated_user_id == key, ratings.c.removed_at.is_(None))
-    )
-    row = (
-        (
-            await session.execute(
-                select(
-                    users.c.id,
-                    func.coalesce(users.c.display_name, "Lotline member").label(
-                        "display_name"
-                    ),
-                    unpaid.scalar_subquery().label("unpaid_count"),
-                    visible.scalar_subquery().label("rating_count"),
-                ).where(users.c.id == key, users.c.email.is_not(None))
-            )
-        )
-        .mappings()
-        .one_or_none()
-    )
-    if row is None:
-        raise HTTPException(404, "Profile unavailable.")
-    return PublicProfile.model_validate(row)
