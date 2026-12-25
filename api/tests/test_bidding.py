@@ -329,3 +329,72 @@ async def test_changed_minimum_and_late(database, sale, create_account):
             await c.scalar(select(d.auctions.c.bid_count).where(d.auctions.c.id == key))
             == 2
         )
+
+
+async def test_stale_review_tied_raise_and_receipt(database, sale, create_account):
+    import hashlib
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    key, _, _ = sale
+    _, early = await create_account(admin=False)
+    _, late = await create_account(admin=False)
+    _, observer = await create_account(admin=False)
+    settings = Settings.load()
+    url = f"/api/auctions/{key}"
+    async with client_for(database, settings, observer) as client:
+        await csrf(client)
+        review = await client.post(
+            url + "/bid-review",
+            json={"amount": "105.00", "displayed_minimum_cents": 10500},
+        )
+        submission = review.json()["submission"]
+        for raw, amount, price, leading in [
+            (early, 10500, 10000, True),
+            (late, 10500, 10500, False),
+            (early, 11000, 10500, True),
+            (late, 11000, 11000, False),
+        ]:
+            result = (await submit(database, key, raw, amount)).json()
+            assert result["current_price_cents"] == price
+            assert (result["position"] == "Leading") is leading
+        stale = await client.post(url + "/bids", json=submission)
+        assert stale.status_code == 409
+        assert stale.json()["detail"] == "The price changed. Review the new minimum."
+        current = (await client.get(url + "/bid-terms")).json()
+        assert current["minimum_cents"] == 11500
+        assert current["previous"] is None and current["bid_count"] == 4
+    async with database.connect() as c:
+        evidence = (
+            await c.execute(
+                select(
+                    d.bids,
+                    d.receipts.c.code,
+                    d.bid_seals.c.encrypted_salt,
+                    d.bid_seals.c.commitment,
+                )
+                .join(d.receipts)
+                .join(d.bid_seals)
+                .where(d.bids.c.auction_id == key)
+                .order_by(d.bids.c.sequence)
+            )
+        ).all()
+        digests = (
+            await c.scalars(
+                select(d.log_entries.c.fingerprint)
+                .where(d.log_entries.c.auction_id == key, d.log_entries.c.kind == "bid")
+                .order_by(d.log_entries.c.sequence)
+            )
+        ).all()
+        assert len(evidence) == len(digests) == 4
+        for row, digest in zip(evidence, digests, strict=True):
+            assert row.code == f"{row.sequence}-{digest[:12]}"
+            sealed = row.encrypted_salt
+            salt = AESGCM(settings.seal_key).decrypt(
+                sealed[:12], sealed[12:], row.id.bytes
+            )
+            assert len(salt) == 32
+            assert (
+                row.commitment
+                == hashlib.sha256(str(row.maximum_cents).encode() + salt).hexdigest()
+            )
