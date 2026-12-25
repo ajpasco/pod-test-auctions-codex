@@ -92,6 +92,7 @@ export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AdminListing = { "auction_id": string; "bid_count": number; "id": string; "lot_number": number; "status": string; "title": string; };
+export type AdminRating = { "comment": string | null; "created_at": string; "id": string; "rated": string; "rater": string; "stars": number; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidPosition = { "auction_id": string; "position": string; "title": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
@@ -169,8 +170,16 @@ export function removeAdminListing(id: string, body: Removal, options: RequestOp
   return request<void>(`/api/admin/listings/${encodeURIComponent(id)}`, "DELETE", options, body);
 }
 
-export function removeAdminRating(id: string, body: Removal, options: RequestOptions = {}): Promise<void> {
-  return request<void>(`/api/admin/ratings/${encodeURIComponent(id)}`, "DELETE", options, body);
+export function listAdminRatings(query: { q?: string; offset?: number } = {}, options: RequestOptions = {}): Promise<Array<AdminRating>> {
+  return request<Array<AdminRating>>(withQuery(`/api/admin/ratings`, query), "GET", options);
+}
+
+export function removeAdminRating(id: string, options: RequestOptions = {}): Promise<void> {
+  return request<void>(`/api/admin/ratings/${encodeURIComponent(id)}`, "DELETE", options);
+}
+
+export function getAdminRating(id: string, options: RequestOptions = {}): Promise<AdminRating> {
+  return request<AdminRating>(`/api/admin/ratings/${encodeURIComponent(id)}`, "GET", options);
 }
 
 export function getLot(id: string, options: RequestOptions = {}): Promise<CatalogLot> {
