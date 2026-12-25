@@ -10,7 +10,7 @@ Compare the approved [listing form](../docs/mockup.html#sell), [listing validati
 
 - **[BUG-110](BUG-110.md)** The sticky Preview action leaves the labels, guidance and controls visible in both states, with the approved access to Preview.
 - **[BUG-115](BUG-115.md)** The form, error and scheduled confirmation match the approved presentation. Status and Bidding opens values share the drawn alignment, and photos and the public lot link survive.
-- **[BUG-138](BUG-138.md)** The confirmation occupies its drawn section with the correct listing and actions. Edit and cancel restrictions, cancel confirmation and public status still work.
+- **[BUG-138](BUG-138.md)** The list uses the drawn rows and the cancellation confirmation is in its own approved section. Both retain the selected listing and accessible actions, and the normal edit, cancellation and public outcome rules still work.
 
 ## Out of scope
 
@@ -22,7 +22,7 @@ Keep the complete draft and publication transition. Seller edits and cancellatio
 | --- | --- | --- |
 | [BUG-110](BUG-110.md) · Open the phone listing form with price guidance and invalid photo input | edge | The sticky Preview action leaves the labels, guidance and controls visible in both states, with the approved access to Preview. |
 | [BUG-115](BUG-115.md) · Correct an invalid draft and publish it with an approved scheduled start | works | The form, error and scheduled confirmation match the approved presentation. Status and Bidding opens values share the drawn alignment, and photos and the public lot link survive. |
-| [BUG-138](BUG-138.md) · Select an eligible listing and open its cancellation confirmation | works | The confirmation occupies its drawn section with the correct listing and actions. Edit and cancel restrictions, cancel confirmation and public status still work. |
+| [BUG-138](BUG-138.md) · Compare Seller listings and open cancellation for an eligible listing | works | The list uses the drawn rows and the cancellation confirmation is in its own approved section. Both retain the selected listing and accessible actions, and the normal edit, cancellation and public outcome rules still work. |
 
 ## Notes
 
@@ -32,4 +32,4 @@ Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379
 
 Use the approved screen state and preserve the PRD if they differ. Bring a conflict to Allan before changing that bug. If the comparable mockup state for a selected low bug is missing, document the missing reference and leave that bug open.
 
-Write one regression assertion per bug before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. Close only individually verified bugs after this story merges.
+Write regression coverage for each bug’s applicable Evidence and Acceptance before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. For each bug, verify every applicable item in its Evidence and Acceptance as well as the example in the matrix. Apply the PRD if it conflicts with the mockup. Close the bug after this story merges only when that complete scope has been fixed and checked.

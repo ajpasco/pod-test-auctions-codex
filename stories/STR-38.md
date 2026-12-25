@@ -6,11 +6,11 @@ Files: web/app/(account)/receipts/** web/app/(public)/verify/receipt/** web/comp
 
 ## What
 
-Compare the approved [saved receipts](../docs/mockup.html#saved-receipts), [extended live receipt](../docs/mockup.html#porsche-live-receipt-49), [malformed receipt](../docs/mockup.html#receipt-malformed) states.
+Compare the approved [saved receipts](../docs/mockup.html#saved-receipts), [extended live receipt](../docs/mockup.html#porsche-live-receipt-49), [malformed receipt](../docs/mockup.html#receipt-malformed) and [unknown receipt](../docs/mockup.html#receipt-unknown) states.
 
 - **[BUG-207](BUG-207.md)** The saved row identifies Maximum increase as drawn and opens the exact original receipt.
 - **[BUG-209](BUG-209.md)** The live match shows the distinct committed extended deadline with the live countdown. After close the same receipt leads to the recorded result.
-- **[BUG-210](BUG-210.md)** The error and Check receipt control match the approved form alignment. The field stays visible, editable and accessible.
+- **[BUG-210](BUG-210.md)** Each error uses its own approved heading, red field border and wider action. The submitted code is retained, the error is accessible and correcting the field allows another lookup.
 
 ## Out of scope
 
@@ -22,7 +22,7 @@ Keep visibility of the member’s own saved receipts, live and closed evidence r
 | --- | --- | --- |
 | [BUG-207](BUG-207.md) · Open a saved maximum increase and select its receipt code | works | The saved row identifies Maximum increase as drawn and opens the exact original receipt. |
 | [BUG-209](BUG-209.md) · Check a saved receipt after the lot extends and recheck the same code after close | edge | The live match shows the distinct committed extended deadline with the live countdown. After close the same receipt leads to the recorded result. |
-| [BUG-210](BUG-210.md) · Submit a malformed code, correct it and resubmit | fails properly | The error and Check receipt control match the approved form alignment. The field stays visible, editable and accessible. |
+| [BUG-210](BUG-210.md) · Submit malformed and well-formed unknown receipt codes, then correct each entry | fails properly | Each error uses its own approved heading, red field border and wider action. The submitted code is retained, the error is accessible and correcting the field allows another lookup. |
 
 ## Notes
 
@@ -32,4 +32,4 @@ Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379
 
 Use the approved screen state and preserve the PRD if they differ. Bring a conflict to Allan before changing that bug. If the comparable mockup state for a selected low bug is missing, document the missing reference and leave that bug open.
 
-Write one regression assertion per bug before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. Close only individually verified bugs after this story merges.
+Write regression coverage for each bug’s applicable Evidence and Acceptance before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. For each bug, verify every applicable item in its Evidence and Acceptance as well as the example in the matrix. Apply the PRD if it conflicts with the mockup. Close the bug after this story merges only when that complete scope has been fixed and checked.
