@@ -35,6 +35,7 @@ Recording the final result, subscription delivery and public receipt lookup.
 | Lamp leader raise continues after bid 4 | works | Accept a $115.00 maximum from the leader. Continue to the Vintage Studio Desk Lamp with four bids, $105.00 public price, the committed deadline, private $115.00 and Leading. Keep its receipt and offer another valid increase. |
 | Bid placement on phone and desktop | works | At 390 × 844 CSS pixels the initial live bidder view shows the lot photo, maximum input and Review bid together. At 1280 CSS pixels each reviewed lot heading aligns with its own review form. In live Leading Porsche after bid 49, Review increase is primary and yields an eligible raise. The recorded result becomes available only at close. |
 | Leader raise during extension | edge | Continue from accepted bid 49 with the same Porsche, private $131,025.00, 49 accepted bids and Leading at $129,025.00. At strictly under two minutes accept another valid increase. The same leader and public price remain, count advances and deadline becomes acceptance time plus two minutes. Repeat after the capped $129,000.01 case and preserve that price. |
+| BUG-56: Shared invitation quota | edge | Use the same shared account rate-limit records as bids. Enforce the existing 20-invite daily quota across replicas, preserve authorized retries and keep audit history independent of quota state. |
 
 ## Notes
 
@@ -51,3 +52,5 @@ Needs STR-1, STR-2, STR-5, STR-7, STR-8 and STR-9.
 Use `auctions.bidding.place`, full database-clock precision and one transaction for ordered bid, seal, receipt, price, extension, outbid intent and change signal. Keep original outcomes for authorized retries. Include all REQ-3 AC3 amount limits and messages.
 
 - [BUG-111](BUG-111.md). On a live lot with multiple photos, the first 390 × 844 CSS pixel viewport must show the lot photo, the maximum input and Review bid together before scrolling. Keep the full gallery available.
+- [BUG-16](BUG-16.md). The desktop bid-review portion is covered by the existing 1280 CSS pixel alignment criterion.
+- [BUG-56](BUG-56.md). Include the invitation quota when introducing the shared account rate-limit records.
