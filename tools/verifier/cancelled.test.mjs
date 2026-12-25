@@ -75,3 +75,14 @@ test("duplicate cancellations, settlement, disclosures or wrong message fail can
     assert.equal(result.checks.cancellation.status, "Fail");
   }
 });
+
+test("a missing cancellation event cannot turn a cancelled download into a sale replay", async () => {
+  const log = cancellation();
+  log.status = "cancelled";
+  log.entries.pop();
+  const result = await verify(log);
+  checkSealed(result);
+  assert.equal(result.ok, false);
+  assert.equal(result.checks.cancellation.status, "Fail");
+  assert.equal(result.checks.integrity.status, "Fail");
+});
