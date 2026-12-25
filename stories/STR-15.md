@@ -38,3 +38,6 @@ Needs STR-1, STR-2, STR-10 and STR-13.
 **Founder instruction for review and QA.** For every critical or high, answer two questions in plain words. What is the chance of this happening, the way this app will really be used and run? If it happens, can we live with it? Keep it critical or high only if it could really happen and we can't live with it. If you don't know the chance, don't assume the worst: rate it medium or low. One exception keeps its rating, and the founder decides: a bid, payment or auction result that is lost or wrong, or private data shown to the wrong person.
 
 The STR-15 activation owns the `Test-change` for its corresponding preference write that currently expects 503 in `web/e2e/skeleton.spec.ts`. Preserve authenticated forwarding and response-equivalence assertions. Follow the normal locked-test rules when activating the route.
+
+- [BUG-44](BUG-44.md). Commit an opt-out during the last event lookup before dispatch. Suppress the optional email using the latest preference and preserve required notices and account-action mail.
+- [BUG-92](BUG-92.md). Exercise the existing signed-in Account link and verify it opens usable Settings with only the controls released in this story.
