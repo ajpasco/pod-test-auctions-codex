@@ -428,6 +428,12 @@ published_fingerprints = sa.Table(
     required("fingerprint", sa.String(64)),
     sa.Column("commit_sha", sa.String(64)),
     sa.Column("published_at", timestamp),
+    sa.Column("retry_at", timestamp),
+    sa.Index(
+        "ix_publication_pending",
+        "retry_at",
+        postgresql_where=sa.text("commit_sha IS NULL"),
+    ),
 )
 auction_handoffs = sa.Table(
     "auction_handoffs",
