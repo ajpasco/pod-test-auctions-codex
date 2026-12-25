@@ -132,3 +132,32 @@ test("phone gallery leaves room to bid and a failed send can retry", async ({
     await bidder.close();
   }
 });
+
+test("desktop reviews stay aligned on every live catalog example", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("watcher@lotline.test");
+  await page.getByLabel("Password").fill("local-lotline-passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/browse");
+  for (const number of [
+    1308, 1294, 1291, 1285, 1268, 1262, 1254, 1252, 1248, 1242, 1237, 1233, 1220,
+  ]) {
+    const suffix = number.toString(16).padStart(12, "0");
+    await page.goto("/lots/00000010-0000-0000-0000-" + suffix);
+    const heading = page.locator("main h1");
+    const title = await heading.innerText();
+    const amount = await page.locator("#bid").inputValue();
+    await page.getByRole("button", { name: /^Review (bid|increase)$/ }).click();
+    const maximum = page.getByText(/Your private maximum/);
+    await expect(maximum).toBeVisible();
+    await expect(heading).toHaveText(title);
+    const left = (item: typeof heading) =>
+      item.evaluate((element) => element.getBoundingClientRect().left);
+    expect(Math.abs((await left(heading)) - (await left(maximum)))).toBeLessThan(4);
+    await page.getByText("Edit bid", { exact: true }).click();
+    await expect(page.locator("#bid")).toHaveValue(amount);
+  }
+});
