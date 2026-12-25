@@ -98,6 +98,9 @@ class ReceiptMatch(BaseModel):
 
 
 class PublicEvidence(BaseModel):
+    status: Literal["cancelled"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     auction_id: UUID
     fingerprint: str
     entries: list[dict[str, object]]

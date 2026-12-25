@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getPublication, getVerification, type LotDetail, type PublicEvidence, type Publication } from "../../lib/api";
+import { LocalTime } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { formatCount, formatLocalTime, formatUsd } from "../../lib/format";
-import { verify } from "../../lib/verify/closed";
+import { verify, type Illustration } from "../../lib/verify/closed";
 
 type Report = Awaited<ReturnType<typeof verify>>;
 type Entry = PublicEvidence["entries"][number];
@@ -29,10 +30,11 @@ function IndependentCopy({ id }: { id: string }) {
   );
 }
 
-function Checks({ report }: { report: Report }) {
+function Checks({ report, last }: { report: Report; last?: unknown }) {
   const { checks, winner, price } = report;
   const labels = {
-    integrity: "Sequence and integrity",
+    cancellation: "Cancellation record",
+    integrity: "cancellation" in checks ? "Log order and integrity" : "Sequence and integrity",
     reveals: "Reveals match sealed bids",
     winner: "Replayed winner" + (winner !== null ? " · Bidder " + formatCount(winner) :
       checks.winner.status === "Pass" ? " · Unsold" : ""),
@@ -42,13 +44,13 @@ function Checks({ report }: { report: Report }) {
   };
   return (
     <>
-      {!report.ok && <strong className="error" role="alert">Check failed</strong>}
+      {!report.ok && <strong className="error" role="alert">Check failed{last && last !== report.fingerprint ?
+        " · The recorded final fingerprint differs from the last entry." : ""}</strong>}
       <ul aria-label="Local checks">
-        {(Object.keys(checks) as (keyof typeof checks)[]).map(name => {
-          const { status, bid, entry } = checks[name];
+        {Object.entries(checks).map(([name, { status, bid, entry }]) => {
           return (
             <li key={name}>
-              <span>{labels[name]}</span>
+              <span>{labels[name as keyof typeof labels]}</span>
               <strong className={status === "Fail" ? "error" : status === "Pass" ? "passed" : "muted"}>
                 {status}{bid ? " · bid " + formatCount(bid) : entry ? " · event " + formatCount(entry) : ""}
               </strong>
@@ -118,7 +120,6 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
       if (signal.aborted) return;
       url = URL.createObjectURL(new Blob([JSON.stringify(log, null, 2)], { type: "application/json" }));
       setEvidence({ log, url });
-      if (cancelled) return;
       const report = await verify(log);
       if (!signal.aborted) setEvidence({ log, url, report });
     }
@@ -127,26 +128,26 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [lot.id, cancelled]);
+  }, [lot.id]);
   const report = evidence?.report;
   const version = evidence?.log.entries[0]?.rule_version;
-  const fingerprint = lot.final_fingerprint ?? evidence?.log.fingerprint;
+  const fingerprint = evidence?.log.fingerprint ?? lot.final_fingerprint;
+  const last = evidence?.log.entries.at(-1)?.fingerprint;
   return (
-    <section className="surface stack evidence">
+    <section className={cancelled ? "surface stack evidence cancellation" : "surface stack evidence"}>
       <div className="heading">
         <h2>{lot.title}</h2>
         <span>{cancelled ? "Cancelled" : lot.status === "sold" ? "Sold" : "Unsold"} · Lot {lot.lot_number}</span>
       </div>
       {cancelled && <>
-        <p style={{ color: "var(--warning)" }}>Cancelled{lot.cancellation_message && " · " + lot.cancellation_message}.</p>
+        <p className="notice">Cancelled{lot.cancellation_message && " · " + lot.cancellation_message}.</p>
         <p>Bid maximums and salts are permanently sealed. No winner or settlement price.</p>
       </>}
       {lot.status === "sold" && <strong className="price">{formatUsd(lot.current_price_cents)}</strong>}
       <p>{lot.winner_number !== null && <>Winner · Bidder {formatCount(lot.winner_number)} · </>}
         {formatCount(lot.bid_count)} accepted bids</p>
       {error ? <p className="error" role="alert">{ACTION_FAILURE}</p> :
-        cancelled ? !evidence && <p role="status">Loading public record…</p> :
-        report ? <Checks report={report} /> : <p role="status">Checking local evidence…</p>}
+        report ? <Checks report={report} last={last} /> : <p role="status">Checking local evidence…</p>}
       {(!cancelled || lot.bid_count > 0) && <IndependentCopy id={lot.id} />}
       {fingerprint && <p>Recorded final fingerprint<code>{fingerprint}</code></p>}
       <div className="actions">
@@ -160,7 +161,10 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
         <Link className="action" href={"/lots/" + lot.id}>View lot</Link>
       </div>
       {inspect && evidence && <History log={evidence.log} report={report} sealed={cancelled} />}
-      {!cancelled && <>
+      {cancelled && inspect && typeof last === "string" && <p>Last entry fingerprint<code>{last}</code></p>}
+      {cancelled && <Link className="action" href="/verify/lots/cancellation-example?failed=1">
+        Failed check example
+      </Link>}
       <p className="muted">Rule version {String(version ?? "unknown")} · These checks cover accepted records and
         the recorded outcome. They cannot establish account collusion, refused bids or internal access to
         private bid limits. Bidder numbers apply only to this auction.</p>
@@ -170,7 +174,72 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
           Replace the filename with your download.</p>
         <code>node tools/verifier/verify.mjs auction-log.json</code>
       </details>
-      </>}
     </section>
   );
+}
+
+export function CancellationExample({ sample, initiallyFailed }: { sample: string; initiallyFailed: boolean }) {
+  const [failed, setFailed] = useState(initiallyFailed);
+  const [standalone, setStandalone] = useState(false);
+  const log = useMemo(() => {
+    const original: Illustration = JSON.parse(sample);
+    if (failed) return original;
+    return {
+      ...original,
+      finalFingerprint: String(original.events.at(-1)?.fingerprint),
+      fixture: "Illustrative sealed cancellation log",
+    };
+  }, [failed, sample]);
+  const last = String(log.events.at(-1)?.fingerprint);
+  const filename = failed ? "leica-cancellation-failed-sample.json" : "leica-cancellation-sample.json";
+  const data = failed ? sample : JSON.stringify(log, null, 2);
+  return (
+    <main className="verification stack">
+      <h1>{standalone ? "Standalone verifier · " : ""}{failed ? "Cancellation verification failed" : "Cancelled auction"}</h1>
+      <section className="surface stack evidence cancellation">
+        <h2>{log.auction}</h2>
+        {standalone ? <p>Example output for <code>{filename}</code></p> :
+          <p className="muted">Offline example · Lot {log.lot}</p>}
+        <ExampleChecks key={filename} log={log} />
+        <p>Recorded final fingerprint<code>{log.finalFingerprint}</code></p>
+        <p className="notice">Independent copy · Unavailable. Maximums and salts remain sealed.</p>
+        <details key={String(standalone) + String(failed)}>
+          <summary>Inspect local event history</summary>
+          <ol aria-label="Event history">
+            {log.events.map(event => (
+              <li key={String(event.sequence)}>
+                <span>{event.kind === "opened" ? "Auction opened" : event.kind === "cancelled" ?
+                  String(event.reason) : "Bid " + formatCount(Number(event.sequence)) + " · " + event.bidder + " · Sealed"}</span>
+                {typeof event.recordedAt === "number" &&
+                  <span className="muted"><LocalTime instant={new Date(event.recordedAt).toISOString()} /></span>}
+              </li>
+            ))}
+          </ol>
+          <p>Last entry fingerprint<code>{last}</code></p>
+        </details>
+        <div className="actions">
+          <a className="action" download={filename} href={"data:application/json;charset=utf-8," + encodeURIComponent(data)}>
+            {failed ? "Save failed sealed sample" : "Save sample log"}
+          </a>
+          <button className="action" onClick={() => setStandalone(!standalone)}>
+            {standalone ? "Back to browser checks" : failed ? "See standalone result" : "Standalone verifier"}
+          </button>
+          {!standalone && <button className="action" onClick={() => setFailed(!failed)}>
+            {failed ? "Passing example" : "Failed check example"}
+          </button>}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function ExampleChecks({ log }: { log: Illustration }) {
+  const [report, setReport] = useState<Report>();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    verify(log).then(setReport, () => setError(true));
+  }, [log]);
+  if (error) return <p className="error" role="alert">{ACTION_FAILURE}</p>;
+  return report ? <Checks report={report} last={log.events.at(-1)?.fingerprint} /> :
+    <p role="status">Checking local evidence…</p>;
 }

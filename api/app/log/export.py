@@ -43,9 +43,11 @@ async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
         .where(event.auction_id == auction, listings.c.status == "published")
         .order_by(event.sequence)
     )
+    cancelled = False
     digest = None
     entries = []
     for row in rows:
+        cancelled = row.status == "cancelled"
         if row.kind == "reveal" and row.status not in ("sold", "unsold"):
             continue
         fields = COMMON + FACTS.get(row.kind, ())
@@ -63,7 +65,13 @@ async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
         digest = row.final or row.fingerprint
     if digest is None:
         raise HTTPException(404, "Log unavailable.")
-    return PublicEvidence(auction_id=auction, fingerprint=digest, entries=entries)
+    # Retain the expected outcome even if the terminal event is lost in transit.
+    return PublicEvidence(
+        auction_id=auction,
+        fingerprint=digest,
+        entries=entries,
+        status="cancelled" if cancelled else None,
+    )
 
 
 async def publication(session: AsyncSession, auction: UUID) -> Publication:

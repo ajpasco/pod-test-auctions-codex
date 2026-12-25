@@ -1,0 +1,93 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test, expect, type Page } from "@playwright/test";
+
+const recorded = "54188c96a8173c1c3b6fe4966f998212dc98bc42a4d636680a52c2a17478dafa";
+const last = "4" + recorded.slice(1);
+
+async function inspect(page: Page, fingerprint: string, failed: boolean, sample = false) {
+  const main = page.locator("main");
+  await expect(main).toContainText(fingerprint);
+  await expect(main.getByText(/Check failed/)).toHaveCount(failed ? 1 : 0);
+  const rows = main.getByRole("list", { name: "Local checks" }).getByRole("listitem");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.filter({ hasText: /cancellation/i })).toContainText("Pass");
+  await expect(rows.filter({ hasText: /order.*integrity/i })).toContainText(failed ? "Fail" : "Pass");
+  for (const label of [/reveal/i, /winner/i, /price/i]) {
+    await expect(rows.filter({ hasText: label })).toContainText("Not applicable");
+  }
+  await main.getByText(/event history/i).click();
+  const history = main.getByRole("list", { name: "Event history" });
+  await expect(history).toContainText(/Bidder.*Sealed/);
+  await expect(history).toContainText("Listing removed by an administrator");
+  const saving = page.waitForEvent("download");
+  await main.getByRole("link", { name: sample ? /save.*sample/i : /Download JSON/ }).click();
+  const download = await saving;
+  const path = await download.path();
+  const text = readFileSync(path, "utf8");
+  expect(text).not.toMatch(/maximum|salt|winner|final_price|reveal|@|user_id|Private decision/i);
+  const cli = spawnSync(process.execPath, ["../tools/verifier/verify.mjs", path], { encoding: "utf8" });
+  expect(cli.status, cli.stderr).toBe(failed ? 1 : 0);
+  const result = JSON.parse(cli.stdout);
+  expect(result.outcome).toBe(failed ? "Check failed" : "Pass");
+  expect(result.fingerprint).toBe(fingerprint);
+  expect(result.checks.cancellation.status).toBe("Pass");
+  expect(result.checks.integrity.status).toBe(failed ? "Fail" : "Pass");
+  for (const key of ["reveals", "winner", "price"]) expect(result.checks[key].status).toBe("Not applicable");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  return { text, name: download.suggestedFilename() };
+}
+
+test("cancelled receipt opens sealed checks when publication fails", async ({ page, request }) => {
+  const [id, code] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+    cwd: "../api", encoding: "utf8",
+  }).trim().split(" ");
+  await page.route("**/publication", route => route.abort());
+  await page.goto("/verify/receipt?code=" + code);
+  await expect(page.getByText("Permanently sealed")).toBeVisible();
+  await page.getByText("View cancellation checks").click();
+  await expect(page).toHaveURL("/verify/lots/" + id);
+  const main = page.locator("main");
+  await expect(main).toContainText("1989 Porsche 911 Turbo");
+  await expect(main).toContainText(/Independent copy.*Unavailable/);
+  const log = await (await request.get("/api/auctions/" + id + "/log")).json();
+  expect(JSON.parse((await inspect(page, log.fingerprint, false)).text)).toEqual(log);
+  log.fingerprint = "0".repeat(64);
+  await page.route("**/api/verify/lots/" + id, route => route.fulfill({ json: log }));
+  await page.reload();
+  await expect(main).toContainText("Check failed");
+  expect(JSON.parse((await inspect(page, log.fingerprint, true)).text)).toEqual(log);
+  await main.getByRole("link", { name: "Failed check example" }).click();
+  await expect(main).toContainText(recorded);
+});
+
+for (const width of [390, 1280]) {
+  test("both offline Leica views export the exact failed sample at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("**/api/**", route => route.abort());
+    await page.goto("/verify/lots/cancellation-example");
+    const main = page.locator("main");
+    await expect(main).toContainText("Leica M6 Classic");
+    const passing = await inspect(page, last, false, true);
+    await main.getByText("Failed check example").click();
+    await expect(main).toContainText(recorded);
+    for (const standalone of [false, true]) {
+      if (standalone) {
+        await main.getByText("See standalone result").click();
+        await expect(main.getByRole("heading", { name: /standalone verifier/i })).toBeVisible();
+      }
+      await expect(main).toContainText("Leica M6 Classic");
+      await expect(main).toContainText(/Independent copy.*Unavailable/);
+      const failed = await inspect(page, recorded, true, true);
+      expect(failed.name).toBe("leica-cancellation-failed-sample.json");
+      expect(createHash("sha256").update(failed.text).digest("hex"))
+        .toBe("164a0b4e626d3bb0eefb6f229d17d7e17d1078e81c1ce26a3086fe1042751cf7");
+      expect(JSON.parse(failed.text).events).toEqual(JSON.parse(passing.text).events);
+      expect(JSON.parse(failed.text).events.at(-1).fingerprint).toBe(last);
+      expect(JSON.parse(failed.text).finalFingerprint).toBe(recorded);
+    }
+    await main.getByText("Back to browser checks").click();
+    await expect(main.getByText("See standalone result")).toBeVisible();
+  });
+}

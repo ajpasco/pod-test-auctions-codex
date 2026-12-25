@@ -11,6 +11,7 @@ const publishing = [
   "**/publish.spec.ts",
   "**/receipts.spec.ts",
   "**/seller-management.spec.ts",
+  "**/verify-cancelled.spec.ts",
 ];
 
 export default defineConfig({
