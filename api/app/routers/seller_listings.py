@@ -1,43 +1,48 @@
-from typing import Never
 from uuid import UUID
 
 from fastapi import APIRouter
 
-from app.routers._reserved import member_write, private, protected, refuse
-from app.routers.contracts import ListingDraft, Resource
+from app.auctions import lifecycle
+from app.dependencies import CurrentUser, DatabaseSession
+from app.listings import manage
+from app.routers._reserved import member_write
 
 router = APIRouter(prefix="/api", tags=["seller listings"])
 
 
-@router.get(
-    "/seller/listings",
-    operation_id="listSellerListings",
-    response_model=list[Resource],
-    responses=protected,
-    dependencies=private,
-)
-async def list_seller_listings() -> Never:
-    refuse()
+@router.get("/seller/listings", operation_id="listSellerListings")
+async def list_seller_listings(
+    session: DatabaseSession, user: CurrentUser
+) -> list[manage.ManagedLot]:
+    return await manage.owned_lots(session, user)
 
 
-@router.get(
+@router.get("/seller/listings/{id}", operation_id="getSellerListing")
+async def get_seller_listing(
+    id: UUID, session: DatabaseSession, user: CurrentUser
+) -> manage.ManagedLot:
+    return await manage.one(session, user, id)
+
+
+@router.patch(
     "/seller/listings/{id}",
-    operation_id="getSellerListing",
-    response_model=ListingDraft,
-    responses=protected,
-    dependencies=private,
+    operation_id="editSellerListing",
+    status_code=204,
+    dependencies=member_write,
 )
-async def get_seller_listing(id: UUID) -> Never:
-    refuse()
+async def edit_seller_listing(
+    id: UUID, body: manage.Edit, session: DatabaseSession, user: CurrentUser
+) -> None:
+    await lifecycle.edit(session, user.id, id, body)
 
 
 @router.delete(
     "/seller/listings/{id}",
     operation_id="cancelSellerListing",
     status_code=204,
-    response_model=None,
-    responses=protected,
     dependencies=member_write,
 )
-async def cancel_seller_listing(id: UUID) -> Never:
-    refuse()
+async def cancel_seller_listing(
+    id: UUID, session: DatabaseSession, user: CurrentUser
+) -> None:
+    await lifecycle.cancel(session, user.id, id)

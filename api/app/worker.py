@@ -10,13 +10,14 @@ from uuid import UUID, uuid4
 import procrastinate
 from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
 from psycopg import OperationalError, ProgrammingError
-from psycopg.conninfo import conninfo_to_dict, timeout_from_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo, timeout_from_conninfo
 from psycopg_pool import PoolTimeout
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.auctions.activation import activate_due
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
@@ -94,16 +95,27 @@ async def open_mail_queue(app: procrastinate.App) -> AsyncIterator[None]:
 
 
 def mail_queue_conninfo(settings: Settings) -> str:
-    url = database_url(settings, "postgresql").render_as_string(hide_password=False)
+    url = database_url(settings)
     try:
-        options = conninfo_to_dict(url)
+        _, kwargs = url.get_dialect()().create_connect_args(url)
+        conninfo = make_conninfo(**kwargs)
+        options = conninfo_to_dict(conninfo)
     except ProgrammingError:
         raise ConfigurationError("Invalid DATABASE_URL") from None
     try:
         timeout_from_conninfo(options)
     except ProgrammingError:
         raise ConfigurationError("Invalid connect_timeout in DATABASE_URL") from None
-    return url
+    if options.get("sslmode", "prefer") not in {
+        "disable",
+        "allow",
+        "prefer",
+        "require",
+        "verify-ca",
+        "verify-full",
+    }:
+        raise ConfigurationError("Invalid sslmode in DATABASE_URL")
+    return conninfo
 
 
 async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> None:
@@ -137,7 +149,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                     if pending:
                         with suppress(AlreadyEnqueued):
                             await photo_task.configure(
-                                queueing_lock="listing-photos"
+                                lock="listing-photos", queueing_lock="listing-photos"
                             ).defer_async()
                 except ConnectorException, SQLAlchemyError:
                     record(
@@ -180,6 +192,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                         await app.run_worker_async(
                             queues=["mail", "photos"],
                             concurrency=2,
+                            listen_notify=False,
                             fetch_job_polling_interval=0.4,
                             install_signal_handlers=False,
                             shutdown_graceful_timeout=9,
@@ -210,8 +223,10 @@ async def run(settings: Settings) -> None:
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(heartbeat_loop(database, settings, stopping))
+            activation = group.create_task(activate_due(database))
             mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
+            activation.cancel()
             mail_task.cancel()
     finally:
         await database.dispose()
