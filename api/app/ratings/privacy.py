@@ -27,19 +27,23 @@ SALE = re.compile(r"\b(?:bought|purchased|paid for|took home|auction|lot)\b")
 
 # Only join numbers to measurement units. A word in a brand like "5Star"
 # does not make "5 star service" a reference to the item.
+# NFKC folds the micro sign in µm to Greek mu.
 MEASUREMENT = re.compile(
     r"\b(\d+(?:[.,]\d+)?)\s*("
-    r"mm|cm|m|km|in|ft|yd|mi|mg|g|kg|oz|lbs?|ml|cl|l|gal|"
+    r"\u03bcm|mm|cm|m|km|in|ft|yd|mi|mg|g|kg|oz|lbs?|ml|cl|l|gal|"
     r"(?:milli|centi|kilo)?met(?:er|re)s?|inch(?:es)?|foot|feet|yards?|miles?|"
     r"(?:milli|kilo)?grams?|ounces?|pounds?|(?:milli)?lit(?:er|re)s?|gallons?|"
     r"v|w|kw|mah|hz|khz|mhz|ghz|mb|gb|tb|mp|px|rpm|ct|mmhg"
     r")\b"
 )
 
-# A duration or star count in feedback is not a bare title number.
+# Exclude feedback quantities from partial title matches. In a category
+# score, "in" is a preposition. Keep any separate inch measurement intact.
 FEEDBACK_AMOUNT = re.compile(
-    r"\b\d+(?:[.,]\d+)?\s+(?=(?:stars?|seconds?|secs?|minutes?|mins?|"
+    r"\b\d+(?:[.,]\d+)?(?:"
+    r"[\s‐‑-]+(?=(?:stars?|seconds?|secs?|minutes?|mins?|"
     r"hours?|hrs?|days?|weeks?|months?|years?)\b)"
+    r"|\s+(?=in\s+(?:(?:each|every)\s+category|all\s+categories)\b))"
 )
 
 # These common words in listing titles also occur in ordinary feedback.
@@ -64,6 +68,7 @@ def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) ->
     name = normalized(title)
     lot = words(name)
     shared = set(lot.split()).intersection(tokens.split())
+    item_text = FEEDBACK_AMOUNT.sub(" ", text)
     return bool(
         REFERENCE.search(text)
         or ASSOCIATION.search(tokens)
@@ -72,13 +77,13 @@ def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) ->
         # On the buyer's profile even a pickup note can identify the winner.
         or (
             rating_buyer
-            and (shared - COMMON_WORDS).intersection(
-                words(FEEDBACK_AMOUNT.sub("", text)).split()
-            )
+            and (shared - COMMON_WORDS).intersection(words(item_text).split())
         )
         or (
             rating_buyer
-            and set(MEASUREMENT.findall(name)).intersection(MEASUREMENT.findall(text))
+            and set(MEASUREMENT.findall(name)).intersection(
+                MEASUREMENT.findall(item_text)
+            )
         )
         or (number >= 100 and f" {number} " in tokens)
     )
