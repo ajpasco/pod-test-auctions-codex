@@ -18,7 +18,7 @@ test("lot review, correction, pending and uncertain confirmation", async ({
   for (const amount of ["", "£20000", "12000.123", "10875", "1000001"]) {
     await input.fill(amount);
     await review.click();
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(page.locator("main").getByRole("alert")).toContainText(
       amount === "1000001"
         ? "$1,000,000.00 or less"
         : "Enter at least $10,900.00",
@@ -53,7 +53,7 @@ test("lot review, correction, pending and uncertain confirmation", async ({
   await expect(page.getByText("Review increase")).toBeVisible();
   await input.fill("11250.01");
   await page.getByText("Review increase").click();
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.locator("main").getByRole("alert")).toContainText(
     "Enter more than your previous maximum",
   );
 });
