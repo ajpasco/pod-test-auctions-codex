@@ -6,6 +6,7 @@ import type { LotDetail, Terms } from "../../lib/api";
 import { formatCount, formatUsd } from "../../lib/format";
 import { followLot, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime } from "../catalog/gallery";
+import { ResultChecks } from "../verify/result-checks";
 import { BidOutcome } from "./bid-outcome";
 
 function Summary({ lot }: { lot: LotDetail }) {
@@ -47,6 +48,7 @@ export function PublicResult({ initial, apiHost }: { initial: LotDetail; apiHost
   }), [initial]);
   const [{ lot, pending, reconnecting }, setView] = useState(start);
   useEffect(() => followLot(apiHost, start, false, setView), [apiHost, start]);
+  if (lot.status === "sold" || lot.status === "unsold" || lot.status === "cancelled") return <ResultChecks key={lot.id} lot={lot} />;
   return (
     <section className="surface stack" aria-live="polite">
       <h2>{lot.title}</h2>
@@ -59,7 +61,7 @@ export function PublicResult({ initial, apiHost }: { initial: LotDetail; apiHost
       ) : (
         <>
           <p>Lot {lot.lot_number} · {lot.status}</p>
-          {["closed", "sold", "unsold"].includes(lot.status) && <Summary lot={lot} />}
+          {lot.status === "closed" && <Summary lot={lot} />}
           {lot.final_fingerprint && (
             <p>Recorded final fingerprint<br /><code>{lot.final_fingerprint}</code></p>
           )}

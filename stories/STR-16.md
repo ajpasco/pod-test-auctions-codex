@@ -30,6 +30,8 @@ Full closed and cancelled verification calculations.
 
 Needs STR-1, STR-10 and STR-12.
 
+- [BUG-198](BUG-198.md). Keep the receipt code visible and enable Check receipt only with a working lookup destination. Verify the same code from live and settled bid outcomes.
+
 **Founder instruction for builders.** Put each change to a locked test in its own commit. Include no application code in that commit.
 
 **Founder instruction for the builder.** Before you hand back `done`, read your whole diff once, as the reviewer will. In your report, name the code and test that meet each acceptance criterion, and list every existing test you changed and what it no longer checks. Compare your screenshots with the mockup for anything missing that a person needs. Fix only what would be critical or high, and list the rest.

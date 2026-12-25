@@ -1,0 +1,19 @@
+.receipt {
+  width: 100%;
+  max-width: 472px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.receipt dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1.35fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.receipt dt { color: var(--muted); }
+.receipt dd { margin: 0; }
+.receipt label small { font-weight: 400; }
+.receipt .match { color: var(--success); }
+.receipt .urgent { color: var(--warning); }

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.features import (
     admin_action_private,
     admin_actions,
+    auctions,
     invites,
     notifications,
     users,
@@ -37,6 +38,7 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
                 admin_actions,
                 func.coalesce(actor.c.display_name, actor.c.email).label("actor"),
                 func.coalesce(target.c.display_name, target.c.email).label("target"),
+                auctions.c.lot_number,
                 private.reason,
                 private.actor_id,
                 n.created_at.label("queued_at"),
@@ -44,6 +46,11 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
                 n.target_id,
             )
             .outerjoin(admin_action_private, private.action_id == a.id)
+            .outerjoin(
+                auctions,
+                (a.action == "remove_listing")
+                & (a.target_ref == auctions.c.listing_id),
+            )
             .outerjoin(actor, actor.c.id == private.actor_id)
             .outerjoin(target, target.c.id == private.target_user_id)
             .outerjoin(
@@ -73,7 +80,7 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
             )
     actions = []
     for row in rows:
-        label = row.target
+        label = f"Lot {row.lot_number}" if row.lot_number is not None else row.target
         if row.action == "invite" and row.event_key:
             addresses = recipients.get(row.actor_id, {})
             if row.target_id:

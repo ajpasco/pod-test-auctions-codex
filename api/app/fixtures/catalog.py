@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.accounts.login import password_hash
 from app.db.features import auctions, listings, users
 from app.fixtures.login import PASSPHRASE
+from app.fixtures.verification import seed as seed_closed
 from app.settings import Settings
 
 # Number, title, category, location, dollars, accepted bids, seconds to close, description.
@@ -155,26 +156,6 @@ LOTS = [
         345600,
         "Solid teak frame with refinished arms and new oatmeal upholstery. Light wear on the rear legs.",
     ),
-    (
-        1200,
-        "Technics SL-1200 MK2",
-        "Audio",
-        "Chicago, IL",
-        775,
-        7,
-        -86400,
-        "Direct-drive turntable with original dust cover and headshell.",
-    ),
-    (
-        1199,
-        "Hasselblad 500C/M",
-        "Cameras",
-        "Boulder, CO",
-        2550,
-        23,
-        -172800,
-        "Medium format body with a matched film back and focusing screen.",
-    ),
 ]
 
 
@@ -182,6 +163,7 @@ async def seed(
     settings: Settings, database: AsyncEngine, *, load_test: bool = False
 ) -> None:
     settings.require_local()
+    await seed_closed(settings, database)
     hashed = await run_in_threadpool(password_hash.hash, PASSPHRASE)
     async with database.begin() as conn:
         for role in ("confirmed", "unconfirmed"):

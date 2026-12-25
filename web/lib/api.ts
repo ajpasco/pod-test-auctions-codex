@@ -88,8 +88,10 @@ async function request<T>(path: string, method: string, options: RequestOptions,
   }
 }
 
+export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
+export type AdminListing = { "auction_id": string; "bid_count": number; "id": string; "lot_number": number; "status": string; "title": string; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidPosition = { "auction_id": string; "position": string; "title": string; };
 export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
@@ -109,7 +111,7 @@ export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unava
 export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
-export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
 export type PreferenceUpdate = { "ending_soon": boolean; "lost": boolean; "outbid": boolean; "payment_received": boolean; "unpaid": boolean; "unsold": boolean; };
@@ -117,13 +119,12 @@ export type Preferences = { "ending_soon": boolean; "lost": boolean; "outbid": b
 export type Preview = { "draft": Draft; "images": Array<string>; "photo_ids": Array<string>; "price_cents": number; "revision": string; };
 export type PrivateBid = { "auction_id": string; "bid_count": number; "current_price_cents": number; "ends_at": string; "extended": boolean; "maximum_cents": number; "position": string; "receipt_code": string; };
 export type PrivateOrder = { "auction_id": string; "due_at": string; "final_price_cents": number; "id": string; "status": string; };
-export type PublicEvidence = { "auction_id": string; "entries": Array<Record<string, unknown>>; "fingerprint": string; };
+export type PublicEvidence = { "auction_id": string; "entries": Array<Record<string, unknown>>; "fingerprint": string; "status"?: string | null; };
 export type PublicProfile = { "display_name": string; "id": string; "rating_count": number; "unpaid_count": number; };
 export type Publication = { "status": string; "url": string | null; };
 export type PublishRequest = { "revision": string; };
 export type Published = { "id": string; "released": boolean; "starts_at": string; "status": string; };
 export type Rating = { "comment"?: string | null; "stars": number; };
-export type ReceiptMatch = { "auction_id": string; "sequence": number; "status": string; };
 export type Removal = { "reason": string; };
 export type ResetRequest = { "email": string; };
 export type Resource = { "id": string; };
@@ -131,6 +132,7 @@ export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_e
 export type Review = { "error": string | null; "submission": BidSubmission | null; "terms": Terms; };
 export type ReviewRequest = { "amount": string; "displayed_minimum_cents": number; };
 export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
+export type SavedReceipt = { "auction_id": string; "code": string; "sequence": number; "title": string; };
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
@@ -155,6 +157,10 @@ export function listAdminAudit(options: RequestOptions = {}): Promise<Array<Audi
 
 export function inviteMember(body: InviteSubmission, options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/admin/invites`, "POST", options, body);
+}
+
+export function listAdminListings(query: { q?: string } = {}, options: RequestOptions = {}): Promise<Array<AdminListing>> {
+  return request<Array<AdminListing>>(withQuery(`/api/admin/listings`, query), "GET", options);
 }
 
 export function removeAdminListing(id: string, body: Removal, options: RequestOptions = {}): Promise<void> {
@@ -183,6 +189,10 @@ export function placeBid(id: string, body: BidSubmission, options: RequestOption
 
 export function getLiveLot(id: string, options: RequestOptions = {}): Promise<LotDetail> {
   return request<LotDetail>(`/api/auctions/${encodeURIComponent(id)}/live`, "GET", options);
+}
+
+export function downloadLog(id: string, options: RequestOptions = {}): Promise<PublicEvidence> {
+  return request<PublicEvidence>(`/api/auctions/${encodeURIComponent(id)}/log`, "GET", options);
 }
 
 export function getBidPosition(id: string, options: RequestOptions = {}): Promise<PrivateBid> {
@@ -273,12 +283,12 @@ export function getProfile(id: string, options: RequestOptions = {}): Promise<Pu
   return request<PublicProfile>(`/api/profiles/${encodeURIComponent(id)}`, "GET", options);
 }
 
-export function listReceipts(options: RequestOptions = {}): Promise<Array<PrivateBid>> {
-  return request<Array<PrivateBid>>(`/api/receipts`, "GET", options);
+export function listReceipts(options: RequestOptions = {}): Promise<Array<SavedReceipt>> {
+  return request<Array<SavedReceipt>>(`/api/receipts`, "GET", options);
 }
 
-export function checkReceipt(code: string, options: RequestOptions = {}): Promise<ReceiptMatch> {
-  return request<ReceiptMatch>(`/api/receipts/${encodeURIComponent(code)}`, "GET", options);
+export function checkReceipt(code: string, options: RequestOptions = {}): Promise<AcceptedReceipt> {
+  return request<AcceptedReceipt>(`/api/receipts/${encodeURIComponent(code)}`, "GET", options);
 }
 
 export function requestPasswordReset(body: ResetRequest, options: RequestOptions = {}): Promise<void> {
@@ -359,6 +369,10 @@ export function getVerification(id: string, options: RequestOptions = {}): Promi
 
 export function getPublication(id: string, options: RequestOptions = {}): Promise<Publication> {
   return request<Publication>(`/api/verify/lots/${encodeURIComponent(id)}/publication`, "GET", options);
+}
+
+export function getPublishedCopy(id: string, sha: string, options: RequestOptions = {}): Promise<PublicEvidence> {
+  return request<PublicEvidence>(`/api/verify/lots/${encodeURIComponent(id)}/published/${encodeURIComponent(sha)}`, "GET", options);
 }
 
 export function listWatches(options: RequestOptions = {}): Promise<Array<CatalogLot>> {

@@ -15,8 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.accounts.sessions import Principal
 from app.auctions.clock import db_now
-from app.db.features import auctions, listings
+from app.db.features import auctions, listings, log_entries
 from app.listings.catalog import CatalogLot, read
+from app.log.entries import ADMIN_REMOVAL
 from app.monitoring import record
 from app.routers.contracts import LotUpdate
 
@@ -27,6 +28,7 @@ type Mailbox = asyncio.Queue[Frame | None]
 class LotDetail(CatalogLot):
     as_of: datetime
     deadline_passed: bool
+    cancellation_message: str | None = None
 
 
 async def detail(
@@ -37,7 +39,20 @@ async def detail(
     if not lots:
         return None
     lot = lots[0]
-    return LotDetail(**lot.model_dump(), as_of=now, deadline_passed=lot.ends_at <= now)
+    result = LotDetail(
+        **lot.model_dump(), as_of=now, deadline_passed=lot.ends_at <= now
+    )
+    if lot.status == "cancelled":
+        event = log_entries.c
+        if await session.scalar(
+            select(event.id).where(
+                event.auction_id == key,
+                event.kind == "cancelled",
+                event.payload["message"].astext == ADMIN_REMOVAL,
+            )
+        ):
+            result.cancellation_message = ADMIN_REMOVAL
+    return result
 
 
 @dataclass

@@ -27,7 +27,31 @@ On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in o
 
 On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
 
-**Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. Receipts begin with newly accepted bids. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
+**Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. New bids generate receipts. The Leica also includes the original public bid snapshot. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
+
+### Check a receipt
+
+Choose **Check a receipt** and enter `19-539e8ce3500c` for Leica lot 1268. **Save live log** downloads the sealed record. The local Leica snapshot keeps the supplied demo fingerprints (rule version 0). New bids use rule version 1.
+
+As `catalog-confirmed@lotline.test`, open **Receipts** to select an accepted lamp bid or follow **Check receipt** after raising your maximum. In the Porsche sale walkthrough below, check the same code before and after cutoff. For a separate cancelled example, run `(cd api && uv run python -m app.fixtures.receipts)` after seeding. It prints the lot ID and receipt code. Enter the code to open the cancellation record.
+
+### Verify a closed result
+
+In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unsold chair (1196). Choose **Verify result** or **Check log**, then **Inspect bid log**. The lamp closes at $105.00 after the earlier bidder raises a tied maximum. Independent publication can remain pending while the local checks run.
+
+Choose **Download JSON** and run `node tools/verifier/verify.mjs path/to/download.json` from the repository root. See the [offline verifier guide](tools/verifier/README.md) for check results and exit codes. The separate accelerated cutoff walkthrough below deliberately shortens the original deadline, so its cutoff check fails.
+
+### Compare the independent record
+
+Development and test use a local repository fixture under `.pod/baseline/publication/`. No GitHub account or token is needed. After the local seed, run `(cd api && uv run python -m app.fixtures.publication)` to queue the historical Technics sale and unsold chair. Open either printed URL. With the worker running, **View published copy** opens the offline record. Compare its fingerprint and **Download JSON** with the on-site log. The remaining historical examples stay pending. New closes and cancellations with bids queue automatically, including the cancellation walkthrough below.
+
+Stop the worker before creating the cancellation to see pending publication. Restart it to see the link appear. The [operations runbook](docs/runbooks/operations.md#independent-publication) covers unavailable records, retries and the separate release authorization.
+
+### Verify a cancellation
+
+After seeding, run `(cd api && uv run python -m app.fixtures.cancellation_verification)`. Enter the printed receipt code in **Check a receipt** and choose **View cancellation checks**. Inspect **Public event history**, download the sealed JSON and run the same Node command as above. Only cancellation and log integrity apply.
+
+Open **Failed check example** for the offline Leica record. **Save failed sealed sample** and **See standalone result** use the same file. Its recorded fingerprint differs from the last event, so the verifier exits with code 1. **Passing example** keeps the same events and uses the matching fingerprint. The illustrative format predates version 1, so the verifier compares its ordered events against the supplied snapshot.
 
 ### Follow your bids
 
@@ -64,6 +88,10 @@ echo "$APP_HOST/lots/$lot"
 ```
 
 The local cutoff command moves only this example’s deadline forward for a quick walkthrough. The worker settles it using the two accepted bids. Sign in as `catalog-confirmed@lotline.test` to see Won at $129,025 and open the winning order. Use `close-runner@lotline.test` for Lost and `close-seller@lotline.test` for the seller’s emailed order link. All three use the local passphrase above. Inspect the local inbox with `(cd api && uv run python -m app.seed --mail)` after the mail sweep. Replace `porsche` with `empty` to close a chair without bids. Stop the worker before cutoff to see the pending result, then restart it to record the outcome.
+
+### Remove a listing as an admin
+
+After seeding, run `(cd api && uv run python -m app.fixtures.admin_cancellation)`. Open the printed lot in a signed-out window. In another browser, sign in with `ADMIN_EMAIL` and the local passphrase. Go to **Admin → Listings**, search for the printed lot number and choose **Remove listing**. Enter a private reason and confirm. Compare **Admin → Audit log** with the signed-out cancellation record and check the printed receipt code. With the worker running, use `(cd api && uv run python -m app.seed --mail)` to find both bidders’ **Listing removed** messages.
 
 ### More local examples
 
