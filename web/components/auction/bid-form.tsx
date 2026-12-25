@@ -12,6 +12,7 @@ import {
   type PrivateBid,
 } from "../../lib/api";
 import {
+  formatCount,
   formatDeadline,
   formatUsd,
   usdInput,
@@ -24,14 +25,27 @@ import { BidReview } from "./bid-review";
 
 const subscribe = () => () => {};
 
-export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
+export function BidForm({
+  lot,
+  initial,
+  reconnecting,
+}: {
+  lot: CatalogLot;
+  initial: Terms;
+  reconnecting: boolean;
+}) {
   const local = useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   );
-  const [terms, setTerms] = useState(initial);
-  const [value, setValue] = useState(usdInput(initial.suggested_cents));
+  // A review or confirmation can beat its own socket notification. Never
+  // revert its price while waiting for the matching live read.
+  const [reviewed, setTerms] = useState<Terms>();
+  const terms =
+    reviewed && reviewed.bid_count > initial.bid_count ? reviewed : initial;
+  const [draft, setDraft] = useState<{ amount: string; minimum: number }>();
+  const value = draft?.amount ?? usdInput(terms.suggested_cents);
   const [body, setBody] = useState<{
     submission: BidSubmission;
     csrf: string;
@@ -39,10 +53,11 @@ export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
   const [accepted, setAccepted] = useState<PrivateBid>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const shown = accepted ?? terms;
+  const shown =
+    accepted && accepted.bid_count > terms.bid_count ? accepted : terms;
   const previous = terms.previous;
   function change(amount: string) {
-    setValue(amount);
+    setDraft({ amount, minimum: terms.minimum_cents });
     setError("");
   }
   function adjust(sign: number) {
@@ -59,10 +74,14 @@ export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
         const { csrf_token } = await getSessionCsrf();
         const result = await reviewBid(
           lot.id,
-          { amount: value, displayed_minimum_cents: terms.minimum_cents },
+          {
+            amount: value,
+            displayed_minimum_cents: draft?.minimum ?? terms.minimum_cents,
+          },
           { headers: { "X-CSRF-Token": csrf_token } },
         );
         setTerms(result.terms);
+        setDraft({ amount: value, minimum: result.terms.minimum_cents });
         setError(result.error ?? "");
         if (result.submission)
           setBody({ submission: result.submission, csrf: csrf_token });
@@ -71,7 +90,7 @@ export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
       const next = await getBidTerms(lot.id);
       setTerms(next);
       if (action === "continue") {
-        setValue(usdInput(next.suggested_cents));
+        setDraft(undefined);
         setAccepted(undefined);
       }
       setError(message);
@@ -85,15 +104,21 @@ export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
   }
   return (
     <>
-      <h1>{terms.title}</h1>
       <div>
-        {accepted ? "Public price" : "Current price"} ·{" "}
+        {reconnecting
+          ? "Last known price"
+          : accepted
+            ? "Public price"
+            : "Current price"}{" "}
+        ·{" "}
         <strong className="price">
           {formatUsd(shown.current_price_cents)}
         </strong>
       </div>
       <div>
-        <Timing lot={{ ...lot, ...shown }} /> · {shown.bid_count} accepted bids
+        <Timing lot={{ ...lot, ...shown }} /> ·{" "}
+        {reconnecting && "Last known bid count · "}
+        {formatCount(shown.bid_count)} accepted bids
       </div>
       <small>
         {accepted?.extended ? "Time extended · " : "Ends "}
@@ -106,38 +131,44 @@ export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
           {error || terms.unavailable}
         </p>
       )}
-      {accepted ? (
-        <>
-          <BidOutcome bid={accepted} />
-          <button
-            className="action primary"
-            disabled={busy}
-            onClick={() => refresh("continue")}
-          >
-            View updated lot
-          </button>
-        </>
-      ) : body ? (
-        <BidReview
-          body={body.submission}
-          csrf={body.csrf}
-          id={lot.id}
-          accept={(result) => {
-            setBody(undefined);
-            setAccepted(result);
-          }}
-          edit={(message) => {
-            setBody(undefined);
-            if (message) void refresh("correct", message);
-          }}
-        />
-      ) : (error || terms.unavailable) === "This auction has ended." ? (
-        <Link className="action primary" href={"/verify/lots/" + lot.id}>
-          View public result
-        </Link>
-      ) : terms.unavailable ? null : (
-        <>
-          {previous && <BidOutcome bid={previous} />}
+      {previous && !accepted && <BidOutcome bid={previous} />}
+      <fieldset className="bid-controls" disabled={reconnecting}>
+        {accepted ? (
+          <>
+            <BidOutcome
+              bid={
+                previous && previous.bid_count > accepted.bid_count
+                  ? previous
+                  : accepted
+              }
+            />
+            <button
+              className="action primary"
+              disabled={busy}
+              onClick={() => refresh("continue")}
+            >
+              View updated lot
+            </button>
+          </>
+        ) : body ? (
+          <BidReview
+            body={body.submission}
+            csrf={body.csrf}
+            id={lot.id}
+            accept={(result) => {
+              setBody(undefined);
+              setAccepted(result);
+            }}
+            edit={(message) => {
+              setBody(undefined);
+              if (message) void refresh("correct", message);
+            }}
+          />
+        ) : (error || terms.unavailable) === "This auction has ended." ? (
+          <Link className="action primary" href={"/verify/lots/" + lot.id}>
+            View public result
+          </Link>
+        ) : terms.unavailable ? null : (
           <form
             className="bid-entry"
             onSubmit={(e) => {
@@ -186,8 +217,8 @@ export function BidForm({ lot, initial }: { lot: CatalogLot; initial: Terms }) {
               {busy ? "Checking…" : previous ? "Review increase" : "Review bid"}
             </button>
           </form>
-        </>
-      )}
+        )}
+      </fieldset>
     </>
   );
 }

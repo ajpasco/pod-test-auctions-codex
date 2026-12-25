@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Never
 from uuid import UUID, uuid4
 
@@ -32,6 +32,8 @@ from app.routers.contracts import BidSubmission, LotUpdate, PrivateBid
 
 
 class Terms(LotUpdate):
+    status: str
+    starts_at: datetime
     step_cents: int
     minimum_cents: int
     suggested_cents: int
@@ -91,12 +93,18 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
     )
     previous = None
     if row.code:
+        leading = row.leader_number == row.bidder_number
+        position = "Leading" if leading else "Outbid"
+        if row.status == "sold":
+            position = "Won" if leading else "Lost"
+        elif row.status == "cancelled":
+            position = "Cancelled"
         previous = PrivateBid(
             **update.model_dump(),
             auction_id=id,
             maximum_cents=row.maximum_cents,
             receipt_code=row.code,
-            position="Leading" if row.leader_number == row.bidder_number else "Outbid",
+            position=position,
             extended=await was_extended(session, id, row.sequence),
         )
     unavailable = None
@@ -111,6 +119,8 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
     elif row.is_admin or not row.confirmed_at or row.status != "live":
         unavailable = "Bidding unavailable."
     return Terms(
+        status=row.status,
+        starts_at=row.starts_at,
         title=row.title,
         unavailable=unavailable,
         **update.model_dump(),

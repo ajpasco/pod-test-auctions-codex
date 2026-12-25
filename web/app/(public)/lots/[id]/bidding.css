@@ -63,3 +63,14 @@
     font-size: 16px;
   }
 }
+
+.live-notice:empty {
+  display: none;
+}
+.live-notice {
+  color: var(--warning);
+  font-weight: 650;
+}
+.bid-controls {
+  display: contents;
+}
