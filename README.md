@@ -27,7 +27,13 @@ On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in o
 
 On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
 
-**Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. Receipts begin with newly accepted bids. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
+**Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. New bids generate receipts. The Leica also includes the original public bid snapshot. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
+
+### Check a receipt
+
+Choose **Check a receipt** and enter `19-539e8ce3500c` for Leica lot 1268. **Save live log** downloads the sealed record. The local Leica snapshot keeps the supplied demo fingerprints (rule version 0). New bids use rule version 1.
+
+As `catalog-confirmed@lotline.test`, open **Receipts** to select an accepted lamp bid or follow **Check receipt** after raising your maximum. In the Porsche sale walkthrough below, check the same code before and after cutoff. For a separate cancelled example, run `(cd api && uv run python -m app.fixtures.receipts)` after seeding. It prints the lot ID and receipt code. Enter the code to open the cancellation record.
 
 ### Follow your bids
 

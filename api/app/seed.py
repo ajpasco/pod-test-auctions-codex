@@ -17,6 +17,7 @@ from app.fixtures.bidding import seed as seed_bidding
 from app.fixtures.catalog import seed as seed_catalog
 from app.fixtures.invites import FIXTURE_ISSUER, FIXTURE_RECIPIENT
 from app.fixtures.preferences import seed as seed_preferences
+from app.fixtures.receipts import seed as seed_receipts
 from app.fixtures.watches import seed as seed_watches
 from app.settings import ConfigurationError, Settings
 
@@ -33,6 +34,7 @@ async def seed_local(
     await seed_watches(settings, database)
     await seed_preferences(settings, database)
     await seed_bidding(settings, database)
+    await seed_receipts(settings, database)
     await seed_admin_accounts(settings, database)
     async with database.begin() as conn:
         for address, is_admin, title in (

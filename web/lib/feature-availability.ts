@@ -5,7 +5,7 @@ export const features = {
   myBids: { label: "My bids", href: "/my-bids", enabled: true },
   sell: { label: "Sell", href: "/sell", enabled: true },
   sellerListings: { label: "Seller listings", href: "/seller-listings", enabled: true },
-  receipts: { label: "Receipts", href: "/receipts", enabled: false },
+  receipts: { label: "Receipts", href: "/receipts", enabled: true },
   verifyReceipt: { label: "Check a receipt", href: "/verify/receipt", enabled: true },
   orders: { label: "Orders", href: "/orders", enabled: false },
   admin: { label: "Admin", href: "/admin/accounts", enabled: true },

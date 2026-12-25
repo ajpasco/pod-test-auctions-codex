@@ -11,7 +11,7 @@ export function BidOutcome({ bid }: { bid: PrivateBid }) {
       <span>
         Receipt <code>{bid.receipt_code}</code>
       </span>
-      <Link href={"/receipts/" + bid.receipt_code}>Check receipt</Link>
+      <Link className="action" href={"/verify/receipt?code=" + bid.receipt_code}>Check receipt</Link>
     </div>
   );
 }
