@@ -323,3 +323,126 @@ async def test_stripe_test_mode_contract_and_completed_session(
         data = (await client.get(f"/api/orders/{row.id}")).json()
         assert data["pending"] and not data["can_checkout"] and data["status"] == "due"
         assert calls == ["POST", "GET"]
+
+
+@pytest.mark.parametrize("outcome", ["match", "confirmed_absent", "late_match"])
+async def test_cached_creation_error(database, order, monkeypatch, outcome):
+    """A cached 500 and an empty history never authorize a second payable session."""
+    from dataclasses import replace
+    from urllib.parse import parse_qs
+    from uuid import uuid4
+
+    from app.payments import checkout as payments
+
+    row, buyer, _, time = order
+    time[0] = row.due_at - 3600 * SECOND
+    settings = replace(
+        Settings.load(),
+        environment="production",
+        stripe_secret_key="sk_test_" + "a" * 20,
+    )
+    path = f"/api/orders/{row.id}/checkout"
+    requests = []
+    history = []
+    payable = {}
+    visible = False
+    offline = False
+    refused = False
+
+    async def stripe(self, request):
+        assert request.url.host == "api.stripe.com"
+        if request.method == "GET":
+            if request.url.path == "/v1/checkout/sessions":
+                history.append(len(requests))
+                if offline:
+                    return httpx.Response(503)
+                items = list(payable.values()) if visible else []
+                return httpx.Response(200, json={"data": items, "has_more": False})
+            (existing,) = payable.values()
+            assert request.url.path == "/v1/checkout/sessions/" + existing["id"]
+            return httpx.Response(200, json=existing)
+
+        assert request.method == "POST"
+        key = request.headers["Idempotency-Key"]
+        data = parse_qs(request.content.decode())
+        assert data["metadata[attempt]"] == [key]
+        assert data["client_reference_id"] == [str(row.id)]
+        assert data["line_items[0][price_data][unit_amount]"] == ["10000"]
+        assert data["expires_at"] == [str(int(row.due_at.timestamp()))]
+        requests.append((key, request.content))
+        original = key == requests[0][0]
+        if refused:
+            return httpx.Response(403)
+        if not original or outcome != "confirmed_absent":
+            ref = "cs_test_" + key
+            payable[key] = dict(
+                id=ref,
+                status="open",
+                metadata={"attempt": key},
+                url="https://checkout.stripe.com/c/pay/" + ref,
+                client_reference_id=str(row.id),
+                currency="usd",
+                amount_total=row.final_price_cents,
+                expires_at=int(row.due_at.timestamp()),
+                livemode=False,
+            )
+        if original:
+            headers = {"Idempotent-Replayed": "true"} if len(requests) > 1 else {}
+            return httpx.Response(500, headers=headers)
+        return httpx.Response(200, json=payable[key])
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", stripe)
+    async with client_for(database, settings, buyer) as client:
+        await csrf(client)
+        for _ in range(2):
+            failure = await client.post(path)
+            assert failure.status_code == 503 and "url" not in failure.text
+            time[0] += SECOND
+        (first,) = await attempts(database, row)
+        assert first.status == "uncertain" and history == [1]
+        assert requests[0] == requests[1]
+        assert requests[0][0] == str(first.idempotency_key)
+
+        if outcome == "match":
+            # Refusal of a later request says nothing about the original one.
+            refused = True
+            assert (await client.post(path)).status_code == 503
+            refused = False
+            (still_unknown,) = await attempts(database, row)
+            assert still_unknown.status == "uncertain"
+            visible = True
+        else:
+            # Independent provider confirmation is scoped to exactly this key.
+            confirm = payments.confirm_no_session
+            assert await confirm(settings, uuid4()) == "ineligible"
+            offline = True
+            assert await confirm(settings, first.idempotency_key) == "pending"
+            offline = False
+            assert (await attempts(database, row))[0].status == "uncertain"
+            visible = True
+            expected = "released" if outcome == "confirmed_absent" else "recovered"
+            assert await confirm(settings, first.idempotency_key) == expected
+            assert history == [1, 2, 2]
+
+        replies = await asyncio.gather(client.post(path), client.post(path))
+        (only,) = payable.values()
+        assert all(reply.json() == {"url": only["url"]} for reply in replies)
+        saved = await attempts(database, row)
+        assert (
+            saved[-1].status == "open" and saved[-1].provider_session_id == only["id"]
+        )
+        if outcome == "confirmed_absent":
+            assert len(saved) == 2 and saved[0].status == "rejected"
+            assert len(requests) == 3 and requests[-1][0] != requests[0][0]
+        else:
+            assert len(saved) == 1 and saved[0].idempotency_key == first.idempotency_key
+            assert len(requests) == (3 if outcome == "match" else 2)
+        assert (
+            await payments.confirm_no_session(settings, first.idempotency_key)
+            == "ineligible"
+        )
+        async with database.connect() as conn:
+            current = (
+                await conn.execute(select(db.orders).where(db.orders.c.id == row.id))
+            ).one()
+        assert current == row
