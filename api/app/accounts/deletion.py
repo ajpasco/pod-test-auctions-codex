@@ -139,10 +139,30 @@ async def erase(session: AsyncSession, member: UUID, settings: Settings) -> None
         # Match whole names so a short name like Ed does not erase "delivered".
         identities.append(r"\m" + re.escape(user.display_name.strip()) + r"\M")
     pattern = "|".join(identities)
+    # Resolve links before deleting the user detaches sellers and bidders.
+    # A removal targets the listing, whose ID can differ from the auction ID.
+    linked_listings = (
+        select(db.listings.c.id)
+        .where(db.listings.c.seller_id == member)
+        .union_all(
+            select(db.auctions.c.listing_id)
+            .join(db.auction_bidders)
+            .where(db.auction_bidders.c.user_id == member)
+        )
+    )
+    actions = db.admin_actions.c
+    removals = select(actions.id).where(
+        actions.action == "remove_listing", actions.target_ref.in_(linked_listings)
+    )
     private = db.admin_action_private
     await session.execute(
         private.update()
-        .where(private.c.reason.regexp_match(pattern, flags="i"))
+        .where(
+            (private.c.actor_id == member)
+            | (private.c.target_user_id == member)
+            | private.c.action_id.in_(removals),
+            private.c.reason.regexp_match(pattern, flags="i"),
+        )
         .values(reason=None)
     )
     ratings = db.ratings
