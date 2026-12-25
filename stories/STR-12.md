@@ -42,3 +42,5 @@ Needs STR-1, STR-2, STR-8, STR-9, STR-10 and STR-11.
 Scan immediately on worker startup and every 250 ms independently of slow jobs. Use one locked due lot per transaction, skip locked rows, preserve full auction timestamp precision and enqueue durable follow-ups. Keep public results free of buyer identity or order details. Close uses the committed change signal for STR-11’s open observers and private position views.
 
 - [BUG-147](BUG-147.md). Cancel a watched lot before its deadline and reload Watchlist. The shared card shows Cancelled with the actual cancellation time or no timestamp.
+- [BUG-104](BUG-104.md). At the deadline, verify consistent status, countdown and available actions for a visitor and an eligible member. A visitor reaches the ended or recorded result path from the same lot.
+- [BUG-47](BUG-47.md). Use the auction domain for close and auction-state notification eligibility. Preserve notification outcomes and keep preference and dispatch handling in the notification package.
