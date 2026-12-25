@@ -161,6 +161,18 @@ After API changes, regenerate the typed web client with `(cd api && uv run pytho
 
 The founder operates staging and production. Stamp the candidate Python artifact and build the web app from the same approved commit. Set a fresh `WORKER_DEPLOYMENT_ID` on the candidate API and worker for each production rollout so readiness confirms the replacement worker, including when the commit SHA matches a previous deployment. See the [launch runbook](docs/runbooks/launch.md) for production settings, initial admin, release preparation and five-minute alert verification. The [operations runbook](docs/runbooks/operations.md) covers health, private R2 backup, restore and rollback. The release launcher’s deployment checks are disabled by the current release configuration.
 
+### Enroll the first administrator
+
+On a migrated, unseeded installation, start the API, worker and web app. Set `ADMIN_EMAIL` to the approved mailbox in the operator environment. Run this command from the repository root with the same settings as the API.
+
+```sh
+(cd api && uv run --locked --no-dev python -m app.admin.enroll)
+```
+
+The worker sends a single-use invitation valid for seven days. The recipient joins and follows the confirmation email as an ordinary member. After confirmation, run the same command again with the same mailbox to grant administrator access. Verify the invitation and promotion in **Admin → Audit log**.
+
+An early rerun refuses while the invitation or confirmation is pending. Rerun after an unused invitation expires to send a replacement. The command refuses if any administrator exists or if the account joined outside this process.
+
 ### Preview and publish a listing
 
 Run the API, worker and web app with the same local environment and sample seed. Sign in as `catalog-confirmed@lotline.test` with `local-lotline-passphrase`. Choose Sell, enter a title, description, category and price, and select one or more JPEG, PNG or HEIC photos. Try Schedule for tomorrow, Preview listing, Edit listing and change the time. Publish and follow View public listing. Choose Start now on a new draft for a live example. Local uploads use the API origin and a database-specific folder under the system temporary directory. Use sample photos only.
