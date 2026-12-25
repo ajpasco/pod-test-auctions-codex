@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from uuid import UUID, uuid4
 
 import httpx
@@ -9,11 +10,14 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auctions import clock
+from app.db.engine import create_database
 from app.db.features import checkout_sessions as sessions
+from app.db.features import orders
 from app.errors import SAFE_FAILURE
 from app.fixtures.checkout import LocalCheckout
+from app.monitoring import record
 from app.payments.order_creation import checkout_open
-from app.payments.orders import find, latest, parameters
+from app.payments.orders import find, latest, order_details, parameters
 from app.payments.stripe_client import Attempt, Hosted, Rejected, StripeCheckout
 from app.routers.contracts import CheckoutLink
 from app.settings import Settings
@@ -90,9 +94,11 @@ async def open_session(
         if last["status"] == "complete":
             raise HTTPException(409, "Payment confirmation pending")
         attempt = parameters(order, last)
+        fresh = last["id"] == reserved and last["status"] == "creating"
+        started = monotonic()
         try:
             async with asyncio.timeout(7):
-                hosted = await resolve(provider, attempt, last["id"] == reserved, now)
+                hosted = await resolve(provider, attempt, fresh, now)
                 if hosted is None:
                     await session.execute(
                         sessions.update()
@@ -119,21 +125,94 @@ async def open_session(
                     raise ValueError("Missing checkout link")
                 await session.commit()
                 return CheckoutLink(url=hosted.url)
-        except Rejected:
-            await session.execute(
-                sessions.update()
-                .where(sessions.c.id == last["id"])
-                .values(status="rejected")
-            )
-        except httpx.HTTPError, ValueError, TimeoutError:
-            # Leave known references intact for retrieval or expiry on retry.
+        except (httpx.HTTPError, ValueError, TimeoutError) as error:
+            # A refusal of a replay (e.g. credentials changed) cannot rule out
+            # side effects of the original POST. Keep known references intact.
+            rejected = fresh and isinstance(error, Rejected)
             await session.execute(
                 sessions.update()
                 .where(
                     sessions.c.id == last["id"],
                     sessions.c.provider_session_id.is_(None),
                 )
-                .values(status="uncertain")
+                .values(status="rejected" if rejected else "uncertain")
             )
+            if not rejected and not attempt.provider_session_id:
+                record(
+                    "api",
+                    "checkout_creation_uncertain",
+                    request_id=str(last["id"]),
+                    status=503,
+                    duration_ms=round((monotonic() - started) * 1000),
+                )
         await session.commit()
         raise HTTPException(503, SAFE_FAILURE)
+
+
+async def confirm_no_session(settings: Settings, key: UUID) -> str:
+    """Operator only, after Stripe confirms a final no-effect outcome for this key."""
+    if not settings.production:
+        return "ineligible"
+    provider = StripeCheckout(settings)
+    database = create_database(settings)
+    try:
+        async with AsyncSession(database) as session, session.begin():
+            # Serialize with buyer opens, then re-read the latest attempt under lock.
+            query = (
+                order_details.join(sessions, sessions.c.order_id == orders.c.id)
+                .where(sessions.c.idempotency_key == key)
+                .with_for_update(of=orders)
+            )
+            order = (await session.execute(query)).mappings().one_or_none()
+            if order is None or not checkout_open(
+                order["status"],
+                order["available_at"],
+                order["due_at"],
+                (await clock.db_now(session)).astimezone(UTC),
+            ):
+                return "ineligible"
+            last = await latest(session, order["id"])
+            if (
+                not last
+                or last["idempotency_key"] != key
+                or last["status"] != "uncertain"
+                or last["provider_session_id"] is not None
+            ):
+                return "ineligible"
+            try:
+                async with asyncio.timeout(7):
+                    hosted = await provider.recover(parameters(order, last))
+            except httpx.HTTPError, ValueError, TimeoutError:
+                return "pending"
+            if hosted is not None:
+                await save(session, last["id"], hosted)
+                return "recovered"
+            await session.execute(
+                sessions.update()
+                .where(sessions.c.id == last["id"])
+                .values(status="rejected")
+            )
+            return "released"
+    finally:
+        await database.dispose()
+
+
+if __name__ == "__main__":
+    import argparse
+
+    from app.build_info import load_artifact_settings
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--confirm-no-session",
+        required=True,
+        type=UUID,
+        metavar="IDEMPOTENCY_KEY",
+        help="Only after Stripe confirms this attempt definitively created no session",
+    )
+    args = parser.parse_args()
+    outcome = asyncio.run(
+        confirm_no_session(load_artifact_settings(), args.confirm_no_session)
+    )
+    print(outcome)
+    raise SystemExit(0 if outcome in {"recovered", "released"} else 1)

@@ -26,17 +26,16 @@ class OrderView(PrivateOrder):
     provider_unavailable: bool
 
 
+order_details = (
+    select(orders, listings.c.title).select_from(orders).join(auctions).join(listings)
+)
+
+
 async def find(
     session: AsyncSession, user: UUID, key: UUID, *, checkout: bool = False
 ) -> RowMapping:
     c = orders.c
-    query = (
-        select(orders, listings.c.title)
-        .select_from(orders)
-        .join(auctions)
-        .join(listings)
-        .where(c.id == key)
-    )
+    query = order_details.where(c.id == key)
     if checkout:
         query = query.where(c.buyer_id == user).with_for_update(of=orders)
     else:

@@ -95,6 +95,18 @@ From the Porsche sale above, choose **View winning order** and **Continue to tes
 
 Production uses Stripe hosted Checkout with the configured test key. The $1,000,000 ceiling and confirmation timing still need the separate Stripe test-mode proofs before launch.
 
+#### Recover a cached Stripe test checkout error
+
+Buyers can retry from the order. Lotline searches Stripe for the original attempt and reuses its key while the outcome is uncertain. If a 500 keeps replaying, an operator can use the `request_id` from the API’s `checkout_creation_uncertain` log entry to find the matching `checkout_sessions.id` and its `idempotency_key`. Check that key with Stripe for the configured test account. An empty search, a replayed error or a failed retry alone cannot establish what happened.
+
+Only after Stripe independently confirms that the cached failure is final and the exact key created no session, run this from `api/` with the deployed API configuration and test key.
+
+```sh
+uv run python -m app.payments.checkout --confirm-no-session '<idempotency key UUID>'
+```
+
+The command checks Stripe again under the order lock. `recovered` saves a matching session. `released` lets the winner try again with a fresh key before the original deadline. `pending` leaves the attempt unchanged until history is available. `ineligible` means the key is no longer eligible or the local checkout fixture is in use. The command never creates a session.
+
 ### Remove a listing as an admin
 
 After seeding, run `(cd api && uv run python -m app.fixtures.admin_cancellation)`. Open the printed lot in a signed-out window. In another browser, sign in with `ADMIN_EMAIL` and the local passphrase. Go to **Admin → Listings**, search for the printed lot number and choose **Remove listing**. Enter a private reason and confirm. Compare **Admin → Audit log** with the signed-out cancellation record and check the printed receipt code. With the worker running, use `(cd api && uv run python -m app.seed --mail)` to find both bidders’ **Listing removed** messages.
