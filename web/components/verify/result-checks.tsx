@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { getPublication, getVerification, type LotDetail, type PublicEvidence, type Publication } from "../../lib/api";
+import { getVerification, type LotDetail, type PublicEvidence } from "../../lib/api";
+import { IndependentCopy } from "./publication-status";
 import { LocalTime } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { formatCount, formatLocalTime, formatUsd } from "../../lib/format";
@@ -10,25 +11,6 @@ import { verify, type Illustration } from "../../lib/verify/closed";
 
 type Report = Awaited<ReturnType<typeof verify>>;
 type Entry = PublicEvidence["entries"][number];
-
-function IndependentCopy({ id }: { id: string }) {
-  const [copy, setCopy] = useState<Publication>();
-  useEffect(() => {
-    const controller = new AbortController();
-    getPublication(id, { signal: controller.signal }).then(setCopy, () => {
-      if (!controller.signal.aborted) setCopy({status: "unavailable", url: null});
-    });
-    return () => controller.abort();
-  }, [id]);
-  return (
-    <div className="publication">
-      Independent copy · {!copy ? "Checking publication…" :
-        copy.status === "pending" ? "Pending publication" :
-        copy.status === "published" && copy.url?.startsWith("https://") ?
-          <a className="action" href={copy.url}>View published copy</a> : "Unavailable"}
-    </div>
-  );
-}
 
 function Checks({ report, last }: { report: Report; last?: unknown }) {
   const { checks, winner, price } = report;

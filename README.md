@@ -41,6 +41,12 @@ In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unso
 
 Choose **Download JSON** and run `node tools/verifier/verify.mjs path/to/download.json` from the repository root. See the [offline verifier guide](tools/verifier/README.md) for check results and exit codes. The separate accelerated cutoff walkthrough below deliberately shortens the original deadline, so its cutoff check fails.
 
+### Compare the independent record
+
+Development and test use a local repository fixture under `.pod/baseline/publication/`. No GitHub account or token is needed. After the local seed, run `(cd api && uv run python -m app.fixtures.publication)` to queue the historical Technics sale and unsold chair. Open either printed URL. With the worker running, **View published copy** opens the offline record. Compare its fingerprint and **Download JSON** with the on-site log. The remaining historical examples stay pending. New closes and cancellations with bids queue automatically, including the cancellation walkthrough below.
+
+Stop the worker before creating the cancellation to see pending publication. Restart it to see the link appear. The [operations runbook](docs/runbooks/operations.md#independent-publication) covers unavailable records, retries and the separate release authorization.
+
 ### Verify a cancellation
 
 After seeding, run `(cd api && uv run python -m app.fixtures.cancellation_verification)`. Enter the printed receipt code in **Check a receipt** and choose **View cancellation checks**. Inspect **Public event history**, download the sealed JSON and run the same Node command as above. Only cancellation and log integrity apply.

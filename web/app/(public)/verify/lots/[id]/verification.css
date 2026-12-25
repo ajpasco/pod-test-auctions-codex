@@ -45,3 +45,7 @@
 @media (max-width: 600px) {
   .cancellation .actions .action { width: 100%; }
 }
+
+.verification .published { max-width: 472px; }
+.evidence .publication { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.evidence .publication .notice { padding: 0; color: var(--warning); font-weight: 650; }

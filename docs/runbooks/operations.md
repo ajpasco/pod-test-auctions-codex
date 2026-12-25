@@ -47,3 +47,18 @@ uv run python -m app.worker --confirm-mail-not-accepted '<notification UUID>'
 ```
 
 The command rechecks provider history and applies only to unresolved claims at least ten minutes old. `sent` records a matching acceptance. `released` returns the row to the worker, which checks eligibility again. `pending` means provider history could not be verified. `ineligible` means the row is too recent, already resolved, missing or currently locked. Record the provider’s confirmation alongside the notification UUID in the incident record.
+
+## Independent publication
+
+Keep development, QA, tests and demos on the local adapter. Live GitHub publication requires separate founder authorization at release. Apply migration `0004_publication_retry` before deploying the API and worker. For the authorized production release, set the same `FINGERPRINT_REPO` (owner/repository) on both services. Use a dedicated public repository with a writable default branch and a repository-scoped `FINGERPRINT_REPO_TOKEN` with Contents read/write access. Keep the token in server settings. Keep staging separate and keep the repository name stable so historical links remain valid.
+
+Each close or cancellation with bids queues one public export. The worker serializes writes to `auctions/<auction UUID>.json` and records the commit SHA. A retry accepts the same bytes at that path, including after a lost response. The verification link pins the file to that commit. Local checks and downloads remain available during provider failures.
+
+Route worker alerts to the monitored mailbox. Use the auction UUID from the worker log’s `request_id` to inspect the publication.
+
+```sql
+SELECT fingerprint, commit_sha, published_at, retry_at
+FROM published_fingerprints WHERE auction_id = '<auction UUID>';
+```
+
+On `publication_failed`, check repository visibility, access, rate limits and service availability. Pending failures retry after one minute. A scheduler or database failure can also produce this alert with a request ID that has no matching row. Check worker health and queue connectivity. On `publication_conflict`, preserve both records and alert the founder. Compare the on-site JSON and recorded fingerprint with the repository file and its history. Never overwrite the file or edit the log. The worker rechecks conflicts hourly. After recovery, reload verification and compare the linked record with the download.

@@ -371,6 +371,10 @@ export function getPublication(id: string, options: RequestOptions = {}): Promis
   return request<Publication>(`/api/verify/lots/${encodeURIComponent(id)}/publication`, "GET", options);
 }
 
+export function getPublishedCopy(id: string, sha: string, options: RequestOptions = {}): Promise<PublicEvidence> {
+  return request<PublicEvidence>(`/api/verify/lots/${encodeURIComponent(id)}/published/${encodeURIComponent(sha)}`, "GET", options);
+}
+
 export function listWatches(options: RequestOptions = {}): Promise<Array<CatalogLot>> {
   return request<Array<CatalogLot>>(`/api/watchlist`, "GET", options);
 }

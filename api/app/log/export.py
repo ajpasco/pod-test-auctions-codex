@@ -8,8 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.features import auctions, listings, log_entries, published_fingerprints
 from app.log.entries import ADMIN_REMOVAL
-from app.routers.contracts import Publication, PublicEvidence
-from app.settings import setting
+from app.routers.contracts import PublicEvidence
 
 COMMON = ("kind", "rule_version", "sequence", "auction_id", "occurred_at")
 TERMS = ("title", "start_price_cents", "starts_at", "ends_at", "seller_number")
@@ -72,25 +71,3 @@ async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
         entries=entries,
         status="cancelled" if cancelled else None,
     )
-
-
-async def publication(session: AsyncSession, auction: UUID) -> Publication:
-    record = (
-        await session.execute(
-            select(published_fingerprints.c.commit_sha)
-            .select_from(published_fingerprints.join(auctions).join(listings))
-            .where(
-                published_fingerprints.c.auction_id == auction,
-                listings.c.status == "published",
-            )
-        )
-    ).one_or_none()
-    if record and not record.commit_sha:
-        return Publication(status="pending", url=None)
-    repo = setting("FINGERPRINT_REPO")
-    if record and repo:
-        return Publication(
-            status="published",
-            url=f"https://github.com/{repo}/commit/{record.commit_sha}",
-        )
-    return Publication(status="unavailable", url=None)

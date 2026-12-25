@@ -24,6 +24,7 @@ from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
 from app.health import HEARTBEAT_SECONDS
 from app.listings.jobs import PENDING, drain
+from app.log.jobs import publish_fingerprint
 from app.monitoring import configure_monitoring, record
 from app.notify.jobs import drain_notifications, release_claim, scan_ending_reminders
 from app.notify.providers import mail_provider
@@ -164,6 +165,41 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                     duration_ms=0,
                 )
 
+        async def process_publications() -> None:
+            try:
+                for _ in range(10):
+                    if not await publish_fingerprint(database, settings):
+                        break
+            except SQLAlchemyError:
+                record(
+                    "worker",
+                    "publication_failed",
+                    request_id=str(uuid4()),
+                    status=503,
+                    duration_ms=0,
+                )
+
+        publication_task = app.task(name="publish_fingerprints", queue="publication")(
+            process_publications
+        )
+
+        async def schedule_publications() -> None:
+            while True:
+                try:
+                    with suppress(AlreadyEnqueued):
+                        await publication_task.configure(
+                            queueing_lock="publication"
+                        ).defer_async()
+                except ConnectorException:
+                    record(
+                        "worker",
+                        "publication_failed",
+                        request_id=str(uuid4()),
+                        status=503,
+                        duration_ms=0,
+                    )
+                await asyncio.sleep(2)
+
         async def process_photos() -> None:
             await drain(database, settings)
 
@@ -213,14 +249,15 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
         async with open_mail_queue(app), asyncio.TaskGroup() as group:
             scheduler = group.create_task(schedule_mail())
             photo_scheduler = group.create_task(schedule_photos())
+            publications = group.create_task(schedule_publications())
             queue_task = asyncio.current_task()
             try:
                 while True:
                     started = monotonic()
                     try:
                         await app.run_worker_async(
-                            queues=["mail", "photos"],
-                            concurrency=2,
+                            queues=["mail", "photos", "publication"],
+                            concurrency=3,
                             stalled_worker_timeout=STALLED_WORKER_SECONDS,
                             listen_notify=False,
                             fetch_job_polling_interval=0.4,
@@ -240,6 +277,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
             finally:
                 scheduler.cancel()
                 photo_scheduler.cancel()
+                publications.cancel()
 
 
 async def run(settings: Settings) -> None:

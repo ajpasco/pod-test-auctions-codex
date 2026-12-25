@@ -8,6 +8,7 @@ const publishing = [
   "**/close.spec.ts",
   "**/live.spec.ts",
   "**/my-bids.spec.ts",
+  "**/publication.spec.ts",
   "**/publish.spec.ts",
   "**/receipts.spec.ts",
   "**/seller-management.spec.ts",

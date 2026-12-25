@@ -40,3 +40,5 @@ Needs STR-1, STR-12, STR-17, STR-19 and STR-20.
 **Founder instruction for review and QA.** For every critical or high, answer two questions in plain words. What is the chance of this happening, the way this app will really be used and run? If it happens, can we live with it? Keep it critical or high only if it could really happen and we can't live with it. If you don't know the chance, don't assume the worst: rate it medium or low. One exception keeps its rating, and the founder decides: a bid, payment or auction result that is lost or wrong, or private data shown to the wrong person.
 
 Serialize GitHub writes and use an adapter fixture for regression. Use the existing `FINGERPRINT_REPO` and `FINGERPRINT_REPO_TOKEN` settings at release.
+
+**Founder decision for this batch.** Use the approved local publication adapter fixture for all development, tests, QA and demos. Exercise publication, retries, conflicts and public verification locally. Live GitHub publication waits for separate founder authorization at release. This scope follows decision `msg_6bdc56ef40f1` relayed in `msg_6a366d5e0285`.
