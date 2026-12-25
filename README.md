@@ -35,6 +35,12 @@ Choose **Check a receipt** and enter `19-539e8ce3500c` for Leica lot 1268. **Sav
 
 As `catalog-confirmed@lotline.test`, open **Receipts** to select an accepted lamp bid or follow **Check receipt** after raising your maximum. In the Porsche sale walkthrough below, check the same code before and after cutoff. For a separate cancelled example, run `(cd api && uv run python -m app.fixtures.receipts)` after seeding. It prints the lot ID and receipt code. Enter the code to open the cancellation record.
 
+### Verify a closed result
+
+In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unsold chair (1196). Choose **Verify result** or **Check log**, then **Inspect bid log**. The lamp closes at $105.00 after the earlier bidder raises a tied maximum. Independent publication can remain pending while the local checks run.
+
+Choose **Download JSON** and run `node tools/verifier/verify.mjs path/to/download.json` from the repository root. See the [offline verifier guide](tools/verifier/README.md) for check results and exit codes. The separate accelerated cutoff walkthrough below deliberately shortens the original deadline, so its cutoff check fails.
+
 ### Follow your bids
 
 Run `(cd api && uv run python -m app.fixtures.my_bids)` after seeding. Sign in as `positions@lotline.test` with the local passphrase and open **My bids** to see two live and two finished auctions. From a second browser, bid $200 on the Walnut Writing Desk as `rival@lotline.test` and watch the first browser update. Use `no-bids@lotline.test` for the empty view and `tracking@lotline.test` to follow the camera while deletion is pending. Rerunning the fixture keeps accepted bids and outcomes.
