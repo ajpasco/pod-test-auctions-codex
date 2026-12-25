@@ -6,11 +6,12 @@ Files: web/app/(account)/my-bids/** web/app/(account)/settings/** web/app/(publi
 
 ## What
 
-Compare the approved [empty My bids](../docs/mockup.html#no-bids), [pending deletion](../docs/mockup.html#deletion-pending), [lot tracking](../docs/mockup.html#deletion-leica), [pending deletion listings](../docs/mockup.html#deletion-listings), [seller cancellation confirmation](../docs/mockup.html#seller-cancel) and [pending-deletion seller order](../docs/mockup.html#deletion-seller-order) states.
+Compare the approved [populated My bids](../docs/mockup.html#my-bids), [empty My bids](../docs/mockup.html#no-bids), [pending deletion](../docs/mockup.html#deletion-pending), [lot tracking](../docs/mockup.html#deletion-leica), [pending deletion listings](../docs/mockup.html#deletion-listings), [seller cancellation confirmation](../docs/mockup.html#seller-cancel) and [pending-deletion seller order](../docs/mockup.html#deletion-seller-order) states.
 
 - **[BUG-185](BUG-185.md)** The tracking view matches the drawn layout, return action and unavailable bid and raise controls. Public auction updates continue and the controls cannot submit.
 - **[BUG-260](BUG-260.md)** The unavailable Place bid, Raise maximum and Create listing actions and the restriction explanation match the approved states. The eligible cancellation confirmation and seller order status use their drawn layouts. The blocked actions remain unavailable and authorized obligation-clearing paths stay reachable.
 - **[BUG-184](BUG-184.md)** The empty heading, explanation and Browse action match the approved empty state. Browse opens normally.
+- **[BUG-291](BUG-291.md)** The approved Your saved receipts action appears immediately beneath the populated bid list at desktop and phone widths. It opens the current member's own collection through the existing authorized route.
 
 ## Out of scope
 
@@ -23,6 +24,7 @@ Preserve authorized obligation-clearing actions and server restrictions. Keep ac
 | [BUG-185](BUG-185.md) · Open an accepted bid from My bids while deletion is pending | works | The tracking view matches the drawn layout, return action and unavailable bid and raise controls. Public auction updates continue and the controls cannot submit. |
 | [BUG-260](BUG-260.md) · Open pending-deletion Settings, preview an eligible listing cancellation and inspect a pending order | fails properly | The unavailable Place bid, Raise maximum and Create listing actions and the restriction explanation match the approved states. The eligible cancellation confirmation and seller order status use their drawn layouts. The blocked actions remain unavailable and authorized obligation-clearing paths stay reachable. |
 | [BUG-184](BUG-184.md) · Open My bids for an account with no bids | works | The empty heading, explanation and Browse action match the approved empty state. Browse opens normally. |
+| [BUG-291](BUG-291.md) · Open populated My bids and follow Your saved receipts | works | The approved Your saved receipts action appears immediately beneath the populated bid list at desktop and phone widths. It opens the current member's own collection through the existing authorized route. |
 
 ## Notes
 
@@ -33,3 +35,5 @@ Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379
 Use the approved screen state and preserve the PRD if they differ. Bring a conflict to Allan before changing that bug. If the comparable mockup state for a selected low bug is missing, document the missing reference and leave that bug open.
 
 Write regression coverage for each bug’s applicable Evidence and Acceptance before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. For each bug, verify every applicable item in its Evidence and Acceptance as well as the example in the matrix. Apply the PRD if it conflicts with the mockup. Close the bug after this story merges only when that complete scope has been fixed and checked.
+
+Opus 5.6 approved adding BUG-291 to this story for Allan in Orca `msg_b0478f1ef0ee`. Capture the populated app and approved mockup separately at both widths and cite both when closing BUG-291.
