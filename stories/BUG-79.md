@@ -1,9 +1,8 @@
-# BUG-79 · Match confirmation error responses to the generated contract
+# BUG-79 · Match confirmation and listing error responses to generated contracts
 
 Severity: medium
 Category: prd
 Status: open
-Owner: STR-6
 
 ## Evidence
 
@@ -11,4 +10,6 @@ The [foundation batch review](../.pod/reports/lotline-run2-foundation-batch-revi
 
 ## Acceptance
 
-When STR-6 extends shared account contracts, verify generated and live confirmation error shapes and preserve the approved private recovery responses.
+Verify generated and live confirmation error shapes and preserve the approved private recovery responses.
+
+The [marketplace batch review](../.pod/reports/lotline-run2-marketplace-batch-review-20261225T011115Z.md) found that active listing and seller listing routes also advertise array-shaped validation errors while actual failures include strings and field dictionaries. Compare the generated shapes with real local responses for those routes.
