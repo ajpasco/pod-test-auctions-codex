@@ -2,7 +2,7 @@
 Requirements: REQ-4, REQ-8, REQ-12, REQ-13, REQ-14
 Visible: yes
 Product: yes
-Files: api/app/routers/orders.py api/app/routers/checkout.py api/app/payments/orders.py api/app/payments/checkout.py api/app/payments/stripe_client.py api/app/fixtures/checkout.py api/tests/test_checkout.py web/app/(account)/orders/** web/app/(public)/lots/** web/components/orders/order-summary.tsx web/components/auction/result.tsx web/lib/api.ts web/e2e/checkout.spec.ts
+Files: api/app/auctions/bidding.py api/app/auctions/closing.py api/app/routers/orders.py api/app/routers/checkout.py api/app/payments/orders.py api/app/payments/checkout.py api/app/payments/stripe_client.py api/app/fixtures/checkout.py api/tests/test_checkout.py web/app/(account)/orders/** web/app/(public)/lots/** web/components/orders/order-summary.tsx web/components/auction/result.tsx web/lib/api.ts web/e2e/checkout.spec.ts
 
 ## What
 
@@ -39,3 +39,5 @@ Needs STR-1, STR-5 and STR-12.
 **Founder instruction for review and QA.** For every critical or high, answer two questions in plain words. What is the chance of this happening, the way this app will really be used and run? If it happens, can we live with it? Keep it critical or high only if it could really happen and we can't live with it. If you don't know the chance, don't assume the worst: rate it medium or low. One exception keeps its rating, and the founder decides: a bid, payment or auction result that is lost or wrong, or private data shown to the wrong person.
 
 Use local Stripe fixtures in regular CI. Keep the $1,000,000 ceiling. Provider evidence belongs to STR-27.
+
+**Founder decision for this batch.** Complete [BUG-179](BUG-179.md) and [BUG-200](BUG-200.md) with STR-22. The scope includes the auction writers, any required database migration and focused regression coverage for the elapsed UTC timing cases in both bug records. Keep the originally approved checkout matrix. Use only Stripe test mode. Use the approved local hosted checkout fixture for development, CI and regular QA; provider evidence remains with STR-27. If a required account, key or sign-in is unavailable, report what is needed. Decision `msg_7688880dcd1e`.
