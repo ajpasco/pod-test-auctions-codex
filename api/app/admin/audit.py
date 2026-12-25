@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.accounts.invites import ENROLLMENT_ISSUER
 from app.db.features import (
     admin_action_private,
     admin_actions,
@@ -107,7 +108,9 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
             AuditAction(
                 id=row.id,
                 action=row.action,
-                actor=row.actor or str(row.actor_ref),
+                actor="Enrollment operator"
+                if row.actor_id == ENROLLMENT_ISSUER
+                else row.actor or str(row.actor_ref),
                 target=label or str(row.target_ref),
                 occurred_at=row.created_at,
                 reason=row.reason,
