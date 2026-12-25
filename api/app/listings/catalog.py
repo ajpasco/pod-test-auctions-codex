@@ -1,13 +1,20 @@
 from datetime import datetime
 
 from pydantic import BaseModel
-from sqlalchemy import exists, func, select
+from sqlalchemy import case, exists, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.sessions import Principal
 from app.auctions.clock import db_now
-from app.db.features import auctions, listing_photos, listings, users, watches
+from app.db.features import (
+    auctions,
+    listing_photos,
+    listings,
+    published_fingerprints,
+    users,
+    watches,
+)
 from app.listings.search import PAGE_SIZE, PRICE_ERROR, Search, cents, matches
 from app.routers.contracts import PublicLot
 
@@ -24,6 +31,8 @@ class CatalogLot(PublicLot):
     can_manage: bool
     watching: bool
     can_bid: bool
+    winner_number: int | None
+    final_fingerprint: str | None
 
 
 class Results(BaseModel):
@@ -70,6 +79,8 @@ async def read(
             a.id,
             a.lot_number,
             a.status,
+            case((a.status == "sold", a.leader_number)).label("winner_number"),
+            published_fingerprints.c.fingerprint.label("final_fingerprint"),
             a.starts_at,
             a.ends_at,
             a.current_price_cents,
@@ -103,6 +114,7 @@ async def read(
             ).label("can_bid"),
         )
         .join_from(auctions, listings)
+        .outerjoin(published_fingerprints, published_fingerprints.c.auction_id == a.id)
         .where(
             a.id.in_(ids),
             listing.status == "published",

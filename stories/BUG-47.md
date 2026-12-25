@@ -2,7 +2,7 @@
 
 Severity: medium
 Category: prd
-Status: open
+Status: fixed
 
 ## Evidence
 
@@ -11,3 +11,5 @@ The [STR-2 second independent review](../.pod/reports/STR-2-review-20261224T0536
 ## Acceptance and ownership
 
 - In STR-12, use the approved auction domain for notification eligibility relating to auction state and close deadlines. Preserve the existing notification outcomes and keep preference and dispatch handling in the notification package.
+
+The [STR-12 build](../.pod/reports/STR-12-build-20261225T044229Z.md) moved the auction eligibility rules into the auction domain. [Independent QA](../.pod/reports/STR-12-qa-20261225T051542Z.md) verified the expected notices, working links, opt-out behavior and no duplicate delivery.

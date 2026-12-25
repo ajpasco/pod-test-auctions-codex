@@ -23,6 +23,10 @@ function open(lot: LotDetail) {
   return lot.status === "live" || lot.status === "scheduled";
 }
 
+export function resultPending(lot: LotDetail) {
+  return open(lot) && lot.deadline_passed;
+}
+
 // Project a database sample forward using elapsed time only. The estimate
 // drives the countdown and schedules reads, never a decision to end bidding.
 export function lotClock(asOf: string) {
@@ -50,7 +54,7 @@ export function followLot(
 
   function update(lot: LotDetail, terms: Terms | null) {
     if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
-    const pending = lot.status === "live" && lot.deadline_passed;
+    const pending = resultPending(lot);
     const extended =
       view.extended ||
       (lot.bid_count > view.lot.bid_count &&
@@ -127,7 +131,7 @@ export function followLot(
         if (signal.aborted) return;
         const lot = publicLot ?? view.lot;
         // Never pair a newer public count with an older private position.
-        if (terms && terms.bid_count < lot.bid_count) {
+        if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
           request(true);
           return;
         }

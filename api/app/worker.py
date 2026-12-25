@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.auctions.activation import activate_due
+from app.auctions.jobs import close_due
 from app.build_info import load_artifact_settings
 from app.db.engine import create_database, database_url
 from app.db.models import WorkerHeartbeat
@@ -247,9 +248,11 @@ async def run(settings: Settings) -> None:
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(heartbeat_loop(database, settings, stopping))
+            closer = group.create_task(close_due(database, settings.seal_key))
             activation = group.create_task(activate_due(database))
             mail_task = group.create_task(run_mail(database, settings, conninfo))
             await stopping.wait()
+            closer.cancel()
             activation.cancel()
             mail_task.cancel()
     finally:

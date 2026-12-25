@@ -20,6 +20,7 @@ from app.db.features import (
     listings,
     log_entries,
     notifications,
+    orders,
     receipts,
     users,
 )
@@ -39,6 +40,9 @@ class Terms(LotUpdate):
     suggested_cents: int
     ceiling_cents: int
     previous: PrivateBid | None
+    winning_order_id: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     unavailable: str | None
     title: str
 
@@ -118,7 +122,15 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
         unavailable = "Bidding unavailable while deletion is pending."
     elif row.is_admin or not row.confirmed_at or row.status != "live":
         unavailable = "Bidding unavailable."
+    winning_order = None
+    if previous and previous.position == "Won":
+        winning_order = await session.scalar(
+            select(orders.c.id).where(
+                orders.c.auction_id == id, orders.c.buyer_id == user
+            )
+        )
     return Terms(
+        winning_order_id=winning_order,
         status=row.status,
         starts_at=row.starts_at,
         title=row.title,
