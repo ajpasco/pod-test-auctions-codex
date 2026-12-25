@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.accounts.invites import ENROLLMENT_ISSUER
 from app.auctions.eligibility import eligible
 from app.db import features as db
 from app.notify.eligibility import recipient_email
@@ -113,7 +114,12 @@ async def eligible_message(
             )
 
     # Read access and preferences together after the last awaited event lookup.
-    member = await recipient_email(conn, notice.user_id, kind)
+    member: str | None
+    if invitation is not None and notice.user_id == ENROLLMENT_ISSUER:
+        # This issuer has no mailbox. The single-use invite supplies the address.
+        member = invitation
+    else:
+        member = await recipient_email(conn, notice.user_id, kind)
     if not member:
         return None
     try:
