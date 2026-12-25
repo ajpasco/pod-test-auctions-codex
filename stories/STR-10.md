@@ -54,3 +54,8 @@ Use `auctions.bidding.place`, full database-clock precision and one transaction 
 - [BUG-111](BUG-111.md). On a live lot with multiple photos, the first 390 × 844 CSS pixel viewport must show the lot photo, the maximum input and Review bid together before scrolling. Keep the full gallery available.
 - [BUG-16](BUG-16.md). The desktop bid-review portion is covered by the existing 1280 CSS pixel alignment criterion.
 - [BUG-56](BUG-56.md). Include the invitation quota when introducing the shared account rate-limit records.
+
+### First independent review follow-up
+
+- Prevent a deadlock between an incoming challenger and the current leader raising while waiting for the same lot lock. Preserve serialization of account restrictions, bid acceptance and outbid intent. Verify that both valid submissions can finish under that overlap.
+- The founder approved this repair for the deadlock only. The seller edit race is deferred as [BUG-160](BUG-160.md). The other eight medium findings remain in the backlog.
