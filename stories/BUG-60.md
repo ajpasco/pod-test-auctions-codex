@@ -1,6 +1,6 @@
 # BUG-60 · Review whether the invitation email names the inviter
 
-Severity: low
+Severity: high
 Category: visual
 Status: open
 Owner: STR-5

@@ -1,6 +1,6 @@
 # BUG-76 · Review the resend sign-in action layout
 
-Severity: low
+Severity: high
 Category: visual
 Status: open
 Owner: STR-6
