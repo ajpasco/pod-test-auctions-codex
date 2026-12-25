@@ -12,7 +12,7 @@ from procrastinate.exceptions import AlreadyEnqueued, ConnectorException
 from psycopg import OperationalError, ProgrammingError
 from psycopg.conninfo import conninfo_to_dict, make_conninfo, timeout_from_conninfo
 from psycopg_pool import PoolTimeout
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -29,6 +29,28 @@ from app.notify.providers import mail_provider
 from app.settings import ConfigurationError, Settings
 
 MAIL_SWEEP_SECONDS = 10
+STALLED_WORKER_SECONDS = 30
+
+
+async def recover_photo_sweep(database: AsyncEngine) -> None:
+    # Pruning clears worker_id but leaves the running lock. A quick restart
+    # can also precede pruning, so check the worker heartbeat in that case.
+    # Fail only the abandoned sweep. Its replacement reads durable photo state.
+    async with database.begin() as conn:
+        await conn.execute(
+            text("""
+                UPDATE procrastinate_jobs AS job
+                SET status = 'failed', attempts = attempts + 1
+                WHERE job.queue_name = 'photos' AND job.task_name = 'listing_photos'
+                  AND job.lock = 'listing-photos' AND job.status = 'doing'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM procrastinate_workers AS worker
+                      WHERE worker.id = job.worker_id
+                        AND worker.last_heartbeat >= now() - make_interval(secs => :timeout)
+                  )
+            """),
+            {"timeout": STALLED_WORKER_SECONDS},
+        )
 
 
 async def heartbeat(database: AsyncEngine, settings: Settings | None = None) -> None:
@@ -147,6 +169,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                     async with database.connect() as conn:
                         pending = await conn.scalar(select(1).where(PENDING).limit(1))
                     if pending:
+                        await recover_photo_sweep(database)
                         with suppress(AlreadyEnqueued):
                             await photo_task.configure(
                                 lock="listing-photos", queueing_lock="listing-photos"
@@ -192,6 +215,7 @@ async def run_mail(database: AsyncEngine, settings: Settings, conninfo: str) -> 
                         await app.run_worker_async(
                             queues=["mail", "photos"],
                             concurrency=2,
+                            stalled_worker_timeout=STALLED_WORKER_SECONDS,
                             listen_notify=False,
                             fetch_job_polling_interval=0.4,
                             install_signal_handlers=False,
