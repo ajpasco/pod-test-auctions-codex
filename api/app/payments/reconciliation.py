@@ -137,6 +137,13 @@ async def match_session(
     return attempt["id"], hosted.id
 
 
+def confirmed_in_window(order: RowMapping, confirmed: datetime) -> bool:
+    # Datetimes sharing a zone compare by wall time, even across a repeated hour.
+    start: datetime = order["available_at"].astimezone(UTC)
+    end: datetime = order["due_at"].astimezone(UTC)
+    return start <= confirmed.astimezone(UTC) < end
+
+
 async def receive(
     session: AsyncSession, settings: Settings, raw: bytes, signature: str
 ) -> None:
@@ -183,7 +190,7 @@ async def receive(
 
     # Commit the signed facts and retry work together before any Stripe I/O.
     confirmed = datetime.fromtimestamp(event.created, UTC)
-    timely = order["available_at"] <= confirmed < order["due_at"]
+    timely = confirmed_in_window(order, confirmed)
     saved = await session.scalar(
         insert(events)
         .values(
@@ -249,7 +256,7 @@ async def reconcile_payment(
         and event.kind == "payment_intent.succeeded"
         and event.currency == "usd"
         and event.amount_cents == order["final_price_cents"]
-        and order["available_at"] <= event.provider_created_at < order["due_at"]
+        and confirmed_in_window(order, event.provider_created_at)
     ):
         try:
             async with asyncio.timeout(6):
