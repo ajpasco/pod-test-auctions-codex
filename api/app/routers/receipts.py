@@ -1,29 +1,37 @@
-from typing import Never
+from uuid import UUID
 
 from fastapi import APIRouter
 
-from app.routers._reserved import private, protected, refuse, unavailable
-from app.routers.contracts import PrivateBid, ReceiptMatch
+from app.dependencies import CurrentUser, DatabaseSession
+from app.errors import ErrorDetail
+from app.log.export import public_log
+from app.log.lookup import AcceptedReceipt, SavedReceipt, lookup, saved
+from app.routers._reserved import protected
+from app.routers.contracts import PublicEvidence
 
 router = APIRouter(prefix="/api", tags=["receipts"])
 
 
-@router.get(
-    "/receipts",
-    operation_id="listReceipts",
-    response_model=list[PrivateBid],
-    responses=protected,
-    dependencies=private,
-)
-async def list_receipts() -> Never:
-    refuse()
+@router.get("/receipts", operation_id="listReceipts", responses=protected)
+async def list_receipts(
+    session: DatabaseSession, principal: CurrentUser
+) -> list[SavedReceipt]:
+    return await saved(session, principal.id)
 
 
 @router.get(
     "/receipts/{code}",
     operation_id="checkReceipt",
-    response_model=ReceiptMatch,
-    responses=unavailable,
+    responses={404: {"model": ErrorDetail}, 422: {"model": ErrorDetail}},
 )
-async def check_receipt(code: str) -> Never:
-    refuse()
+async def check_receipt(code: str, session: DatabaseSession) -> AcceptedReceipt:
+    return await lookup(session, code)
+
+
+@router.get(
+    "/auctions/{id}/log",
+    operation_id="downloadLog",
+    responses={404: {"model": ErrorDetail}},
+)
+async def download_log(id: UUID, session: DatabaseSession) -> PublicEvidence:
+    return await public_log(session, id)

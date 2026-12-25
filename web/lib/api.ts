@@ -88,6 +88,7 @@ async function request<T>(path: string, method: string, options: RequestOptions,
   }
 }
 
+export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
@@ -123,7 +124,6 @@ export type Publication = { "status": string; "url": string | null; };
 export type PublishRequest = { "revision": string; };
 export type Published = { "id": string; "released": boolean; "starts_at": string; "status": string; };
 export type Rating = { "comment"?: string | null; "stars": number; };
-export type ReceiptMatch = { "auction_id": string; "sequence": number; "status": string; };
 export type Removal = { "reason": string; };
 export type ResetRequest = { "email": string; };
 export type Resource = { "id": string; };
@@ -131,6 +131,7 @@ export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_e
 export type Review = { "error": string | null; "submission": BidSubmission | null; "terms": Terms; };
 export type ReviewRequest = { "amount": string; "displayed_minimum_cents": number; };
 export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
+export type SavedReceipt = { "auction_id": string; "code": string; "sequence": number; "title": string; };
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
@@ -183,6 +184,10 @@ export function placeBid(id: string, body: BidSubmission, options: RequestOption
 
 export function getLiveLot(id: string, options: RequestOptions = {}): Promise<LotDetail> {
   return request<LotDetail>(`/api/auctions/${encodeURIComponent(id)}/live`, "GET", options);
+}
+
+export function downloadLog(id: string, options: RequestOptions = {}): Promise<PublicEvidence> {
+  return request<PublicEvidence>(`/api/auctions/${encodeURIComponent(id)}/log`, "GET", options);
 }
 
 export function getBidPosition(id: string, options: RequestOptions = {}): Promise<PrivateBid> {
@@ -273,12 +278,12 @@ export function getProfile(id: string, options: RequestOptions = {}): Promise<Pu
   return request<PublicProfile>(`/api/profiles/${encodeURIComponent(id)}`, "GET", options);
 }
 
-export function listReceipts(options: RequestOptions = {}): Promise<Array<PrivateBid>> {
-  return request<Array<PrivateBid>>(`/api/receipts`, "GET", options);
+export function listReceipts(options: RequestOptions = {}): Promise<Array<SavedReceipt>> {
+  return request<Array<SavedReceipt>>(`/api/receipts`, "GET", options);
 }
 
-export function checkReceipt(code: string, options: RequestOptions = {}): Promise<ReceiptMatch> {
-  return request<ReceiptMatch>(`/api/receipts/${encodeURIComponent(code)}`, "GET", options);
+export function checkReceipt(code: string, options: RequestOptions = {}): Promise<AcceptedReceipt> {
+  return request<AcceptedReceipt>(`/api/receipts/${encodeURIComponent(code)}`, "GET", options);
 }
 
 export function requestPasswordReset(body: ResetRequest, options: RequestOptions = {}): Promise<void> {
