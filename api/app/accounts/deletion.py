@@ -8,13 +8,14 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import case, delete, func, literal, select, text
+from sqlalchemy import case, delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auctions.clock import db_now
 from app.db import features as db
 from app.db.models import BaselineMail
+from app.listings.cleanup import queue_private_photo_erasure
 from app.settings import Settings
 
 
@@ -83,19 +84,7 @@ async def outstanding(session: AsyncSession, member: UUID) -> list[Obligation]:
 
 
 async def discard_private_photos(session: AsyncSession, member: UUID) -> None:
-    # Commit object cleanup with erasure. Repeat after outstanding signed PUTs
-    # expire. Only private keys are queued, never the released public images.
-    await session.execute(
-        text("""
-        INSERT INTO procrastinate_jobs (queue_name, task_name, args, scheduled_at)
-        SELECT 'photos', 'erase_private_photo',
-               jsonb_build_object('original', p.original_key, 'photo', p.id), run.at
-        FROM listing_photos p JOIN listings l ON l.id = p.listing_id
-        CROSS JOIN (VALUES (now()), (now() + interval '6 minutes')) AS run(at)
-        WHERE l.seller_id = :member AND p.original_key IS NOT NULL
-    """),
-        {"member": member},
-    )
+    await queue_private_photo_erasure(session, member)
     await session.execute(
         db.listing_photos.update()
         .where(
