@@ -1,10 +1,11 @@
 """Accept signed test successes and settle each locked order at most once."""
 
+import asyncio
 import hmac
 import re
 from datetime import UTC, datetime
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from fastapi import HTTPException
@@ -18,6 +19,7 @@ from app.db.features import checkout_sessions as sessions
 from app.db.features import notifications, orders, settlements
 from app.db.features import payment_events as events
 from app.db.features import payment_handoffs as handoffs
+from app.monitoring import record
 from app.payments.expiry import outcome
 from app.payments.stripe_client import Attempt, StripeCheckout
 from app.settings import Settings
@@ -71,56 +73,68 @@ def verify(raw: bytes, header: str, secret: str, now: datetime) -> Event:
     return event
 
 
+async def local_session(
+    session: AsyncSession, order_id: UUID, payment: str
+) -> tuple[UUID, str]:
+    # The offline adapter encodes the Checkout attempt in the payment ID.
+    if not re.fullmatch(r"pi_[0-9a-f]{32}", payment):
+        raise ValueError("Invalid payment reference")
+    key = UUID(payment[3:])
+    ref = "cs_test_" + key.hex
+    attempt = (
+        await session.execute(
+            select(sessions).where(
+                sessions.c.order_id == order_id, sessions.c.idempotency_key == key
+            )
+        )
+    ).one_or_none()
+    if (
+        attempt is None
+        or attempt.provider_payment_id not in (None, payment)
+        or attempt.provider_session_id not in (None, ref)
+    ):
+        raise ValueError("Invalid payment reference")
+    return attempt.id, ref
+
+
 async def match_session(
     session: AsyncSession, settings: Settings, order: RowMapping, payment: str
 ) -> tuple[UUID, str]:
+    if not settings.production:
+        return await local_session(session, order["id"], payment)
+
     attempts = select(sessions).where(sessions.c.order_id == order["id"])
     known = (
+        await session.execute(attempts.where(sessions.c.provider_payment_id == payment))
+    ).one_or_none()
+    if known and known.provider_session_id and known.status == "complete":
+        return known.id, known.provider_session_id
+
+    # A webhook can beat the browser return or the response to session creation.
+    provider = StripeCheckout(settings)
+    body = await provider.payment_session(payment)
+    metadata = body.get("metadata")
+    if not isinstance(metadata, dict) or body.get("payment_intent") != payment:
+        raise ValueError("Missing payment link")
+    key = UUID(str(metadata.get("attempt")))
+    attempt = (
         (
             await session.execute(
-                attempts.where(sessions.c.provider_payment_id == payment)
+                attempts.where(sessions.c.idempotency_key == key).with_for_update()
             )
         )
         .mappings()
         .one_or_none()
     )
-    if known and known["provider_session_id"]:
-        return known["id"], known["provider_session_id"]
-
-    # A webhook can beat the browser return or the response to session creation.
-    # On lookup failure leave the event unacknowledged so Stripe retries it.
-    if settings.production:
-        provider = StripeCheckout(settings)
-        body = await provider.payment_session(payment)
-        metadata = body.get("metadata")
-        if not isinstance(metadata, dict) or body.get("payment_intent") != payment:
-            raise ValueError("Missing payment link")
-        key = UUID(str(metadata.get("attempt")))
-    else:
-        if not re.fullmatch(r"pi_[0-9a-f]{32}", payment):
-            raise HTTPException(400, "Invalid payment reference.")
-        key = UUID(payment[3:])
-    attempt = (
-        (await session.execute(attempts.where(sessions.c.idempotency_key == key)))
-        .mappings()
-        .one_or_none()
-    )
     if attempt is None or attempt["provider_payment_id"] not in (None, payment):
-        raise HTTPException(400, "Invalid payment reference.")
-    if settings.production:
-        # Validation needs only the retained amounts and provider references.
-        params = Attempt.model_validate(
-            dict(attempt, title="", final_price_cents=order["final_price_cents"])
-        )
-        hosted = provider.validate(params, body)
-        if hosted.status != "complete":
-            raise ValueError("Payment session pending")
-        ref = hosted.id
-    else:
-        ref = "cs_test_" + key.hex
-        if attempt["provider_session_id"] not in (None, ref):
-            raise HTTPException(400, "Invalid payment reference.")
-    return attempt["id"], ref
+        raise ValueError("Invalid payment reference")
+    params = Attempt.model_validate(
+        dict(attempt, title="", final_price_cents=order["final_price_cents"])
+    )
+    hosted = provider.validate(params, body)
+    if hosted.status != "complete":
+        raise ValueError("Payment session pending")
+    return attempt["id"], hosted.id
 
 
 async def receive(
@@ -153,89 +167,118 @@ async def receive(
         or payment.amount_received != payment.amount
     ):
         raise HTTPException(400, "Invalid payment order.")
-    try:
-        attempt, ref = await match_session(session, settings, order, payment.id)
-    except httpx.HTTPError, ValueError:
-        raise HTTPException(503, "Payment verification unavailable.") from None
+    if settings.production:
+        linked = await session.scalar(
+            select(sessions.c.order_id).where(
+                sessions.c.provider_payment_id == payment.id
+            )
+        )
+        if linked is not None and linked != order["id"]:
+            raise HTTPException(400, "Invalid payment reference.")
+    else:
+        try:
+            await local_session(session, order["id"], payment.id)
+        except ValueError:
+            raise HTTPException(400, "Invalid payment reference.") from None
 
+    # Commit the signed facts and retry work together before any Stripe I/O.
     confirmed = datetime.fromtimestamp(event.created, UTC)
+    timely = order["available_at"] <= confirmed < order["due_at"]
     saved = await session.scalar(
         insert(events)
         .values(
             provider_event_id=event.id,
+            order_id=order["id"],
             kind=event.type,
             provider_payment_id=payment.id,
-            provider_session_id=ref,
             amount_cents=payment.amount,
             currency=payment.currency,
             provider_created_at=confirmed,
             received_at=arrival,
+            processed_at=None if timely else arrival,
         )
         .on_conflict_do_nothing()
         .returning(events.c.provider_event_id)
     )
     if saved is None:
         return
-    timely = order["available_at"] <= confirmed < order["due_at"]
     if timely:
-        await session.execute(
-            sessions.update()
-            .where(sessions.c.id == attempt)
-            .values(
-                provider_session_id=ref,
-                provider_payment_id=payment.id,
-                status="complete",
-            )
-        )
         await session.execute(handoffs.insert().values(payment_event_id=saved))
-    else:
-        await session.execute(
-            events.update()
-            .where(events.c.provider_event_id == saved)
-            .values(processed_at=arrival)
-        )
     await session.commit()
-    # Settle promptly even if the worker is down. Its durable handoff covers
-    # cancellation or a crash between the two transactions.
     if timely:
         async with session.begin():
-            await reconcile_payment(session, saved)
+            await reconcile_payment(session, settings, saved)
 
 
-async def reconcile_payment(session: AsyncSession, event_id: str) -> None:
+async def reconcile_payment(
+    session: AsyncSession, settings: Settings, event_id: str
+) -> None:
     event = (
         await session.execute(
-            select(events, sessions.c.order_id)
-            .join(
-                sessions,
-                (sessions.c.provider_session_id == events.c.provider_session_id)
-                & (sessions.c.provider_payment_id == events.c.provider_payment_id),
-            )
+            select(events)
             .where(
                 events.c.provider_event_id == event_id, events.c.processed_at.is_(None)
             )
-            .with_for_update(of=events, skip_locked=True)
+            .with_for_update(skip_locked=True)
         )
     ).one_or_none()
     if event is None:
         return
+
+    # Handoffs committed by the previous release already have both references.
+    order_id = event.order_id or await session.scalar(
+        select(sessions.c.order_id).where(
+            sessions.c.provider_session_id == event.provider_session_id,
+            sessions.c.provider_payment_id == event.provider_payment_id,
+        )
+    )
+    if order_id is None or not event.provider_payment_id:
+        return
     order = (
         (
             await session.execute(
-                select(orders).where(orders.c.id == event.order_id).with_for_update()
+                select(orders).where(orders.c.id == order_id).with_for_update()
             )
         )
         .mappings()
         .one()
     )
-    now = await clock.db_now(session)
+    ref = event.provider_session_id
     if (
         order["status"] in ("due", "unpaid")
+        and event.kind == "payment_intent.succeeded"
+        and event.currency == "usd"
+        and event.amount_cents == order["final_price_cents"]
         and order["available_at"] <= event.provider_created_at < order["due_at"]
     ):
+        try:
+            async with asyncio.timeout(6):
+                attempt, ref = await match_session(
+                    session, settings, order, event.provider_payment_id
+                )
+        except httpx.HTTPError, ValueError, TimeoutError:
+            # Leave both rows pending. A failed lookup must not stop the sweep.
+            record(
+                "worker",
+                "payment_lookup_failed",
+                request_id=str(uuid4()),
+                status=503,
+                duration_ms=0,
+            )
+            return
+        await session.execute(
+            sessions.update()
+            .where(sessions.c.id == attempt)
+            .values(
+                provider_session_id=ref,
+                provider_payment_id=event.provider_payment_id,
+                status="complete",
+            )
+        )
+        now = await clock.db_now(session)
         await session.execute(
             settlements.insert().values(
-                order_id=event.order_id,
+                order_id=order_id,
                 provider_event_id=event_id,
                 provider_payment_id=event.provider_payment_id,
                 settled_at=now,
@@ -244,7 +287,7 @@ async def reconcile_payment(session: AsyncSession, event_id: str) -> None:
         await session.execute(
             notifications.update()
             .where(
-                notifications.c.target_id == event.order_id,
+                notifications.c.target_id == order_id,
                 notifications.c.kind == "unpaid",
                 notifications.c.sent_at.is_(None),
                 notifications.c.cancelled_at.is_(None),
@@ -252,10 +295,12 @@ async def reconcile_payment(session: AsyncSession, event_id: str) -> None:
             .values(cancelled_at=now)
         )
         await outcome(session, order, now, event.provider_created_at)
+    else:
+        now = await clock.db_now(session)
     await session.execute(
         events.update()
         .where(events.c.provider_event_id == event_id)
-        .values(processed_at=now)
+        .values(processed_at=now, provider_session_id=ref)
     )
     await session.execute(
         handoffs.update()

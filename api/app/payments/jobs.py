@@ -36,7 +36,7 @@ async def sweep(database: AsyncEngine, settings: Settings) -> None:
         ).all()
     for event in pending:
         async with AsyncSession(database) as session, session.begin():
-            await reconcile_payment(session, event)
+            await reconcile_payment(session, settings, event)
     for order in due:
         async with AsyncSession(database) as session, session.begin():
             await expire_order(session, order)
