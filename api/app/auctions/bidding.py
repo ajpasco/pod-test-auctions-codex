@@ -222,7 +222,11 @@ async def place(
     session: AsyncSession, user: UUID, id: UUID, body: BidSubmission, key: bytes
 ) -> PrivateBid:
     account = (
-        await session.execute(select(users).where(users.c.id == user).with_for_update())
+        # Match session resolution. Upgrading to FOR UPDATE here would block
+        # the current lot holder's notification foreign-key check.
+        await session.execute(
+            select(users).where(users.c.id == user).with_for_update(key_share=True)
+        )
     ).one()
     if account.suspended_at or not account.confirmed_at or account.is_admin:
         raise HTTPException(403, "Bidding is unavailable for this account.")
