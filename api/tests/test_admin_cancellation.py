@@ -293,3 +293,18 @@ async def test_scheduled_without_bids(database, sale, create_account):
                 d.published_fingerprints.c.auction_id == key
             )
         )
+
+
+@pytest.fixture(autouse=True)
+async def clean_removal_mail(database, sale):
+    # The shared sale fixture deletes its notices before account cleanup
+    # can use their IDs to remove delivered messages from the local inbox.
+    from sqlalchemy import String, delete
+
+    yield
+    async with database.begin() as conn:
+        identifiers = select(d.notifications.c.id.cast(String)).where(
+            d.notifications.c.target_id == sale[0],
+            d.notifications.c.kind == "listing_removed",
+        )
+        await conn.execute(delete(BaselineMail).where(BaselineMail.id.in_(identifiers)))
