@@ -1,0 +1,52 @@
+"""Screen public text without consulting private bidder-to-account mappings."""
+
+import re
+import unicodedata
+
+# An alias or a lot number alone on a buyer's profile can identify the bidder.
+REFERENCE = re.compile(
+    r"\d+[\s‐‑‒–—−-]+[a-f0-9]{12}"
+    r"|\b(?:bidder|lot|auction|order)[\W_]*(?:no\.?\s*|number\s*)?\d"
+    r"|#\s*\d+|@|/(?:profiles|orders|lots|auctions|receipts)/"
+    r"|\b[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\b"
+)
+ASSOCIATION = re.compile(
+    r"\b(?:bidder|bidders|alias|pseudonym|winner|winning bid|outbid|bids?|bidding on"
+    r"|won|receipt code|went to|winning buyer|buyer (?:is|was)"
+    r"|bought (?:the |this )?(?:lot|auction)|sold (?:the lot )?to)\b"
+)
+
+
+# A shortened listing title can still identify the lot in a sale description.
+SALE = re.compile(r"\b(?:bought|purchased|paid for|took home|auction|lot)\b")
+
+# These common words in listing titles also occur in ordinary feedback.
+COMMON_WORDS = frozenset(
+    "a an and as at by for from in into of on or the to with without "
+    "i it s this that was is were are very good great excellent new".split()
+)
+
+
+def normalized(value: str) -> str:
+    text = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(c for c in text if unicodedata.category(c) != "Cf")
+
+
+def words(text: str) -> str:
+    return " " + " ".join(re.findall(r"[^\W_]+", text)) + " "
+
+
+def identifying(comment: str, title: str, number: int, *, rating_buyer: bool) -> bool:
+    text = normalized(comment)
+    tokens = words(re.sub(r"\bwon['’]t\b", "wont", text))
+    lot = words(normalized(title))
+    shared = set(lot.split()).intersection(tokens.split())
+    return bool(
+        REFERENCE.search(text)
+        or ASSOCIATION.search(tokens)
+        or (lot.strip() and lot in tokens)
+        or (SALE.search(tokens) and any(len(term) >= 4 for term in shared))
+        # On the buyer's profile even a pickup note can identify the winner.
+        or (rating_buyer and shared - COMMON_WORDS)
+        or (number >= 100 and f" {number} " in tokens)
+    )

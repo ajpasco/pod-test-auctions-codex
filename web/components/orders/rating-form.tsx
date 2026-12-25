@@ -1,0 +1,107 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { ApiError, rateParty, type RatingTarget } from "../../lib/api";
+import { sessionDenied } from "../../lib/live";
+
+export function RatingConfirmation({ target }: { target: RatingTarget }) {
+  return (
+    <div className="stack">
+      <strong role="status" style={{ color: "var(--success)" }}>Your rating was submitted.</strong>
+      <Link className="action" href={"/profiles/" + target.id}>View public profile</Link>
+    </div>
+  );
+}
+
+export function RatingForm({ orderId, target, party, csrf, onBack }: {
+  orderId: string;
+  target: RatingTarget;
+  party: string;
+  csrf: string;
+  onBack: () => void;
+}) {
+  const [stars, setStars] = useState("");
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const onlyStars = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "stars";
+    setBusy(true);
+    setError("");
+    try {
+      await rateParty(orderId, {
+        stars: Number(stars), comment: onlyStars ? undefined : comment,
+      }, { headers: { "X-CSRF-Token": csrf } });
+      setSubmitted(true);
+    } catch (cause) {
+      if (sessionDenied(cause)) {
+        window.location.reload();
+      } else if (cause instanceof ApiError && cause.fields) {
+        setFields(cause.fields);
+      } else {
+        const detail = cause instanceof ApiError ? cause.detail : undefined;
+        setError(detail || "That didn’t go through. Try again.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (submitted) return (
+    <>
+      <h1>Rating received</h1>
+      <section className="surface stack">
+        <RatingConfirmation target={target} />
+        <a className="action" href={"/orders/" + orderId}>Back to order</a>
+      </section>
+    </>
+  );
+
+  return (
+    <>
+      <h1>Rate the {party}</h1>
+      <form className="surface stack" noValidate onSubmit={submit}
+        onKeyDown={e => { if (e.key === "Escape" && !busy) onBack(); }}>
+        <label>
+          Stars
+          <small className="muted">Required · choose 1–5</small>
+          <select autoFocus required value={stars} disabled={busy} onChange={e => {
+              setStars(e.target.value);
+              setFields({ ...fields, stars: "" });
+            }}
+            aria-invalid={!!fields.stars} aria-describedby={fields.stars ? "stars-error" : undefined}>
+            <option value="">Choose a rating</option>
+            {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} {n === 1 ? "star" : "stars"}</option>)}
+          </select>
+        </label>
+        {fields.stars && <p id="stars-error" className="error" role="alert">{fields.stars}</p>}
+        <label style={{ overflowWrap: "anywhere" }}>
+          Comment for {target.display_name}
+          <small className="muted">Optional · plain text · max 500 characters</small>
+          <textarea rows={3} value={comment} disabled={busy} onChange={e => {
+              setComment(e.target.value);
+              setFields({ ...fields, comment: "" });
+            }}
+            style={{ resize: "vertical" }} aria-invalid={!!fields.comment}
+            aria-describedby={fields.comment ? "comment-error" : undefined} />
+        </label>
+        {fields.comment && <p id="comment-error" className="error" role="alert">{fields.comment}</p>}
+        <p className="muted">Ratings are public and permanent.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="actions">
+          <button className="action primary" style={{ flexGrow: 1 }} disabled={busy}>
+            {busy ? "Submitting…" : "Submit rating"}
+          </button>
+          {fields.comment && <button className="action" value="stars" disabled={busy}>Submit stars only</button>}
+        </div>
+        <button className="action" type="button" disabled={busy} onClick={onBack}>Back to order</button>
+      </form>
+    </>
+  );
+}

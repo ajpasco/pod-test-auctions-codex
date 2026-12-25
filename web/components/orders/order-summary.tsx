@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getOrder, openCheckout, type OrderView } from "../../lib/api";
 import { formatUsd } from "../../lib/format";
 import { sessionDenied, watchBidSession } from "../../lib/live";
+import { RatingConfirmation, RatingForm } from "./rating-form";
 import { OrderStatus } from "./order-status";
 import { LocalTime } from "../catalog/gallery";
 
@@ -16,6 +17,8 @@ export function OrderSummary({ initial, csrf, returned }: {
   returned?: string;
 }) {
   const [order, setOrder] = useState(initial);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const party = order.buyer ? "seller" : "buyer";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -71,6 +74,11 @@ export function OrderSummary({ initial, csrf, returned }: {
     }
   }
 
+  if (ratingOpen && order.rating) return (
+    <RatingForm orderId={order.id} target={order.rating} party={party} csrf={csrf}
+      onBack={() => setRatingOpen(false)} />
+  );
+
   return (
     <>
       <h1>{buyer ? "Winning order" : "Seller order"}</h1>
@@ -90,7 +98,11 @@ export function OrderSummary({ initial, csrf, returned }: {
           {checking && <p>Checking order…</p>}
         </div>
         {error && <p className="error" role="alert">{failure}</p>}
+        {order.rating?.submitted && <RatingConfirmation target={order.rating} />}
         <div className="actions">
+          {order.rating && !order.rating.submitted && (
+            <button className="action primary" onClick={() => setRatingOpen(true)}>Rate {party}</button>
+          )}
           {canPay && !checking && (
             <button className="action primary" disabled={busy} onClick={pay}>
               {busy ? "Opening checkout…" : "Continue to test checkout"}

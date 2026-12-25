@@ -1,4 +1,4 @@
-import { UnpaidCount } from "../../../../components/profile/unpaid-count";
+import { Ratings } from "../../../../components/profile/ratings";
 import { ApiError, getProfile } from "../../../../lib/api";
 import { webSettings } from "../../../../lib/env";
 
@@ -28,7 +28,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
           <span aria-hidden="true" style={{ borderRadius: "50%", padding: 12, background: "var(--tint)" }}>{initials}</span>
           <h2>{profile.display_name}</h2>
         </div>
-        <UnpaidCount count={profile.unpaid_count} />
+        <Ratings profile={profile} />
       </section>
     </main>
   );

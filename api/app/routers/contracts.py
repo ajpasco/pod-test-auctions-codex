@@ -137,13 +137,15 @@ class CheckoutLink(BaseModel):
 
 
 class Rating(BaseModel):
-    stars: int = Field(ge=1, le=5)
+    stars: int = Field(strict=True, ge=1, le=5)
     comment: str | None = Field(default=None, max_length=500)
 
 
 class PublicProfile(Resource):
     display_name: str
     rating_count: int
+    rating_average: float | None = None
+    comments: list[str] | None = None
     unpaid_count: int
 
 
