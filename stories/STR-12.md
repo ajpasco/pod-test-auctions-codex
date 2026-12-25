@@ -44,3 +44,5 @@ Scan immediately on worker startup and every 250 ms independently of slow jobs. 
 - [BUG-147](BUG-147.md). Cancel a watched lot before its deadline and reload Watchlist. The shared card shows Cancelled with the actual cancellation time or no timestamp.
 - [BUG-104](BUG-104.md). At the deadline, verify consistent status, countdown and available actions for a visitor and an eligible member. A visitor reaches the ended or recorded result path from the same lot.
 - [BUG-47](BUG-47.md). Use the auction domain for close and auction-state notification eligibility. Preserve notification outcomes and keep preference and dispatch handling in the notification package.
+
+The founder rated the checkout-window clock change finding medium and assigned it to STR-22 as [BUG-179](BUG-179.md). Decision `msg_493a4181c180` clears the first review finding for STR-12 and authorizes independent QA on the reviewed application. An application change requires fresh review.
