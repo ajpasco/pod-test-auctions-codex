@@ -24,6 +24,12 @@ def drop_column(operations: Operations, operation: ops.DropColumnOp) -> None:
         operations.execute("""
             DO $$
             BEGIN
+                -- Alembic may have read the revision before a concurrent writer
+                -- committed. A transaction-wide snapshot would miss that receipt.
+                IF current_setting('transaction_isolation') IN ('repeatable read', 'serializable') THEN
+                    RAISE EXCEPTION 'Cannot check pending payments with a fixed snapshot'
+                        USING HINT = 'Retry the downgrade in a new READ COMMITTED transaction.';
+                END IF;
                 IF EXISTS (
                     SELECT 1 FROM payment_events
                     WHERE processed_at IS NULL AND order_id IS NOT NULL
