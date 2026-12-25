@@ -256,3 +256,58 @@ async def test_invitation_during_slow_photos(monkeypatch, query, caplog):
         with suppress(asyncio.CancelledError):
             await running
         await engine.dispose()
+
+
+async def test_photo_sweep_recovers_after_worker_loss(monkeypatch):
+    from sqlalchemy import text
+
+    settings = Settings.load()
+    engine = create_database(settings)
+    resumed = asyncio.Event()
+
+    async def drain(*args):
+        resumed.set()
+
+    monkeypatch.setattr(worker, "drain", drain)
+    monkeypatch.setattr(worker, "PENDING", true())
+    async with engine.begin() as conn:
+        worker_id = await conn.scalar(
+            text("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+        )
+        job_id = await conn.scalar(
+            text("""
+                INSERT INTO procrastinate_jobs
+                    (queue_name, task_name, lock, queueing_lock, status, worker_id)
+                VALUES ('photos', 'listing_photos', 'listing-photos',
+                        'listing-photos', 'doing', :worker)
+                RETURNING id
+            """),
+            {"worker": worker_id},
+        )
+    running = asyncio.create_task(worker.run(settings))
+    try:
+        async with engine.begin() as conn:
+            async with asyncio.timeout(5):
+                while not await conn.scalar(  # noqa: ASYNC110
+                    text("""
+                        SELECT 1 FROM procrastinate_jobs
+                        WHERE queueing_lock = 'listing-photos' AND status = 'todo'
+                    """)
+                ):
+                    await asyncio.sleep(0.1)
+            assert not resumed.is_set()
+            # The old worker disappears after the replacement has started.
+            await conn.execute(
+                text("DELETE FROM procrastinate_workers WHERE id = :worker"),
+                {"worker": worker_id},
+            )
+        await asyncio.wait_for(resumed.wait(), 5)
+    finally:
+        running.cancel()
+        with suppress(asyncio.CancelledError):
+            await running
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("DELETE FROM procrastinate_jobs WHERE id = :job"), {"job": job_id}
+            )
+        await engine.dispose()
