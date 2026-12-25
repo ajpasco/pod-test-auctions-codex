@@ -211,7 +211,7 @@ async def test_first_bid_serializes(database, sale, create_account, change):
                     location="Boston",
                     category="Design",
                     price="200",
-                    start="",
+                    start="now",
                     duration="3",
                 ),
             )
