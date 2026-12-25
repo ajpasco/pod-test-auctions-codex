@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Disposable rehearsal only. The private R2 procedure uses the operations runbook.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ ${APP_ENV:-} == test && ${1:-} == --rehearse ]] || { echo "Requires APP_ENV=test and --rehearse" >&2; exit 2; }
+settings=$(bin/setup env test)
+eval "$settings"
+export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-proof" PGHOSTADDR=127.0.0.1 PYTHONPATH="$PWD/api"
+# Refuse to add witnesses to a regression database on the same port.
+[[ $(docker compose port postgres 5432) == "127.0.0.1:$LOTLINE_DB_PORT" ]] || exit 2
+umask 077
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+python=api/.venv/bin/python
+"$python" load/snapshot.py >"$temp/before"
+"$python" load/recovery.py prepare "$temp"
+docker compose exec -T postgres pg_dump -U lotline -Fc "$LOTLINE_DATABASE" >"$temp/backup"
+(cd "$temp" && shasum -a 256 backup >checksum)
+"$python" load/recovery.py delete "$temp"
+export POD_PORT=$((LOTLINE_DB_PORT+4))
+settings=$(bin/setup env test)
+eval "$settings"
+export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-restore-$$"
+trap 'docker compose down --volumes; rm -rf "$temp"' EXIT
+docker compose up -d --wait postgres
+(cd "$temp" && shasum -a 256 -c checksum)
+docker compose exec -T postgres pg_restore --no-owner --no-privileges --exit-on-error \
+    -U lotline -d "$LOTLINE_DATABASE" <"$temp/backup"
+export TMPDIR="$temp"
+"$python" load/recovery.py restore "$temp"
+"$python" load/recovery.py delete "$temp"
+"$python" load/snapshot.py >"$temp/after"
+cmp "$temp/before" "$temp/after"
+cat "$temp/after"
+"$python" -m app.worker >"$temp/worker.log" 2>&1 &
+worker=$!
+api/.venv/bin/uvicorn app.main:app --port "$API_PORT" --no-access-log >"$temp/api.log" 2>&1 &
+api=$!
+(cd web && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$WEB_PORT") >"$temp/web.log" 2>&1 &
+web=$!
+trap 'kill "$api" "$worker" "$web" 2>/dev/null || true; wait; docker compose down --volumes; rm -rf "$temp"' EXIT
+for i in {1..20}; do
+    kill -0 "$api" "$worker" "$web"
+    if bin/live-check 2>/dev/null; then echo "Restored services healthy"; exit 0; fi
+    sleep 1
+done
+exit 1

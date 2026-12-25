@@ -1,0 +1,25 @@
+{
+  "proofs": {
+    "rush": "pass", "restart": "pass", "seller": "pass",
+    "repeated": "pass", "delayed": "pass", "tamper": "pass",
+    "permissions": "pass", "privacy": "pass", "tie": "pass",
+    "identity": "pass", "cancel": "pass", "deletion": "pass",
+    "load": "pass", "search": "pass", "mockup": "partial",
+    "restore": "local only", "rollback": "local only", "scans": "open",
+    "github": "candidate pending", "admin": "BUG-83"
+  },
+  "page_p95": 99.32, "search_p95": 75.57, "listings": 100000,
+  "load": {
+    "viewers": 1000, "seconds": 60, "replicas": 2,
+    "responses": {"200": 3000}, "accepted": 3000, "reconciled": true,
+    "bid_p95": 40.73, "public_max": 47, "private_max": 73
+  },
+  "rush": {
+    "accounts": 50, "responses": {"200": 184, "422": 16},
+    "accepted": 184, "reconciled": true
+  },
+  "closed": ["1196","1197","1198","1199","1200","1268","1308"],
+  "verified": ["1196","1197","1198","1199","1200","1268","1308"],
+  "recovery": {}, "alerts": {}, "high": null,
+  "cards": [], "clock": [], "event": {}
+}

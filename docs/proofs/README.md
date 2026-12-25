@@ -1,0 +1,102 @@
+# STR-27 launch scorecard · 25 December 2026
+
+**HOLD.** Release needs zero failed or missing proofs, verification of every closed lot, a completed invited live event and a separate founder decision. Keep [the operator record](record.json) with the redacted artifacts for each build. Run `python3 load/proof.py docs/proofs/record.json` from the root. A nonzero exit lists the holds. This checks supplied measurements and attestations. Review their original evidence before approving any status.
+
+## Scope and cost
+
+Run 2 through base `2d9889a`. [52 merged PRs](https://github.com/ajpasco/pod-test-auctions-codex/pulls?q=is%3Apr+is%3Amerged) include [baseline #9](https://github.com/ajpasco/pod-test-auctions-codex/pull/9), [foundation #27](https://github.com/ajpasco/pod-test-auctions-codex/pull/27), [marketplace #38](https://github.com/ajpasco/pod-test-auctions-codex/pull/38), [bidding #48](https://github.com/ajpasco/pod-test-auctions-codex/pull/48), [verification #55](https://github.com/ajpasco/pod-test-auctions-codex/pull/55) and [payments #64](https://github.com/ajpasco/pod-test-auctions-codex/pull/64). See [the reports](../../.pod/reports/) for independent findings, failures and retries. `./cost` before this build reported $318.30 with one unknown and two unrecorded costs. Refresh at the batch PR. The architecture's $15 per month is an estimate.
+
+| Environment | Evidence |
+| --- | --- |
+| GitHub | [PR #64 checks](https://github.com/ajpasco/pod-test-auctions-codex/actions/runs/51813219625) at head `903a42c` passed test, lint, types and secret scan. [Lock](https://github.com/ajpasco/pod-test-auctions-codex/actions/runs/51813219790) passed. This is the prior batch. STR-27's exact head awaits review, QA and PR CI. |
+| Local | Apple Silicon, Compose 5.8.1, PostgreSQL 18.7, Python 3.14.10, Node 22.23.5, Chromium and k6 1.5.0. `checks/test` passed 276 Python, 15 Node and 96 browser tests including account recovery. `checks/lint` and `checks/types` passed with the approved Pillow exception. |
+| External | No host, credentials, monitoring inbox or participants used. [Remaining evidence and access](founder.md). |
+
+## How to reproduce
+
+Use a clean worktree with the README prerequisites, default local settings and no preloaded production values. Run commands from its root. Each `load/run` mode starts a new worktree-specific test project, round-trips migrations, then removes only its own database. Run sequentially with the full ten-port allocation free. The scripts use the existing locked feature tests and the [new tests](../../tests/proofs/). Keep k6 on PATH and allow at least 4,096 open files. Never publish the scratch files or request headers.
+
+```sh
+checks/lint
+checks/types
+checks/test
+load/run local
+load/run rush
+load/run restart
+load/run live
+load/run scale
+load/run samples
+```
+
+The last web build must match `git rev-parse HEAD`. For rollback save an old, compatible build before rebuilding the candidate. On this branch both releases share the same dependency locks. Use a fresh, empty `.pod/baseline/old` and the actual previous artifact SHA.
+
+```sh
+export OLD_SHA=$(git rev-parse 2d9889a)
+mkdir -p .pod/baseline/old
+git archive "$OLD_SHA" api/app web | tar -xf - -C .pod/baseline/old
+ln -s "$PWD/web/node_modules" .pod/baseline/old/web/node_modules
+(eval "$(bin/setup env test)" && BUILD_SHA="$OLD_SHA" npm --prefix .pod/baseline/old/web run build)
+load/run handoff
+```
+
+## Published matrix
+
+Paths below are relative to `api/tests/test_*.py` or `web/e2e/*.spec.ts` in `checks/test` unless an additional command is named. Local passes use synthetic accounts and local mail, publication and payment adapters.
+
+| PRD proof | Input, execution and observed outcome |
+| --- | --- |
+| Last-second rush | `load/run rush` observes the unchanged `bid_races::test_final_second`. Fifty concurrent authenticated CSRF setups returned 200. Four submissions per account in the last second produced 184 HTTP 200 and 16 HTTP 422. All 184 receipt and maximum pairs matched storage. Highest valid maximum led, extensions and strict cutoff passed. No 503. Three focused runs agreed. |
+| Restart at the close | `load/run local` runs `close_recovery` with two extensions, exact equality, +1 μs, downtime, three racing closers and retry. Both controls settled once at $125 with the same two accepts and one message each. `load/run restart` stopped the real worker across the final extension. Porsche closed 0.5988 s after process launch with 49 bids unchanged, Bidder 16, $129,025, one order and one Won and Sold each after another restart. Seven terminal logs passed. |
+| Seller’s own bid | `bidding::test_gates_and_shared_limits` refused the seller's $105 request with 403. No acceptance. |
+| Near and exact ceiling | `load/run local`, `test_ceiling` twice. Two equal maxima produced final prices of 99,999,999 and 100,000,000 cents. Hosted charges, splits and provider confirmation clock are [founder holds](founder.md). |
+| Repeated payment event | `payment_reconciliation::test_three_signed_confirmations` submitted local Checkout and delivered three copies. One settlement, including $129,025 split into $6,451.25 fee and $122,573.75 net, and $1.10 split into $0.06 and $1.04. |
+| Delayed timely payment | `payment_expiry`, `payment_reconciliation`, `deletion` and browser `payment-outcomes` passed. Whole and fractional starts, renewal and −1/0/+1 second events, repeat correction, profile counts, seller authorization, unsent suppression, opted-in/out delivery and both detached parties. Provider semantics remain open. |
+| Tampered log | `closed_export` and browser `verify-closed` changed isolated evidence. Both verifiers rejected the changed bid and retained separate outcomes. |
+| Cross-account permissions | `load/run local`, `test_permissions`. Two confirmed members. Public lamp and profile returned 200. Other-member seller controls, draft update/preview/publish, checkout, order, admin contact and targeted preferences were refused. Session email is self-only even with another ID. Owner reads unchanged, admin contact search authorized. |
+| Live maximum privacy | `bidding`, `receipts`, `live` and `closed_export` covered bidder, rival, admin, seller and visitor. Only owner views showed the private cap. Public frames, receipt and log stayed sealed until legitimate reveal. |
+| Leader raises after a tie | `bidding`, `closing`, `live`, `verify-closed`. $100 lamp, $105 twice then $110 stayed at $105. Separate competition at $110 retained earlier leader. Both replays agreed on lot 1198. Observer extension and reconnect were checked separately. |
+| Public identity disclosures | `ratings`, `admin_cancellation`, `publication` and browser `ratings`. Identifying comment rejected with draft retained. Private reason retained in audit, absent from public record and mail. |
+| Cancel an auction with bids | `admin_cancellation`, `publication`, `verify-cancelled` and `load/run samples`. One event and one message per bidder, no sale, matched local copy on retry. Leica 1268 retained title and 19 seals. Both verifiers passed cancellation and integrity, remaining checks inapplicable. Recovery preserved the sale at cutoff. |
+| Account deletion | `deletion` in both suites. Immediate and deferred erasure, blocked new obligations, retained tracking, cancellation, sale, Paid and Unpaid, session revocation, pseudonym unlinking and delayed reconciliation passed. |
+| Load at the close | `load/run live` runs [the locked workload](../../load/close-live.js) through [a response recorder](../../load/record.js). Two Uvicorn replicas, 1,000 subscribed viewers, 200 accounts, 50 submissions/s for 60 s. 3,000 HTTP 200, zero dropped iterations, 3,000 durable matches by receipt and cents. Bid p95 **40.73 ms**, maximum public **47 ms**, sampled private **73 ms**. Delay uses the extension timestamp as a conservative bound. |
+| Search at scale | `load/run scale`. Exactly 100,000 listings. 100/100 k6 responses passed across seven queries, p95 **75.57 ms**. Chromium Browse navigation through 24 rendered cards, 30 samples, nearest-rank p95 **99.32 ms**. Next and Previous across 390/768/1440 passed. |
+| Backup restore | `load/run samples` invokes `bin/restore --rehearse`. Local custom dump digest matched. Fresh project, matching seal key, private PNG and public WebP, synthetic post-dump deletion reconciled, restored services healthy. Identical 68 bids and seven verified terminal histories. Private nightly backup outstanding. |
+| Rollback | `load/run handoff` uses [the rolling rehearsal](../../load/handoff.py). Old `2d9889a` and new `77df584` had distinct deployment identities. Upgrade at compatible head was a no-op. Observed 10.010 s heartbeat interval. A real new bid reached the old socket and the candidate reconnected to the same frame. Stopped candidate worker. Old services remained available through stale 503 on candidate **health**. Rechecked SHA, receipt, 69 bids and all results in **30.014 s** from interruption. Host traffic switch and actual migration under traffic remain open. |
+| Security scans | `checks/lint` and `checks/types` passed. npm reported zero vulnerabilities. Unfiltered `(cd api && uv run pip-audit)` failed with one result, Pillow 13.0.0 CVE-2026-137940, no fix version listed. PyPI still reported 13.0.0. Only this warning is excepted for development under BUG-127. No clean release attestation. |
+| Mockup handoff | Partial. See below. |
+
+### Mockup handoff
+
+Run `checks/test` and `load/run samples`. The following map separates integrated checks from manual confirmation still required. Use the README seed for Browse and the complete-history seed for settlement.
+
+* Browser `catalog`, `watchlist` and API `catalog` passed Leica at $2,875 for visitor, unconfirmed and confirmed gates, clear filters, Cameras at $2,600 leaving Hasselblad at $2,500, and watch persistence. An additional Chromium search for Nikon confirmed $2,625. Responsive four/three/two columns passed at 1440/768/390.
+* `bidding::test_porsche` replayed regular and alternate bid 48, including $129,000.01 and later raises. The fixed-clock bid 49 deadline was Dec 23, 7:32 PM EST. `live`, `receipts`, `checkout`, `payment-outcomes` and the complete-history run checked live status, extended leader, final receipt, public result and buyer/seller views. In Chromium on ordinary 1308, enter $131,000, $131,025 and $131,050 in turn. At 1440, 768 and 390 respectively, use Edit, confirm and View updated lot for each bid. Values persisted, Confirm bid fit without clipping, and bids 48–50 continued at $129,025 Leading. **Alternate bid 48** on fresh complete-history 1308 used $129,000.01, then $131,000 and $131,025. Each acceptance and continuation stayed at $129,000.01 Leading, advancing count and deadline. Both live rechecks matched. The main bid 49 settled 0.072 s after deadline in the dedicated rehearsal. Rechecking the closed code, late bidder, winner Checkout and seller $129,025 Unpaid paths used separate regression fixtures. Repeat as one continuous walkthrough during the invited event.
+* `verify-closed` checked nine Technics bids, $790/$770 maxima, $775 result and mismatch checks. `verify-cancelled` checked exact failed Leica download bytes, final fingerprint mismatch and permanent sealing. `deletion` covered Leica tracking, disabled bidding, accepted-bid navigation, existing obligations and cancellation. `publish`, `draft-forwarding` and `seller-management` covered correction, photo retention, scheduled preview, edit, public link and pre-bid management. After View listings and tracking, both orders opened from Settings at 390. Repeat at the other widths and check remaining primary actions for readability during the invited walkthrough.
+
+### Failures retained
+
+* The earlier [two-replica QA](../../.pod/reports/lotline-run2-bidding-qa-20261225T064945Z.md) accepted 2,175 and 2,185 with 1.41/1.60 s p95. Here the first k6 run passed thresholds (21.70 ms p95, 46/70 ms maxima, 3,000 distinct stored receipts), but prefixed console lines failed JSON parsing. Raw output fixed reconciliation in the repeat above.
+* Initial Chromium runs lost prefetched response bodies on navigation. Added checks before navigating, after timing, without removing assertions. Repeats read 941 scale and 81 walkthrough text responses. A first restore invocation inherited the wrong local port and stopped on connection refusal before any writes. Loading the correct source environment resolved it.
+* Reusing the same database URL left earlier create-only publication files for the same lot IDs. A later walkthrough timed out waiting for publication. A unique application name now isolates those fixture directories on each run. Both published copies matched on repeat, followed by a successful restore.
+* [PR #59](../../.pod/reports/STR-25-ci-20261225T135514Z.md) and [PR #61](../../.pod/reports/BUG-264-ci-20261225T153438Z.md) had hosted setup 503s before bidding. Exact-app retries passed. No root cause established. Keep separate from submission counts.
+
+### Carryovers
+
+| BUG | Disposition for this build |
+| --- | --- |
+| 40, 107 | Verified valid status/end index after migration round trip, exact field match sets and Newest in reverse lot order in `test_index` and `test_search`. |
+| 41, 91, 94 | Verified full regression at base 20271 with the same running development container at 20275 before and after. Focused tests passed with exported overrides. Verified the README bridge override in the proof project. Automatic fixture port allocation remains open. |
+| 43, 93 | Open. Mail recovery tests passed. Overdue detection still follows the limited dispatch batch and persists its marker before reporting. Interruption and slow-queue independence remain unproved. Invitation replay still uses gather without joining siblings on failure. |
+| 62, 63 | Configured synthetic sentinel absent from sampled browser bodies in test mode, which does not load the production alert setting. Production routing and payload confirmation still required. Recurring heartbeat, identity and stale refusal passed. |
+| 80, 95 | Confirmation still prioritizes a healthy recipient over preview failure. Retain the original link for reload. `test_lost_reset` ignored a successful change response, confirmed consumed-link refusal and signed in with the new password. Browser recovery guidance remains open. |
+| 83, 84 | Initial enrollment remains a separate release prerequisite. Proof databases are disposable. Existing broad fixture cleanup remains separate work. |
+| 86 | [Compose 2.1.1](https://github.com/docker/compose/releases/tag/v2.1.1) added the required wait flag. This checkout's compose.yaml contains no inline config. Use 2.23.1 or later for overrides using inline config. Tested 5.8.1. |
+| 87, 88 | Separate backlog scope retained. |
+| 89, 90 | Open in prior child fixtures. Proof tools use the worktree connection guard and explicit base. The original random probe still needs port validation and independent verification at each child connection. |
+| 97, 98, 99 | Neutral 204 responses passed in `password_reset`. Equal timing remains unproved. Business validation passed, Pydantic field bounds still absent. Deterministic equality refusal passed in `test_reset_equality`. |
+| 106 | Pagination and responsive catalog passed. Role and scheduled navigation and closed details passed at the regression widths. Remaining combinations belong to the mockup check above. |
+| 113, 128 | Confirmed second-member draft update/preview/publish refusal, unavailable draft, successful public profile without email, authorized owner and admin contact reads. `photo_recovery` passed invalid conversion, replacement, hidden pending lot and recovery. |
+| 114, 119 | Preflight rejected missing and malformed upload account IDs and accepted a 32-hex fixture. Web startup alone still reads lazily. Staged-photo failure logging and retry passed locally. Monitored inbox delivery outstanding. |
+| 127 | Approved single warning retained. Avoid ImageMath. Upgrade to a published fixed version, remove the exception, rerun unfiltered audit and regression. |
+| 201, 230, 234 | Two-replica target met locally. [Dedicated sample seed](../../load/walkthrough.py) fixes both walkthroughs using complete histories without changing the supplied legacy receipt. Only use that seed for cancellation and settlement. |
+| 272 | No local reproduction. The exact candidate's hosted test and runner diagnosis remain open. No locked concurrency or timing assertions changed. |
