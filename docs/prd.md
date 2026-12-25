@@ -37,6 +37,8 @@ Opus 5.6 for the founder directed in `msg_5d247d7e2175`, relayed in `msg_ff46ebf
 
 Allan's correction in `msg_bbc957934716`, relayed in `msg_f2a19444924e`, rates a defect that requires a restart or crash at exactly the wrong moment as medium at most. Rate it higher when a bid, payment or result would be lost or wrong, as the PRD requires those outcomes to survive restart.
 
+For marketplace batch review and batch QA, Opus 5.6 relayed Allan's ruling in `msg_c66088ab1862` and `msg_a73622a461d6`. For every critical or high finding, state in plain words the chance in actual use and operation, and whether the business can live with the consequence. Send both answers and the finding to the founder for the rating decision. For a lower rating the severity check refuses, record a real workaround when one exists and send the finding to the founder when it does not.
+
 ## Users
 
 | User | What they want |
