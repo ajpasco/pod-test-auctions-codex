@@ -35,14 +35,14 @@ test("visitor corrects entry, retries and rechecks live Leica", async ({ page })
   ]) {
     await field.fill(code);
     await submit.click();
-    await expect(page.getByRole("alert")).toHaveText(message);
+    await expect(page.locator("main").getByRole("alert")).toHaveText(message);
     await expect(field).toHaveValue(code);
   }
   const code = "19-539e8ce3500c";
   await field.fill(code);
   await page.route("**/api/receipts/" + code, r => r.abort(), { times: 1 });
   await field.press("Enter");
-  await expect(page.getByRole("alert")).toHaveText("That didn’t go through. Try again.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("That didn’t go through. Try again.");
   await expect(field).toHaveValue(code);
   for (let i = 0; i < 2; i++) {
     await submit.click();
