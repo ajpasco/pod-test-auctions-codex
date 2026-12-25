@@ -1,6 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 
+from alembic.operations import Operations, ops, toimpl
 from sqlalchemy.engine import Connection
 from sqlalchemy.schema import SchemaItem
 
@@ -12,6 +13,28 @@ from app.settings import Settings
 config = context.config
 if config.config_file_name and config.get_section("loggers"):
     fileConfig(config.config_file_name)
+
+
+@Operations.implementation_for(ops.DropColumnOp, replace=True)
+def drop_column(operations: Operations, operation: ops.DropColumnOp) -> None:
+    # 0005 is already published. Guard its drop here for both live and SQL runs.
+    if operation.table_name == "payment_events" and operation.column_name == "order_id":
+        # Take the DROP COLUMN lock before checking so no new receipt can slip in.
+        operations.execute("LOCK TABLE payment_events IN ACCESS EXCLUSIVE MODE")
+        operations.execute("""
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM payment_events
+                    WHERE processed_at IS NULL AND order_id IS NOT NULL
+                ) THEN
+                    RAISE EXCEPTION 'Cannot drop order references for pending payments'
+                        USING HINT = 'Let the worker reconcile pending payments before retrying the downgrade.';
+                END IF;
+            END;
+            $$
+        """)
+    toimpl.drop_column(operations, operation)
 
 
 def include_object(
