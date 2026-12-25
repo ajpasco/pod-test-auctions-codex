@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.accounts.quota import consume
 from app.auctions.clock import db_now
 from app.auctions.lifecycle import transition
+from app.auctions.my_bids import position_label
 from app.auctions.price import CEILING, competitive_price, deadline, step
 from app.db.features import auction_bidders as people
 from app.db.features import auction_standings as ranks
@@ -98,11 +99,7 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
     previous = None
     if row.code:
         leading = row.leader_number == row.bidder_number
-        position = "Leading" if leading else "Outbid"
-        if row.status == "sold":
-            position = "Won" if leading else "Lost"
-        elif row.status == "cancelled":
-            position = "Cancelled"
+        position = position_label(row.status, leading)
         previous = PrivateBid(
             **update.model_dump(),
             auction_id=id,

@@ -1,0 +1,24 @@
+.my-bids {
+  inline-size: 100%;
+  margin: 0 auto;
+  max-inline-size: 970px;
+  list-style: none;
+}
+
+.my-bids li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.my-bids a {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.my-bids [data-position="Leading"] { color: var(--success); font-weight: 650; }
+.my-bids [data-position="Outbid"] { color: var(--warning); font-weight: 650; }
+.my-bids-message { width: 100%; margin-inline: auto; }

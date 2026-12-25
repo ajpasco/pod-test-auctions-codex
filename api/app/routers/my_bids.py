@@ -1,19 +1,14 @@
-from typing import Never
-
 from fastapi import APIRouter
 
-from app.routers._reserved import private, protected, refuse
-from app.routers.contracts import PrivateBid
+from app.auctions.my_bids import BidPosition, positions
+from app.dependencies import CurrentUser, DatabaseSession
+from app.routers._reserved import protected
 
 router = APIRouter(prefix="/api", tags=["my bids"])
 
 
-@router.get(
-    "/my-bids",
-    operation_id="listMyBids",
-    response_model=list[PrivateBid],
-    responses=protected,
-    dependencies=private,
-)
-async def list_my_bids() -> Never:
-    refuse()
+@router.get("/my-bids", operation_id="listMyBids", responses=protected)
+async def list_my_bids(
+    session: DatabaseSession, principal: CurrentUser
+) -> list[BidPosition]:
+    return await positions(session, principal.id)
