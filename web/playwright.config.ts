@@ -4,6 +4,7 @@ import { playwrightBrowser, webSettings } from "./lib/env";
 // These fixtures publish or close lots, changing the catalog's first deadline.
 const publishing = [
   "**/admin-cancellation.spec.ts",
+  "**/admin-ratings.spec.ts",
   "**/bid-account.spec.ts",
   "**/checkout.spec.ts",
   "**/close.spec.ts",

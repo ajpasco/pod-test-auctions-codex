@@ -101,6 +101,10 @@ Configure the Stripe test webhook on `API_HOST` at `/api/stripe/events` for `pay
 
 After the Porsche payment is confirmed, run `(cd api && uv run python -m app.fixtures.ratings)` to give the sample buyer and seller display names. Reopen the paid order as `catalog-confirmed@lotline.test` and choose **Rate seller**. Select stars and try “Bidder 16 is Dylan Santos”. Correct the private draft to “Condition matched the photos.” and submit. Open **View public profile** to see the new rating. As `close-seller@lotline.test`, choose **Rate buyer** on the same order. Try the identifying comment again and choose **Submit stars only**. Each rating is permanent. Use a fresh sale to repeat the walkthrough.
 
+### Remove an abusive rating
+
+After seeding, run `(cd api && uv run python -m app.fixtures.admin_ratings)` to create a local paid sale with a one-star comment. Open `/profiles/<profile>` using the printed profile ID. Sign in as `ADMIN_EMAIL` with the local passphrase and open **Admin → Ratings**. Search for the printed rating ID and choose **Review rating**. Check the exact comment and both accounts, then choose **Remove rating**. Find the same ID in the audit log and reload the public profile to check the new totals and comments.
+
 ### Remove a listing as an admin
 
 After seeding, run `(cd api && uv run python -m app.fixtures.admin_cancellation)`. Open the printed lot in a signed-out window. In another browser, sign in with `ADMIN_EMAIL` and the local passphrase. Go to **Admin → Listings**, search for the printed lot number and choose **Remove listing**. Enter a private reason and confirm. Compare **Admin → Audit log** with the signed-out cancellation record and check the printed receipt code. With the worker running, use `(cd api && uv run python -m app.seed --mail)` to find both bidders’ **Listing removed** messages.

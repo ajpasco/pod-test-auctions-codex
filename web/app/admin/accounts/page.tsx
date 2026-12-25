@@ -17,6 +17,7 @@ export default async function AdministrationPage() {
         <Link className="action primary" href="/admin/invites">Invite member</Link>
         <a className="action" href="#accounts">Accounts</a>
         <Link className="action" prefetch={false} href="/admin/listings">Listings</Link>
+        <Link className="action" prefetch={false} href="/admin/ratings">Ratings</Link>
         <Link className="action" prefetch={false} href="/admin/audit">Audit log</Link>
       </div>
       <AccountSearch initial={accounts} />
