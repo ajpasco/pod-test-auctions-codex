@@ -78,6 +78,7 @@ function description(event: Entry) {
         " · " + String(event.title) + " · " + amount(event.start_price_cents) + " · Deadline " + time(event.ends_at);
     case "bid": return bid + " · " + bidder + " · Public price " + amount(event.current_price_cents);
     case "extension": return bid + " · Deadline extended to " + time(event.ends_at);
+    case "cancelled": return String(event.message ?? "Auction cancelled");
     case "closed": return event.status === "unsold" ? "Closed without bids · Unsold" :
       "Sold to Bidder " + formatCount(Number(event.winner_number)) + " · " + amount(event.final_price_cents);
     case "reveal": return bid + " · " + bidder + " · Revealed maximum " + amount(event.maximum_cents);
@@ -85,12 +86,12 @@ function description(event: Entry) {
   }
 }
 
-function History({ log, report }: { log: PublicEvidence; report?: Report }) {
+function History({ log, report, sealed }: { log: PublicEvidence; report?: Report; sealed: boolean }) {
   return (
     <ol aria-label="Event history">
       {log.entries.map((event, index) => (
         <li key={index}>
-          <span>{formatCount(Number(event.sequence))}. {description(event)}
+          <span>{formatCount(Number(event.sequence))}. {description(event)}{sealed && event.kind === "bid" && " · Sealed"}
             {event.kind === "reveal" && report?.checks.reveals.entry === event.sequence &&
               <strong className="error"> · Failed reveal check</strong>}
           </span>
@@ -104,6 +105,7 @@ function History({ log, report }: { log: PublicEvidence; report?: Report }) {
 type Evidence = { log: PublicEvidence; url: string; report?: Report };
 
 export function ResultChecks({ lot }: { lot: LotDetail }) {
+  const cancelled = lot.status === "cancelled";
   const [evidence, setEvidence] = useState<Evidence>();
   const [error, setError] = useState(false);
   const [inspect, setInspect] = useState(false);
@@ -116,6 +118,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
       if (signal.aborted) return;
       url = URL.createObjectURL(new Blob([JSON.stringify(log, null, 2)], { type: "application/json" }));
       setEvidence({ log, url });
+      if (cancelled) return;
       const report = await verify(log);
       if (!signal.aborted) setEvidence({ log, url, report });
     }
@@ -124,7 +127,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [lot.id]);
+  }, [lot.id, cancelled]);
   const report = evidence?.report;
   const version = evidence?.log.entries[0]?.rule_version;
   const fingerprint = lot.final_fingerprint ?? evidence?.log.fingerprint;
@@ -132,26 +135,32 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
     <section className="surface stack evidence">
       <div className="heading">
         <h2>{lot.title}</h2>
-        <span>{lot.status === "sold" ? "Sold" : "Unsold"} · Lot {lot.lot_number}</span>
+        <span>{cancelled ? "Cancelled" : lot.status === "sold" ? "Sold" : "Unsold"} · Lot {lot.lot_number}</span>
       </div>
+      {cancelled && <>
+        <p style={{ color: "var(--warning)" }}>Cancelled{lot.cancellation_message && " · " + lot.cancellation_message}.</p>
+        <p>Bid maximums and salts are permanently sealed. No winner or settlement price.</p>
+      </>}
       {lot.status === "sold" && <strong className="price">{formatUsd(lot.current_price_cents)}</strong>}
       <p>{lot.winner_number !== null && <>Winner · Bidder {formatCount(lot.winner_number)} · </>}
         {formatCount(lot.bid_count)} accepted bids</p>
       {error ? <p className="error" role="alert">{ACTION_FAILURE}</p> :
+        cancelled ? !evidence && <p role="status">Loading public record…</p> :
         report ? <Checks report={report} /> : <p role="status">Checking local evidence…</p>}
-      <IndependentCopy id={lot.id} />
+      {(!cancelled || lot.bid_count > 0) && <IndependentCopy id={lot.id} />}
       {fingerprint && <p>Recorded final fingerprint<code>{fingerprint}</code></p>}
       <div className="actions">
         {error && <button className="action" onClick={() => location.reload()}>Try again</button>}
         {evidence && <>
           <button className="action primary" aria-expanded={inspect} onClick={() => setInspect(!inspect)}>
-            {inspect ? "Hide bid log" : "Inspect bid log"}
+            {cancelled ? "Public event history" : inspect ? "Hide bid log" : "Inspect bid log"}
           </button>
           <a className="action" download={"lotline-" + lot.id + ".json"} href={evidence.url}>Download JSON</a>
         </>}
         <Link className="action" href={"/lots/" + lot.id}>View lot</Link>
       </div>
-      {inspect && evidence && <History log={evidence.log} report={report} />}
+      {inspect && evidence && <History log={evidence.log} report={report} sealed={cancelled} />}
+      {!cancelled && <>
       <p className="muted">Rule version {String(version ?? "unknown")} · These checks cover accepted records and
         the recorded outcome. They cannot establish account collusion, refused bids or internal access to
         private bid limits. Bidder numbers apply only to this auction.</p>
@@ -161,6 +170,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
           Replace the filename with your download.</p>
         <code>node tools/verifier/verify.mjs auction-log.json</code>
       </details>
+      </>}
     </section>
   );
 }

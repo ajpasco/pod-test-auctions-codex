@@ -1,12 +1,12 @@
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import literal, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auctions.clock import db_now
-from app.auctions.lifecycle import transition
+from app.auctions.lifecycle import recheck_deletions, transition
 from app.auctions.price import competitive_price
 from app.db import features as db
 from app.log.reveals import Accepted, record_result, unseal
@@ -33,17 +33,31 @@ def replay(start: int, accepted: list[Accepted]) -> tuple[int | None, int]:
     return leader, price
 
 
-async def guard_removal(session: AsyncSession, listing: UUID) -> None:
+async def guard_removal(
+    session: AsyncSession, listing: UUID
+) -> tuple[RowMapping, datetime]:
+    """Serialize removal with acceptance and settlement before sampling time."""
     a = db.auctions.c
     row = (
-        await session.execute(
-            select(a.status, a.ends_at).where(a.listing_id == listing).with_for_update()
+        (
+            await session.execute(
+                select(db.auctions, db.listings.c.seller_id)
+                .join(db.listings)
+                .where(a.listing_id == listing, db.listings.c.status == "published")
+                .with_for_update(of=db.auctions)
+            )
         )
-    ).one_or_none()
-    if row and (
-        row.status in ("sold", "unsold") or row.ends_at <= await db_now(session)
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise HTTPException(404, "Listing unavailable.")
+    now = await db_now(session)
+    if row["status"] != "cancelled" and (
+        row["status"] not in ("live", "scheduled") or row["ends_at"] <= now
     ):
         raise HTTPException(409, "This auction has ended.")
+    return row, now
 
 
 async def close(session: AsyncSession, auction: UUID, key: bytes) -> bool:
@@ -116,19 +130,7 @@ async def close(session: AsyncSession, auction: UUID, key: bytes) -> bool:
     await session.execute(
         db.auction_handoffs.insert().values(auction_id=auction, kind="close")
     )
-    users = db.users.c
-    pending = (
-        select(users.id, users.deletion_requested_at, literal(recorded))
-        .where(users.id.in_(participants), users.deletion_requested_at.is_not(None))
-        .order_by(users.id)
-    )
-    await session.execute(
-        insert(db.deletion_handoffs)
-        .from_select(["user_id", "requested_at", "next_attempt_at"], pending)
-        .on_conflict_do_update(
-            index_elements=["user_id"], set_={"next_attempt_at": recorded}
-        )
-    )
+    await recheck_deletions(session, participants, recorded)
     await transition(
         session,
         auction,

@@ -48,7 +48,7 @@ export function PublicResult({ initial, apiHost }: { initial: LotDetail; apiHost
   }), [initial]);
   const [{ lot, pending, reconnecting }, setView] = useState(start);
   useEffect(() => followLot(apiHost, start, false, setView), [apiHost, start]);
-  if (lot.status === "sold" || lot.status === "unsold") return <ResultChecks key={lot.id} lot={lot} />;
+  if (lot.status === "sold" || lot.status === "unsold" || lot.status === "cancelled") return <ResultChecks key={lot.id} lot={lot} />;
   return (
     <section className="surface stack" aria-live="polite">
       <h2>{lot.title}</h2>
