@@ -6,7 +6,7 @@ import { BidForm } from "./bid-form";
 import { BidOutcome } from "./bid-outcome";
 import { WatchToggle } from "../watch-toggle";
 import { Timing, LocalTime } from "../catalog/gallery";
-import type { CatalogLot, Terms } from "../../lib/api";
+import type { LotDetail, Terms } from "../../lib/api";
 import { followLot, type LiveView } from "../../lib/live";
 import { formatCount, formatUsd } from "../../lib/format";
 
@@ -20,7 +20,7 @@ export function LiveStatus({
   back,
   children,
 }: {
-  initial: CatalogLot;
+  initial: LotDetail;
   terms: Terms | null;
   bidder: boolean;
   apiHost: string;
@@ -34,7 +34,7 @@ export function LiveStatus({
       lot: initial,
       terms: initialTerms,
       reconnecting: false,
-      pending: false,
+      pending: initial.status === "live" && initial.deadline_passed,
       extended: false,
     }),
     [initial, initialTerms],

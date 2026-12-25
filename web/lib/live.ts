@@ -1,26 +1,33 @@
 import {
   ApiError,
   getBidTerms,
-  getLot,
-  type CatalogLot,
+  getLiveLot,
+  type LotDetail,
   type Terms,
 } from "./api";
 
 type Snapshot = Pick<
-  CatalogLot,
+  LotDetail,
   "bid_count" | "current_price_cents" | "ends_at"
 >;
 
 export type LiveView = {
-  lot: CatalogLot;
+  lot: LotDetail;
   terms: Terms | null;
   reconnecting: boolean;
   pending: boolean;
   extended: boolean;
 };
 
-function open(lot: CatalogLot) {
+function open(lot: LotDetail) {
   return lot.status === "live" || lot.status === "scheduled";
+}
+
+// Project a database sample forward using elapsed time only. The estimate
+// drives the countdown and schedules reads, never a decision to end bidding.
+export function lotClock(asOf: string) {
+  const origin = Date.parse(asOf) - performance.now();
+  return () => origin + performance.now();
 }
 
 // One subscription per detail view. Each connection owns its timers and HTTP
@@ -33,6 +40,7 @@ export function followLot(
 ) {
   const id = initial.lot.id;
   let view = initial;
+  let now = lotClock(initial.lot.as_of);
   let backoff = 250;
   let retry: number | undefined;
   let boundary: number | undefined;
@@ -40,9 +48,9 @@ export function followLot(
   let stop = () => {};
   let refresh = () => {};
 
-  function update(lot: CatalogLot, terms: Terms | null) {
-    const pending =
-      lot.status === "live" && Date.parse(lot.ends_at) <= Date.now();
+  function update(lot: LotDetail, terms: Terms | null) {
+    if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
+    const pending = lot.status === "live" && lot.deadline_passed;
     const extended =
       view.extended ||
       (lot.bid_count > view.lot.bid_count &&
@@ -56,17 +64,8 @@ export function followLot(
     }
     const scheduled = lot.status === "scheduled";
     const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
-    if (!pending && (!scheduled || target > Date.now())) {
-      boundary = window.setTimeout(
-        () => {
-          if (!scheduled) {
-            view = { ...view, pending: true };
-            render(view);
-          }
-          refresh();
-        },
-        Math.max(0, target - Date.now()),
-      );
+    if (!pending && (!scheduled || target > Date.parse(lot.as_of))) {
+      boundary = window.setTimeout(() => refresh(), Math.max(0, target - now()));
     }
   }
 
@@ -122,7 +121,7 @@ export function followLot(
         // Bid terms carry this account's position, status and minimum from
         // one database snapshot, including when the public values didn't move.
         const [publicLot, terms] = await Promise.all([
-          full ? getLot(id, { signal }) : null,
+          full ? getLiveLot(id, { signal }) : null,
           bidder ? getBidTerms(id, { signal }) : null,
         ]);
         if (signal.aborted) return;

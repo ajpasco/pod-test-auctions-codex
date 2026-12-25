@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { catalogContext } from "../../../components/catalog/viewer";
+import { PolicyLink } from "../../../components/policy-link";
 import { ManageListing } from "../../../components/sell/manage-listing";
 import {
   ApiError,
@@ -46,9 +47,9 @@ export default async function Listings({
             View your listings
           </Link>
         )}
-        <Link href="/sell" className="action">
+        <PolicyLink href="/sell" className="action">
           Create a listing
-        </Link>
+        </PolicyLink>
       </div>
     </main>
   );

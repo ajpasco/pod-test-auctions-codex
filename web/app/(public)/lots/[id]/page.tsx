@@ -3,7 +3,7 @@ import Image from "next/image";
 import { LiveStatus } from "../../../../components/auction/live-status";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import { Photo } from "../../../../components/catalog/gallery";
-import { ApiError, getLot, getBidTerms } from "../../../../lib/api";
+import { ApiError, getLiveLot, getBidTerms } from "../../../../lib/api";
 import "../../../../components/catalog/catalog.css";
 import "./bidding.css";
 
@@ -17,7 +17,7 @@ export default async function LotPage({
   const { id } = await params;
   const { back } = await searchParams;
   const { viewer, options, publicImageUrl } = await catalogContext();
-  const lot = await getLot(id, options).catch((error: unknown) =>
+  const lot = await getLiveLot(id, options).catch((error: unknown) =>
     error instanceof ApiError && [404, 422].includes(error.status)
       ? null
       : undefined,

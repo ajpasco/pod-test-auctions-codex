@@ -4,10 +4,19 @@ from contextlib import asynccontextmanager
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, FastAPI, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    APIRouter,
+    FastAPI,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.auctions.live import Live, Mailbox
+from app.auctions.live import Live, LotDetail, Mailbox, detail
+from app.dependencies import DatabaseSession, OptionalSession
+from app.errors import ErrorDetail
 from app.routers.contracts import LotUpdate
 from app.settings import Settings
 
@@ -38,6 +47,20 @@ SOCKET_CONTRACTS = {
         "messages": LotUpdate.model_json_schema(),
     }
 }
+
+
+@router.get(
+    "/api/auctions/{id}/live",
+    operation_id="getLiveLot",
+    responses={404: {"model": ErrorDetail}},
+)
+async def live_lot(
+    id: UUID, session: DatabaseSession, viewer: OptionalSession
+) -> LotDetail:
+    lot = await detail(session, viewer, id)
+    if lot is None:
+        raise HTTPException(404, "Lot unavailable")
+    return lot
 
 
 @router.websocket(AUCTION_SOCKET)

@@ -4,20 +4,40 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.rows import TupleRow
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.accounts.sessions import Principal
+from app.auctions.clock import db_now
 from app.db.features import auctions, listings
+from app.listings.catalog import CatalogLot, read
 from app.monitoring import record
 from app.routers.contracts import LotUpdate
 
 type Frame = tuple[int, str]
 type Mailbox = asyncio.Queue[Frame | None]
+
+
+class LotDetail(CatalogLot):
+    as_of: datetime
+    deadline_passed: bool
+
+
+async def detail(
+    session: AsyncSession, viewer: Principal | None, key: UUID
+) -> LotDetail | None:
+    now = await db_now(session)
+    lots = await read(session, viewer, [key], now=now)
+    if not lots:
+        return None
+    lot = lots[0]
+    return LotDetail(**lot.model_dump(), as_of=now, deadline_passed=lot.ends_at <= now)
 
 
 @dataclass
