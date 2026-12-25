@@ -56,3 +56,55 @@ async def test_final_second(database, create_account, sale):
             )
             == max(rows, key=lambda r: r.maximum_cents).bidder_number
         )
+
+
+async def test_challenger_displaces_waiting_leader(
+    database, create_account, sale, monkeypatch
+):
+    from sqlalchemy import text
+    from test_bidding import submit
+
+    from app.auctions import bidding
+
+    key, _, _ = sale
+    leader, first = await create_account(admin=False)
+    challenger, second = await create_account(admin=False)
+    assert (await submit(database, key, first, 10500)).is_success
+    consume = bidding.consume
+    locked = asyncio.Event()
+
+    async def overlap(session, user, *args):
+        if user == challenger:
+            # Hold the lot until the leader has locked their account and queued
+            # for this lot. The challenger must still be able to notify them.
+            locked.set()
+            waiting = text(
+                "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted "
+                "AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+            )
+            for _ in range(500):
+                if await session.scalar(waiting):
+                    break
+                await asyncio.sleep(0.01)
+            else:
+                raise AssertionError("Leader never queued for the lot")
+        return await consume(session, user, *args)
+
+    monkeypatch.setattr(bidding, "consume", overlap)
+    async with asyncio.timeout(10), asyncio.TaskGroup() as group:
+        challenge = group.create_task(submit(database, key, second, 11500))
+        await locked.wait()
+        raise_bid = group.create_task(submit(database, key, first, 12500))
+
+    for sequence, task in enumerate((challenge, raise_bid), 2):
+        response = task.result()
+        assert response.status_code == 200, response.text
+        assert response.json()["bid_count"] == sequence
+        assert response.json()["position"] == "Leading"
+    async with database.connect() as connection:
+        recipients = await connection.scalars(
+            select(d.notifications.c.user_id).where(
+                d.notifications.c.target_id == key, d.notifications.c.kind == "outbid"
+            )
+        )
+        assert sorted(recipients) == sorted([leader, challenger])
