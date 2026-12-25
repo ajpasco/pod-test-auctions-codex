@@ -89,6 +89,12 @@ echo "$APP_HOST/lots/$lot"
 
 The local cutoff command moves only this example’s deadline forward for a quick walkthrough. The worker settles it using the two accepted bids. Sign in as `catalog-confirmed@lotline.test` to see Won at $129,025 and open the winning order. Use `close-runner@lotline.test` for Lost and `close-seller@lotline.test` for the seller’s emailed order link. All three use the local passphrase above. Inspect the local inbox with `(cd api && uv run python -m app.seed --mail)` after the mail sweep. Replace `porsche` with `empty` to close a chair without bids. Stop the worker before cutoff to see the pending result, then restart it to record the outcome.
 
+### Try hosted checkout
+
+From the Porsche sale above, choose **View winning order** and **Continue to test checkout**. Development and tests use a separate page on the local API origin. Use only the sample details. Choose **Cancel and return**, reopen the same order, try an expired date such as `01 / 20`, then correct the month and year and retry. The order stays pending until provider confirmation or expiry. The fixture submits no card values and moves no money. Sign in as the seller in another browser and choose **View seller order** on the sold lot to check the closing price and deadline.
+
+Production uses Stripe hosted Checkout with the configured test key. The $1,000,000 ceiling and confirmation timing still need the separate Stripe test-mode proofs before launch.
+
 ### Remove a listing as an admin
 
 After seeding, run `(cd api && uv run python -m app.fixtures.admin_cancellation)`. Open the printed lot in a signed-out window. In another browser, sign in with `ADMIN_EMAIL` and the local passphrase. Go to **Admin → Listings**, search for the printed lot number and choose **Remove listing**. Enter a private reason and confirm. Compare **Admin → Audit log** with the signed-out cancellation record and check the printed receipt code. With the worker running, use `(cd api && uv run python -m app.seed --mail)` to find both bidders’ **Listing removed** messages.

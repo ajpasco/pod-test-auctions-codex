@@ -11,7 +11,9 @@ const protectedPaths = [
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (protectedPaths.some((prefix) => path === prefix || path.startsWith(prefix + "/"))) {
+  // Individual orders render their own access prompt on provider and email returns.
+  const orderDetail = /^\/orders\/[0-9a-f-]{36}$/i.test(path);
+  if (!orderDetail && protectedPaths.some((prefix) => path === prefix || path.startsWith(prefix + "/"))) {
     const viewer = await readViewer(request.cookies.get(SESSION_COOKIE)?.value);
     if (viewer.state === "unavailable") {
       return new NextResponse("That didn’t go through. Try again.", {

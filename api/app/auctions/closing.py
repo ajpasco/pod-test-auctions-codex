@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -52,7 +52,7 @@ async def guard_removal(
     )
     if row is None:
         raise HTTPException(404, "Listing unavailable.")
-    now = await db_now(session)
+    now = (await db_now(session)).astimezone(UTC)
     if row["status"] != "cancelled" and (
         row["status"] not in ("live", "scheduled") or row["ends_at"] <= now
     ):
@@ -71,7 +71,9 @@ async def close(session: AsyncSession, auction: UUID, key: bytes) -> bool:
             .with_for_update(of=db.auctions)
         )
     ).one()
-    if lot.status not in ("live", "scheduled") or lot.ends_at > await db_now(session):
+    if lot.status not in ("live", "scheduled") or lot.ends_at.astimezone(UTC) > (
+        await db_now(session)
+    ).astimezone(UTC):
         return False
     accepted = await unseal(session, auction, key)
     if len(accepted) != lot.bid_count:
@@ -94,7 +96,7 @@ async def close(session: AsyncSession, auction: UUID, key: bytes) -> bool:
         participants.add(members[bid.bidder_number])
     status = "sold" if winner is not None else "unsold"
     conn = await session.connection()
-    recorded = await db_now(session)
+    recorded = (await db_now(session)).astimezone(UTC)
     if winner is not None:
         buyer = members[winner]
         order = await create_order(session, auction, buyer, seller, price, recorded)

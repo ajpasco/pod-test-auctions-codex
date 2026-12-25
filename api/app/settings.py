@@ -73,6 +73,8 @@ class Settings:
     sentry_dsn: str | None = field(default=None, repr=False)
     worker_deployment_id: str | None = None
     mail_from: str | None = field(default=None, repr=False)
+    stripe_secret_key: str | None = field(default=None, repr=False)
+    api_host: str = "http://127.0.0.1:8000"
     postmark_token: str | None = field(default=None, repr=False)
 
     seal_key: bytes = field(default=bytes(32), repr=False)
@@ -145,6 +147,7 @@ class Settings:
                     production=False,
                 ),
                 read("CSRF_SECRET") or "local-development-csrf-key",
+                api_host=(read("API_HOST") or "http://127.0.0.1:8000").rstrip("/"),
                 seal_key=bytes.fromhex(read("SEAL_KEY") or "00" * 32),
                 worker_deployment_id=worker_deployment_id,
             )
@@ -179,6 +182,7 @@ class Settings:
             worker_deployment_id=worker_deployment_id,
             seal_key=bytes.fromhex(seal_key),
             mail_from=email(required(read, "MAIL_FROM"), "MAIL_FROM", production=True),
+            stripe_secret_key=required(read, "STRIPE_SECRET_KEY"),
             postmark_token=required(read, "POSTMARK_API_TOKEN"),
         )
 
