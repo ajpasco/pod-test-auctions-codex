@@ -5,7 +5,13 @@ import json
 import secrets
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
+from select import select as readable
+from socket import create_connection
+from socketserver import BaseRequestHandler, ThreadingTCPServer
+from threading import Event, Thread
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -123,12 +129,79 @@ def snapshot():
     return subprocess.check_output([PYTHON, "load/snapshot.py"])
 
 
+@contextmanager
+def traffic(port, destination):
+    """Route new connections to one generation. Let existing sockets drain."""
+
+    class Forward(BaseRequestHandler):
+        def handle(self):
+            with create_connection(("127.0.0.1", destination), timeout=5) as upstream:
+                peers = (self.request, upstream)
+                while True:
+                    ready, _, _ = readable(peers, [], [])
+                    for source in ready:
+                        data = source.recv(65536)
+                        if not data:
+                            return
+                        target = self.request if source is upstream else upstream
+                        target.sendall(data)
+
+    def switch(target):
+        nonlocal destination
+        destination = target
+
+    class Router(ThreadingTCPServer):
+        # Reuse ports left in TIME_WAIT by the preceding load rehearsal.
+        allow_reuse_address = True
+
+    with Router(("127.0.0.1", port), Forward) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            yield switch
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def browse(origin, stop):
+    count = 0
+    with httpx.Client(base_url=origin, headers={"Connection": "close"}) as client:
+        while not stop.is_set():
+            client.get("/browse").raise_for_status()
+            count += 1
+            stop.wait(0.25)
+    return count
+
+
 def rehearse(old_sha, children):
     settings = Settings.load()
     settings.require_local()
     port = int(setting("WEB_PORT"))
     key, token = asyncio.run(fixture(settings))
     old = generation(Path(".pod/baseline/old"), old_sha, port, children)
+    if old_sha == settings.build_sha:
+        raise ValueError("Require two distinct releases")
+    routed = {
+        "APP_HOST": f"http://127.0.0.1:{port + 4}",
+        "API_HOST": f"http://127.0.0.1:{port + 5}",
+    }
+    stop = Event()
+    with (
+        traffic(port + 4, port) as web,
+        traffic(port + 5, port + 1) as api,
+        ThreadPoolExecutor(max_workers=1) as pool,
+    ):
+        verify(old | routed)
+        probes = pool.submit(browse, routed["APP_HOST"], stop)
+        try:
+            rollout(port, key, token, settings, old, children, routed, web, api)
+        finally:
+            stop.set()
+        print("successful routed Browse probes", probes.result())
+
+
+def rollout(port, key, token, settings, old, children, routed, web, api):
     subprocess.run([PYTHON, "-m", "alembic", "upgrade", "head"], cwd="api", check=True)
     new = generation(Path("."), settings.build_sha, port + 2, children)
     candidate = Settings.load(new.get)
@@ -141,18 +214,21 @@ def rehearse(old_sha, children):
 
     def socket(env):
         return connect(
-            env["API_HOST"].replace("http:", "ws:") + f"/ws/auctions/{key}",
+            routed["API_HOST"].replace("http:", "ws:") + f"/ws/auctions/{key}",
             origin=env["APP_HOST"],
         )
 
     with (
         socket(old) as source,
         httpx.Client(
-            base_url=new["API_HOST"], cookies={SESSION_COOKIE: token}
+            base_url=routed["API_HOST"], cookies={SESSION_COOKIE: token}
         ) as client,
     ):
         if json.loads(source.recv(timeout=3))["bid_count"] != 0:
             raise ValueError("Expected fresh lot")
+        web(port + 2)
+        api(port + 3)
+        verify(new | routed)
         csrf = client.get("/api/session/csrf").raise_for_status().json()["csrf_token"]
         bid = (
             client.post(
@@ -175,21 +251,41 @@ def rehearse(old_sha, children):
     def stale():
         for service in ("APP_HOST", "API_HOST"):
             httpx.get(old[service] + "/healthz").raise_for_status()
-        response = httpx.get(new["API_HOST"] + "/healthz")
+        response = httpx.get(routed["API_HOST"] + "/healthz")
         return (
             response.status_code == 503 and response.json()["worker_age_seconds"] > 30
         )
 
     wait(stale)
-    verify(old)
+    web(port)
+    api(port + 1)
+    verify(old | routed)
+    httpx.get(routed["APP_HOST"] + "/browse").raise_for_status()
+    with socket(old) as restored:
+        if json.loads(restored.recv(timeout=1)) != frame:
+            raise ValueError("Restored socket did not catch up")
     code = bid["receipt_code"]
     receipt = (
-        httpx.get(old["APP_HOST"] + "/api/receipts/" + code).raise_for_status().json()
+        httpx.get(routed["APP_HOST"] + "/api/receipts/" + code)
+        .raise_for_status()
+        .json()
     )
     if receipt["auction_id"] != str(key) or snapshot() != before:
         raise ValueError("Rollback changed the accepted history")
+    state = json.loads(before)
+    with httpx.Client(base_url=routed["APP_HOST"]) as client:
+        for lot, expected in state["closed"].items():
+            result = (
+                client.get("/api/auctions/" + expected["id"]).raise_for_status().json()
+            )
+            if result["lot_number"] != int(lot) or any(
+                result[field] != value for field, value in expected.items()
+            ):
+                raise ValueError(f"Wrong restored result for lot {lot}")
     elapsed = monotonic() - started
-    print("rollback seconds", round(elapsed, 3), "bids", json.loads(before)["bids"])
+    print(
+        "rollback seconds", round(elapsed, 3), "closed", len(state.pop("closed")), state
+    )
     if elapsed > 600:
         raise TimeoutError("Rollback exceeded ten minutes")
 

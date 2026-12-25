@@ -28,6 +28,10 @@ for pid in "${pids[@]}"; do kill -0 "$pid"; done
 export LIVE_FIXTURE="$scratch/accounts"
 api/.venv/bin/python api/database_test_support.py app.fixtures.live load >"$LIVE_FIXTURE"
 result=0
-API_HOST="$API_HOST,http://127.0.0.1:$((API_PORT+1))" k6 run --address "127.0.0.1:$((API_PORT+2))" --quiet --log-format raw --console-output "$scratch/bids" load/record.js || result=$?
+# Leave CPU headroom for PostgreSQL and both replicas on a shared workstation.
+# This only bounds the Go scheduler. k6 still starts all 1,040 VUs.
+GOMAXPROCS="${GOMAXPROCS:-4}" API_HOST="$API_HOST,http://127.0.0.1:$((API_PORT+1))" \
+  k6 run --address "127.0.0.1:$((API_PORT+2))" --quiet --log-format raw \
+    --console-output "$scratch/bids" load/record.js || result=$?
 api/.venv/bin/python load/reconcile.py "$LIVE_FIXTURE" "$scratch/bids"
 exit "$result"

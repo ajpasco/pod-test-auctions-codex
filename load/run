@@ -3,10 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  local|rush|restart|live|scale|samples|handoff) ;;
-  *) echo "Usage: load/run local|rush|restart|live|scale|samples|handoff" >&2; exit 2 ;;
+  local|rush|restart|live|scale|samples|handoff|payload) ;;
+  *) echo "Usage: load/run local|rush|restart|live|scale|samples|handoff|payload" >&2; exit 2 ;;
 esac
 [[ ${APP_ENV:-} != production ]] || exit 2
+if [[ $1 == payload ]]; then exec bash load/payload.sh; fi
 settings=$(bin/setup env test)
 eval "$settings"
 export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-proof" PGHOSTADDR=127.0.0.1
