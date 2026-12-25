@@ -61,6 +61,8 @@ test("Porsche cutoff, delayed confirmation and authorized result links", async (
     const order = winner.getByRole("link", { name: "View winning order" });
     expect((await order.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await order.click();
+    await expect(winner).toHaveURL(/\/orders\/[a-f0-9-]+$/);
+    await expect(winner.getByRole("heading", { name: "Winning order" })).toBeVisible();
     await expect(winner.locator("main")).toContainText("$129,025.00");
     await expect(winner.locator("main")).toContainText("1989 Porsche 911 Turbo");
     await page.goto(winner.url());
