@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.features import ratings
 from app.payments.orders import find, rating_target
-from app.ratings.privacy import identifying
+from app.ratings.privacy import identifies_other_purchase, identifying
 from app.routers.contracts import Rating
 
 ALREADY_RATED = "You already submitted a rating for this order."
@@ -27,8 +27,11 @@ async def submit(session: AsyncSession, user: UUID, key: UUID, body: Rating) -> 
     comment = body.comment if body.comment and body.comment.strip() else None
     if comment and "\x00" in comment:
         raise HTTPException(422, {"comment": "Enter plain text."})
-    if comment and identifying(
-        comment, order["title"], order["lot_number"], rating_buyer=not buyer
+    if comment and (
+        identifying(
+            comment, order["title"], order["lot_number"], rating_buyer=not buyer
+        )
+        or (not buyer and await identifies_other_purchase(session, order, comment))
     ):
         raise HTTPException(
             422,
