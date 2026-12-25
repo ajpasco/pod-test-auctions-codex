@@ -1,6 +1,10 @@
 import asyncio
+import subprocess
+import sys
+from datetime import datetime
 from uuid import uuid4
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +25,8 @@ from test_payment_expiry import (
 )
 
 from app.db import features as db
+from app.fixtures.checkout import LocalCheckout
+from app.payments import reconciliation
 from app.payments.order_creation import create_order
 from app.settings import Settings
 
@@ -274,3 +280,180 @@ async def test_recover_missing_session_and_reject_stale_signature(database, orde
     assert restored.provider_session_id == attempt.provider_session_id
     assert restored.provider_payment_id == event["data"]["object"]["id"]
     assert (await read(database, row, seller)).json()["status"] == "paid"
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+async def test_payment_lookup_outage_survives_restart(
+    database, order, monkeypatch, duplicate
+):
+    row, _, seller, now = order
+    attempt = await opened(database, order)
+    now[0] = row.due_at
+    await sweep(database)
+    async with database.begin() as conn:
+        await conn.execute(
+            db.checkout_sessions.update()
+            .where(db.checkout_sessions.c.id == attempt.id)
+            .values(provider_session_id=None, status="uncertain")
+        )
+    confirmed = row.due_at - SECOND
+    event = success(row, attempt, confirmed)
+    payment = event["data"]["object"]["id"]
+    first = now[0] = row.due_at + 30 * SECOND
+
+    async def unavailable(*args, **kwargs):
+        raise httpx.ReadTimeout("Checkout lookup unavailable")
+
+    with monkeypatch.context() as outage:
+        outage.setattr(reconciliation, "match_session", unavailable)
+        outage.setattr(LocalCheckout, "recover", unavailable)
+        assert (await post(database, event, first)).status_code == 204
+        now[0] += 600 * SECOND
+        if duplicate:
+            assert (await post(database, event, now[0])).status_code == 204
+        await sweep(database)
+        assert (await read(database, row, seller)).json()["status"] == "unpaid"
+        async with database.connect() as conn:
+            receipt = (
+                await conn.execute(
+                    select(
+                        db.payment_events,
+                        db.payment_handoffs.c.processed_at.label("done"),
+                    )
+                    .join(db.payment_handoffs)
+                    .where(db.payment_events.c.provider_event_id == event["id"])
+                )
+            ).one()
+            assert receipt.processed_at is None and receipt.done is None
+            assert (
+                receipt.received_at == first
+                and receipt.provider_created_at == confirmed
+            )
+            assert receipt.provider_payment_id == payment
+            assert (receipt.amount_cents, receipt.currency) == (
+                row.final_price_cents,
+                "usd",
+            )
+            assert "never-store" not in str(receipt)
+            assert not await conn.scalar(
+                select(db.settlements.c.order_id).where(
+                    db.settlements.c.order_id == row.id
+                )
+            )
+
+    # A fresh interpreter has only the persisted handoff and local adapter.
+    await asyncio.to_thread(
+        subprocess.run,  # noqa: S603 - fixed worker sweep under the test database guard
+        [
+            sys.executable,
+            "-c",
+            """
+import asyncio
+from database_test_support import guard_test_connections
+from app.db.engine import create_database
+from app.payments.jobs import sweep
+from app.settings import Settings
+
+async def restart():
+    settings = Settings.load()
+    settings.require_local()
+    database = create_database(settings)
+    try:
+        await sweep(database, settings)
+    finally:
+        await database.dispose()
+
+with guard_test_connections():
+    asyncio.run(restart())
+""",
+        ],
+        check=True,
+        timeout=20,
+    )
+    view = (await read(database, row, seller)).json()
+    assert view["status"] == "paid" and view["reported_late"]
+    assert datetime.fromisoformat(view["received_at"]) == first
+    assert datetime.fromisoformat(view["confirmed_at"]) == confirmed
+    assert (await profile(database, row)).json()["unpaid_count"] == 0
+    await sweep(database)
+    [restored] = await attempts(database, row)
+    assert restored.provider_session_id == attempt.provider_session_id
+    assert restored.provider_payment_id == payment and restored.status == "complete"
+    async with database.connect() as conn:
+        result = (
+            await conn.execute(
+                select(db.settlements, db.payment_handoffs.c.processed_at)
+                .join(
+                    db.payment_handoffs,
+                    db.payment_handoffs.c.payment_event_id
+                    == db.settlements.c.provider_event_id,
+                )
+                .where(db.settlements.c.order_id == row.id)
+            )
+        ).one()
+        assert result.provider_event_id == event["id"] and result.processed_at
+        assert result.provider_payment_id == payment
+    assert len(await send(database, row, "payment_received")) == 1
+
+
+async def test_recovery_requires_matching_checkout(database, order, monkeypatch):
+    from dataclasses import replace
+
+    row, _, seller, now = order
+    attempt = await opened(database, order)
+    event = success(row, attempt, now[0])
+    payment = event["data"]["object"]["id"]
+    settings = replace(
+        Settings.load(),
+        environment="production",
+        stripe_secret_key="sk_test_" + uuid4().hex,
+    )
+    # Exercise the Stripe client against only an in-process transport.
+    hosted = dict(
+        id=attempt.provider_session_id,
+        status="complete",
+        payment_intent=payment,
+        metadata={"attempt": str(attempt.idempotency_key)},
+        client_reference_id=str(row.id),
+        amount_total=row.final_price_cents,
+        currency="usd",
+        expires_at=int(attempt.expires_at.timestamp()),
+        livemode=False,
+    )
+    response = None
+
+    async def lookup(self, request):
+        assert request.url.params["payment_intent"] == payment
+        if response is None:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"data": [response]})
+
+    with monkeypatch.context() as stub:
+        stub.setattr(httpx.AsyncHTTPTransport, "handle_async_request", lookup)
+        stub.setattr(Settings, "load", lambda: settings)
+        assert (await post(database, event, now[0])).status_code == 204
+        now[0] += 60 * SECOND
+        for mismatch in (
+            {"id": "cs_test_" + uuid4().hex},
+            {"payment_intent": "pi_" + uuid4().hex},
+            {"client_reference_id": str(uuid4())},
+            {"amount_total": row.final_price_cents + 1},
+            {"currency": "eur"},
+            {"expires_at": hosted["expires_at"] + 1},
+            {"livemode": True},
+        ):
+            response = hosted | mismatch
+            await sweep(database)
+            assert await attempts(database, row) == [attempt]
+            async with database.connect() as conn:
+                assert (
+                    await conn.scalar(
+                        select(db.orders.c.status).where(db.orders.c.id == row.id)
+                    )
+                    == "due"
+                )
+        response = hosted
+        await sweep(database)
+    view = (await read(database, row, seller)).json()
+    assert view["status"] == "paid"
+    assert datetime.fromisoformat(view["received_at"]) == row.available_at
