@@ -12,6 +12,7 @@ import { Timing } from "../catalog/gallery";
 import { formatCount, formatUsd } from "../../lib/format";
 
 export function BidReview({
+  clock,
   lot,
   position,
   extended,
@@ -21,6 +22,7 @@ export function BidReview({
   accept,
   sessionChanged,
 }: {
+  clock: () => number;
   lot: CatalogLot;
   position?: string;
   extended: boolean;
@@ -72,7 +74,7 @@ export function BidReview({
         </dd>
         <dt>Time left</dt>
         <dd>
-          <Timing lot={lot} />
+          <Timing lot={lot} clock={clock} />
         </dd>
         {position && (
           <>

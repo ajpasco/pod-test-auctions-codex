@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getBidTerms, type LotDetail, type Terms } from "../../lib/api";
 import { formatCount, formatUsd } from "../../lib/format";
-import { followLot, resultPending, type LiveView } from "../../lib/live";
+import { followLot, lotClock, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime } from "../catalog/gallery";
 import { ResultChecks } from "../verify/result-checks";
 import { BidNotice, BidPanel } from "./bid-panel";
@@ -73,6 +73,7 @@ export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) 
 
 export function PublicResult({ initial, apiHost }: { initial: LotDetail; apiHost: string }) {
   const start = useMemo<LiveView>(() => ({
+    clock: lotClock(initial.as_of),
     lot: initial, terms: null, pending: resultPending(initial),
     extended: false, reconnecting: false,
   }), [initial]);

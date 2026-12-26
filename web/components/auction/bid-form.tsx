@@ -2,7 +2,6 @@
 import {
   type ReactNode,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -31,7 +30,7 @@ import {
   parseUsd,
 } from "../../lib/format";
 import { sessionChannel } from "../../lib/account-entry";
-import { lotClock, sameListingEdit, sessionDenied } from "../../lib/live";
+import { sameListingEdit, sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { BidAccepted, BidOutcome } from "./bid-outcome";
@@ -43,6 +42,7 @@ const LISTING_CHANGED = "The listing changed. Review your bid again.";
 export type BidDraft = { amount: string; minimum: number };
 
 export function BidForm({
+  clock,
   lot,
   initial,
   draft,
@@ -55,6 +55,7 @@ export function BidForm({
   remember,
   sessionChanged,
 }: {
+  clock: () => number;
   lot: LotDetail;
   remember: (
     snapshot: Pick<Terms, "bid_count" | "current_price_cents">,
@@ -81,7 +82,6 @@ export function BidForm({
     setReviewed(next);
     remember(next);
   }
-  const clock = useMemo(() => lotClock(lot.as_of), [lot.as_of]);
   const amountInput = useRef<HTMLInputElement>(null);
   const terms =
     reviewed &&
@@ -181,7 +181,7 @@ export function BidForm({
   }
   if (initial.deletion_pending) {
     return renderStep(
-      <Tracking lot={lot} terms={initial} extended={extended} />,
+      <Tracking clock={clock} lot={lot} terms={initial} extended={extended} />,
     );
   }
   if (accepted) {
@@ -217,6 +217,7 @@ export function BidForm({
   if (body && !stale && lot.can_bid && !initial.unavailable) {
     return renderStep(
       <BidReview
+        clock={clock}
         body={body.submission}
         csrf={body.csrf}
         sessionChanged={sessionChanged}
@@ -246,7 +247,7 @@ export function BidForm({
         </strong>
       </div>
       <div>
-        <Timing lot={{ ...lot, ...terms }} /> · {formatCount(terms.bid_count)}{" "}
+        <Timing clock={clock} lot={{ ...lot, ...terms }} /> · {formatCount(terms.bid_count)}{" "}
         accepted bids
       </div>
       <small>
@@ -321,10 +322,12 @@ export function BidForm({
 }
 
 function Tracking({
+  clock,
   lot,
   terms,
   extended,
 }: {
+  clock: () => number;
   lot: LotDetail;
   terms: BidTerms;
   extended: boolean;
@@ -366,7 +369,7 @@ function Tracking({
         <dd>{formatCount(count)}</dd>
         <dt>Time left</dt>
         <dd>
-          <Timing lot={{ ...lot, ...terms }} />
+          <Timing clock={clock} lot={{ ...lot, ...terms }} />
         </dd>
         {previous && (
           <>
