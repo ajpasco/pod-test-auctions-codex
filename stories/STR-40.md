@@ -2,7 +2,7 @@
 Requirements: REQ-7, REQ-8, REQ-12, REQ-13, REQ-14
 Visible: yes
 Product: yes
-Files: api/app/notify/messages.py api/tests/test_payment_expiry.py api/tests/test_payment_reconciliation.py web/app/(account)/orders/** web/components/orders/order-summary.tsx web/components/orders/order-status.tsx web/e2e/checkout.spec.ts web/e2e/payment-outcomes.spec.ts
+Files: api/app/notify/messages.py api/tests/test_payment_expiry.py api/tests/test_payment_reconciliation.py web/app/(account)/orders/** web/components/orders/order-summary.tsx web/components/orders/order-status.tsx web/e2e/checkout.spec.ts web/e2e/order-fixture.ts web/e2e/payment-outcomes.spec.ts
 
 ## What
 
@@ -50,3 +50,13 @@ Write the corresponding regression coverage first and preserve locked assertions
 Opus 5.6 set the working default in Orca `msg_fd6e373c9a5e`. A static email has no browser time zone and Lotline stores no account time zone. Both Unpaid and Won mail show the correct instant in Eastern time, explicitly labeled EST or EDT by date. The authorized order page continues to show viewer-local time under REQ-13 AC1. Use the same formatter for the two messages. Cover the illustrated winter deadline, a summer deadline and a Pacific order viewer. This working default can be changed by the founder.
 
 Repeat independent review and paired QA on BUG-239, BUG-243 and BUG-324 after the second build. Keep the corrected buyer timeline and buyer-only information. Stop if this second round asks for changes, or if the exact hosted gate fails.
+
+## Approved third build
+
+Orca decision `msg_430c47fb001d` authorizes one final build, tests first, for the two findings in `.pod/reports/STR-40-review-20261226T142831Z.md`. Keep all locked checks and the existing server checks in `checkout.py`.
+
+- For BUG-239, after checkout submission and while the provider cannot be reached, Return to order still presents confirmation pending and keeps polling. Opening an order from the orders list, an email or reload also offers no checkout while the answer is missing. When the provider responds, show its actual outcome without reload. An unresolved submission stays pending, a confirmed one shows Paid, and an authoritative eligible result with no submission makes checkout available again. Keep existing expiry behavior and use wording already used by the app and approved screens.
+- Exercise both the server's initial read and browser polling with an offline provider failure fixture. Include direct entry, return, reload, resumed polling, recovery, expiry and ordinary authorized checkout. No live payment or mail.
+- For BUG-324, deliver one fictional winter EST Won notice and one summer EDT notice and follow each to its exact order in a Pacific browser at both widths. Verify the same deadline instant with the correct named zones. Keep the existing Eastern working default and authorized access.
+
+Use the existing shared `web/e2e/order-fixture.ts` for fictional cases when appropriate. If another file outside Files is needed, include its path and necessity in the report so the orchestrator can record it and tell the delegate, as authorized. Run a fresh independent review and full QA on the new candidate because the earlier QA saw only the first candidate. Stop on any further changes verdict or hosted failure.
