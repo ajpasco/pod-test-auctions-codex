@@ -109,3 +109,102 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+for (const width of [390, 1280]) {
+  test.describe(`filtered accounts at ${width}`, () => {
+    test.beforeEach(async ({ page }) => {
+      const email = execFileSync(".venv/bin/python", ["-m", "app.fixtures.login"], { cwd: "../api" }).toString().trim();
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/sign-in");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill("local-lotline-passphrase");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.waitForURL("**/browse");
+      await page.goto("/admin/accounts");
+      const input = page.getByLabel(/Find account/);
+      await input.fill("dylan");
+      await input.press("Enter");
+      await expect(page.getByRole("article")).toHaveCount(1);
+      await expect(page.getByRole("article")).toContainText("Dylan Santos");
+    });
+
+    test("field spans the results and the action sits beside the member", async ({ page }) => {
+      await page.evaluate(() => document.fonts.ready);
+      const field = await page.getByLabel(/Find account/).evaluate(el => el.getBoundingClientRect().toJSON());
+      const row = page.getByRole("article");
+      const name = await row.getByText("Dylan Santos · Active").evaluate(el => el.getBoundingClientRect().toJSON());
+      const action = row.getByRole("button", { name: "Suspend access" });
+      const button = await action.evaluate(el => el.getBoundingClientRect().toJSON());
+      expect(field.width).toBeCloseTo(width === 390 ? 324 : 920, 0);
+      expect(field.left).toBeCloseTo(name.left, 0);
+      expect(field.right).toBeCloseTo(button.right, 0);
+      expect(name.right + 8).toBeLessThanOrEqual(button.left);
+      expect(name.top + name.height / 2).toBeGreaterThanOrEqual(button.top);
+      expect(name.top + name.height / 2).toBeLessThanOrEqual(button.bottom);
+      await expect(action).toBeInViewport();
+    });
+
+    for (const exit of ["Back", "Escape", "Confirm"]) {
+      test(`${exit} refreshes the submitted search and preserves a draft`, async ({ page }) => {
+        const input = page.getByLabel(/Find account/);
+        await input.fill("unsubmitted edit");
+        const row = page.getByRole("article");
+        await row.getByRole("button", { name: "Suspend access" }).press("Enter");
+        const refresh = page.waitForRequest(/\/api\/admin\/accounts\?/);
+        if (exit === "Escape") await page.keyboard.press("Escape");
+        else await page.getByRole("button", { name: exit === "Back" ? "Back" : "Suspend account" }).press("Enter");
+        expect(new URL((await refresh).url()).searchParams.get("q")).toBe("dylan");
+        await expect(input).toHaveValue("unsubmitted edit");
+        const next = exit === "Confirm" ? "Restore" : "Suspend";
+        await expect(row.getByRole("button", { name: next + " access" })).toBeFocused();
+        await expect(row).toContainText("Dylan Santos");
+        if (exit === "Confirm") {
+          await page.keyboard.press("Enter");
+          await page.getByRole("button", { name: "Restore account" }).press("Enter");
+          await expect(row.getByRole("button", { name: "Suspend access" })).toBeFocused();
+          await expect(input).toHaveValue("unsubmitted edit");
+        }
+      });
+    }
+
+    test("a delayed refresh respects a keyboard move to Audit log", async ({ page }) => {
+      const action = page.getByRole("article").getByRole("button");
+      await action.press("Enter");
+      const audit = page.getByRole("link", { name: "Audit log" });
+      let release!: () => void;
+      const delay = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/api/admin/accounts?*", async route => {
+        await delay;
+        await route.continue();
+      });
+      await page.getByRole("button", { name: "Back" }).press("Enter");
+      await expect(page.getByLabel(/Find account/)).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(audit).toBeFocused();
+      release();
+      await expect(action).toBeVisible();
+      await expect(audit).toBeFocused();
+    });
+
+    test("long member details wrap without hiding the action", async ({ page }) => {
+      const name = "Alexandria".repeat(3);
+      const email = "alex".repeat(15) + "@lotline.test";
+      await page.route("**/api/admin/accounts?*", route => route.fulfill({
+        json: [{ id: "local-member", display_name: name, email, suspended: false, revision: 0 }],
+      }));
+      const input = page.getByLabel(/Find account/);
+      await input.fill("Alexandria");
+      await input.press("Enter");
+      const row = page.getByRole("article");
+      await expect(row.getByText(name + " · Active")).toBeVisible();
+      await expect(row.getByText(email)).toBeVisible();
+      expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await row.getByRole("button", { name: "Suspend access" }).press("Enter");
+      await expect(page.getByText("Suspend " + name + "?")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Back" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Suspend account" })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  });
+}
