@@ -1,12 +1,14 @@
 from datetime import datetime
+from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import case, exists, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.sessions import Principal
 from app.auctions.clock import db_now
+from app.auctions.lifecycle import latest_edit
 from app.db.features import (
     auctions,
     listing_photos,
@@ -20,6 +22,7 @@ from app.routers.contracts import PublicLot
 
 
 class CatalogLot(PublicLot):
+    edit_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     description: str
     condition: str
     starts_at: datetime
@@ -48,6 +51,7 @@ async def read(
     ids: list[object],
     *,
     now: datetime | None = None,
+    include_edit: bool = False,
 ) -> list[CatalogLot]:
     if not ids:
         return []
@@ -123,6 +127,8 @@ async def read(
             ),
         )
     )
+    if include_edit:
+        query = query.add_columns(latest_edit)
     by_id = {
         row.id: CatalogLot.model_validate(row._mapping)
         for row in await session.execute(query)

@@ -21,23 +21,30 @@ import {
   parseUsd,
 } from "../../lib/format";
 import { sessionChannel } from "../../lib/account-entry";
-import { sessionDenied } from "../../lib/live";
+import { sameListingEdit, sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { BidOutcome } from "./bid-outcome";
 import { BidReview } from "./bid-review";
 
 const subscribe = () => () => {};
+const LISTING_CHANGED = "The listing changed. Review your bid again.";
+
+export type BidDraft = { amount: string; minimum: number };
 
 export function BidForm({
   lot,
   initial,
+  draft,
+  setDraft,
   reconnecting,
   onLate,
   sessionChanged,
 }: {
   lot: CatalogLot;
   initial: BidTerms;
+  draft: BidDraft | undefined;
+  setDraft: React.Dispatch<React.SetStateAction<BidDraft | undefined>>;
   sessionChanged: () => void;
   reconnecting: boolean;
   onLate: () => void;
@@ -51,8 +58,11 @@ export function BidForm({
   // revert its price while waiting for the matching live read.
   const [reviewed, setTerms] = useState<Terms>();
   const terms =
-    reviewed && reviewed.bid_count > initial.bid_count ? reviewed : initial;
-  const [draft, setDraft] = useState<{ amount: string; minimum: number }>();
+    reviewed &&
+    sameListingEdit(reviewed.edit_id, lot.edit_id) &&
+    reviewed.bid_count > initial.bid_count
+      ? reviewed
+      : initial;
   const value = draft?.amount ?? usdInput(terms.suggested_cents);
   const [body, setBody] = useState<{
     submission: BidSubmission;
@@ -70,7 +80,11 @@ export function BidForm({
   const shown =
     accepted && accepted.bid_count > terms.bid_count ? accepted : terms;
   const previous = terms.previous;
+  const stale =
+    body && !sameListingEdit(body.submission.reviewed_edit_id, lot.edit_id);
+  const notice = error || (!accepted && terms.unavailable) || (stale && LISTING_CHANGED);
   function change(amount: string) {
+    setBody(undefined);
     setDraft({ amount, minimum: terms.minimum_cents });
     setError("");
   }
@@ -96,7 +110,19 @@ export function BidForm({
         );
         if (result.error === "This auction has ended.") return onLate();
         setTerms(result.terms);
-        setDraft({ amount: value, minimum: result.terms.minimum_cents });
+        // A reschedule may have already reopened the form with a newer draft.
+        setDraft((current) =>
+          current === draft ? { amount: value, minimum: result.terms.minimum_cents } : current,
+        );
+        // The review request can beat the public listing refresh. Require
+        // the bidder to review again from the updated listing.
+        if (
+          result.submission &&
+          !sameListingEdit(result.terms.edit_id, lot.edit_id)
+        ) {
+          setError(LISTING_CHANGED);
+          return;
+        }
         setError(result.error ?? "");
         if (result.submission)
           setBody({ submission: result.submission, csrf: csrf_token });
@@ -143,9 +169,9 @@ export function BidForm({
           {formatDeadline(shown.ends_at, local ? undefined : "UTC")}
         </time>
       </small>
-      {(error || (!accepted && terms.unavailable)) && (
+      {notice && (
         <p role="alert" className="error">
-          {error || terms.unavailable}
+          {notice}
         </p>
       )}
       {previous && !accepted && <BidOutcome bid={previous} />}
@@ -170,7 +196,7 @@ export function BidForm({
               View updated lot
             </button>
           </>
-        ) : body ? (
+        ) : body && !stale && lot.can_bid && !initial.unavailable ? (
           <BidReview
             body={body.submission}
             csrf={body.csrf}
