@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.dependencies import CurrentUser, DatabaseSession
 from app.errors import ErrorDetail
-from app.log.export import public_log
+from app.log.export import SealedBid, public_log, recent_bids
 from app.log.lookup import AcceptedReceipt, SavedReceipt, lookup, saved
 from app.routers._reserved import protected
 from app.routers.contracts import PublicEvidence
@@ -35,3 +35,8 @@ async def check_receipt(code: str, session: DatabaseSession) -> AcceptedReceipt:
 )
 async def download_log(id: UUID, session: DatabaseSession) -> PublicEvidence:
     return await public_log(session, id)
+
+
+@router.get("/auctions/{id}/recent-bids", operation_id="getRecentBids")
+async def get_recent_bids(id: UUID, session: DatabaseSession) -> list[SealedBid]:
+    return await recent_bids(session, id)

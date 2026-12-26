@@ -138,6 +138,7 @@ export type Review = { "error": string | null; "submission": BidSubmission | nul
 export type ReviewRequest = { "amount": string; "displayed_minimum_cents": number; };
 export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
 export type SavedReceipt = { "auction_id": string; "code": string; "is_increase": boolean; "sequence": number; "title": string; };
+export type SealedBid = { "bid_sequence": number; "bidder_number": number; "receipt_code": string; };
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
@@ -210,6 +211,10 @@ export function downloadLog(id: string, options: RequestOptions = {}): Promise<P
 
 export function getBidPosition(id: string, options: RequestOptions = {}): Promise<PrivateBid> {
   return request<PrivateBid>(`/api/auctions/${encodeURIComponent(id)}/position`, "GET", options);
+}
+
+export function getRecentBids(id: string, options: RequestOptions = {}): Promise<Array<SealedBid>> {
+  return request<Array<SealedBid>>(`/api/auctions/${encodeURIComponent(id)}/recent-bids`, "GET", options);
 }
 
 export function browseCatalog(query: { q?: string; category?: string; minimum?: string; maximum?: string; status?: "live" | "ending" | "scheduled" | "closed"; sort?: "ending" | "newest" | "most" | "lowest" | "highest"; page?: number } = {}, options: RequestOptions = {}): Promise<Results> {

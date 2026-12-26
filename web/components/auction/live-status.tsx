@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { LiveHistory, ZoomPhoto } from "./live-controls";
 import { BidForm, type BidDraft } from "./bid-form";
 import { BidNotice, BidPanel } from "./bid-panel";
 import { Result, Unsold } from "./result";
@@ -29,6 +30,7 @@ export function LiveStatus({
   terms: initialTerms,
   bidder,
   samplePorsche,
+  inlineHistory,
   apiHost,
   gate,
   reason,
@@ -39,6 +41,7 @@ export function LiveStatus({
   terms: BidTerms | null;
   bidder: boolean;
   samplePorsche: boolean;
+  inlineHistory: boolean;
   apiHost: string;
   gate: string | null;
   reason: string;
@@ -93,6 +96,8 @@ export function LiveStatus({
   const cancelled = lot.status === "cancelled";
   const bidding = live && !pending && !late;
   const result = "/verify/lots/" + lot.id;
+  const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
+  const zoomable = eligible && (samplePorsche || !!lot.images?.length);
   const navigation = (
     <header className="actions">
       <WatchToggle lot={initial} />
@@ -199,7 +204,7 @@ export function LiveStatus({
     );
   }
 
-  function renderDetail(content: ReactNode) {
+  function renderDetail(content: ReactNode, count?: number) {
     if (interruption) return interruption;
     return renderListing(
       <section className="surface stack">
@@ -221,6 +226,9 @@ export function LiveStatus({
           </BidNotice>
         )}
         {content}
+        {eligible && (zoomable || inlineHistory) && count !== undefined && (
+          <LiveHistory id={lot.id} count={count} inline={inlineHistory} compact={samplePorsche} />
+        )}
       </section>,
     );
   }
@@ -229,7 +237,7 @@ export function LiveStatus({
     return (
       <div className={showPanel ? "detail stack lot-status" : "detail stack"}>
         {navigation}
-        {children}
+        {zoomable ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
         {panel}
         <section className="stack">
           <h2>About this lot</h2>

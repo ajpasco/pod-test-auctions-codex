@@ -66,7 +66,7 @@ export function BidForm({
   sessionChanged: () => void;
   extended: boolean;
   samplePorsche: boolean;
-  renderDetail: (content: ReactNode) => ReactNode;
+  renderDetail: (content: ReactNode, count: number) => ReactNode;
   renderStep: (content: ReactNode) => ReactNode;
   onLate: () => void;
 }) {
@@ -318,6 +318,7 @@ export function BidForm({
         </form>
       )}
     </>,
+    terms.bid_count,
   );
 }
 
