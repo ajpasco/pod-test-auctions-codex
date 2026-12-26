@@ -2,7 +2,7 @@
 Requirements: REQ-7, REQ-8, REQ-12, REQ-13, REQ-14
 Visible: yes
 Product: yes
-Files: api/app/notify/messages.py api/tests/test_payment_expiry.py api/tests/test_payment_reconciliation.py web/app/(account)/orders/** web/components/orders/order-summary.tsx web/components/orders/order-status.tsx web/e2e/checkout.spec.ts web/e2e/order-fixture.ts web/e2e/payment-outcomes.spec.ts
+Files: api/app/notify/messages.py api/app/payments/orders.py api/app/fixtures/checkout.py api/tests/test_payment_expiry.py api/tests/test_payment_reconciliation.py web/app/(account)/orders/** web/components/orders/order-summary.tsx web/components/orders/order-status.tsx web/e2e/checkout.spec.ts web/e2e/order-fixture.ts web/e2e/payment-outcomes.spec.ts
 
 ## What
 
