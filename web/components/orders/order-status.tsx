@@ -34,9 +34,10 @@ export function OrderStatus({ order }: { order: OrderView }) {
     </>
   );
 
+  const due = <><dt>Payment due</dt><dd>{deadline}</dd></>;
   const timeline = (
     <>
-      <dt>Payment due</dt><dd>{deadline}</dd>
+      {due}
       {order.confirmed_at && <><dt>Provider confirmed</dt><dd><EventTime instant={order.confirmed_at} /></dd></>}
       {order.received_at && <><dt>Notification arrived</dt><dd><EventTime instant={order.received_at} /></dd></>}
     </>
@@ -55,7 +56,7 @@ export function OrderStatus({ order }: { order: OrderView }) {
         {order.seller_name && <><dt>Seller</dt><dd>{order.seller_name}</dd></>}
         {order.fee_cents !== null && <><dt>Seller fee</dt><dd>{formatUsd(order.fee_cents)}</dd></>}
         {order.seller_amount_cents !== null && <><dt>Seller amount</dt><dd>{formatUsd(order.seller_amount_cents)}</dd></>}
-        {!late && timeline}
+        {!late && due}
       </dl>
       {!buyer && <p className="order-notice">Test mode · No payout will be issued.</p>}
     </>

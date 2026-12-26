@@ -1,5 +1,6 @@
 """Recheck current state and render links using trusted identifiers."""
 
+from datetime import datetime
 from html import escape
 from typing import Any
 from urllib.parse import urlencode
@@ -180,6 +181,12 @@ def dollars(price: int) -> str:
     return f"${price // 100:,}.{price % 100:02}"
 
 
+def mail_deadline(instant: datetime, separator: str = ", ") -> str:
+    # Static mail has no viewer time zone. Label the Eastern offset for this date.
+    local = instant.astimezone(ZoneInfo("America/New_York"))
+    return local.strftime("%b %-d") + separator + local.strftime("%-I:%M %p %Z")
+
+
 async def close_message(
     conn: AsyncConnection, kind: str, target: UUID
 ) -> tuple[str, str, str]:
@@ -202,9 +209,7 @@ async def close_message(
                 "View paid order",
             )
         if kind == "unpaid":
-            # Mail has no browser zone. Use the illustrated Eastern zone with DST.
-            local = order.due_at.astimezone(ZoneInfo("America/New_York"))
-            deadline = local.strftime("%b %-d at %-I:%M %p %Z")
+            deadline = mail_deadline(order.due_at, " at ")
             return (
                 f"The {order.title} order is unpaid",
                 f"The test payment window for {price} ended on {deadline}.",
@@ -216,7 +221,7 @@ async def close_message(
                 f"The accepted winning price is {price}. The test payment window is 48 hours.",
                 "View seller order",
             )
-        deadline = order.due_at.strftime("%b %d, %I:%M:%S %p %Z")
+        deadline = mail_deadline(order.due_at)
         return (
             f"You won {order.title}",
             f"The final price is {price}. Complete test checkout by {deadline}.",

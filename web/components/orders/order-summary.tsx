@@ -117,13 +117,12 @@ export function OrderSummary({ initial, csrf, returned, deletionMember }: {
     <>
       <h1 aria-live="polite">{heading}</h1>
       <section className="surface stack order-card">
-        {cancelled && (
+        {cancelled ? (
           <>
             <p>Your order still needs payment.</p>
             <a className="action primary" href={"/orders/" + order.id}>Return to order</a>
           </>
-        )}
-        {due ? (
+        ) : due ? (
           <>
             <h2>{order.title}</h2>
             <DueDetails order={order} pending={pending} returned={returned} />
@@ -131,8 +130,8 @@ export function OrderSummary({ initial, csrf, returned, deletionMember }: {
         ) : <OrderStatus order={order} />}
         {checking && <p role="status">Checking order…</p>}
         {error && <p className="error" role="alert">{failure}</p>}
-        {canPay && !checking && (
-          <button className={cancelled ? "action" : "action primary"} disabled={busy} onClick={pay}>
+        {canPay && !cancelled && !checking && (
+          <button className="action primary" disabled={busy} onClick={pay}>
             {busy ? "Opening checkout…" : "Continue to test checkout"}
           </button>
         )}
@@ -171,7 +170,7 @@ function DueDetails({ order, pending, returned }: {
         <dt>{order.buyer ? "Pay by" : "Payment due"}</dt><dd>{deadline}</dd>
       </dl>
       <p className="order-notice" role="status">Waiting for confirmation from the payment provider.</p>
-      {order.buyer && order.pending && returned && (
+      {order.buyer && returned && (
         <div className="actions">
           <a className="action" href={"/orders/" + order.id}>Return to order</a>
         </div>

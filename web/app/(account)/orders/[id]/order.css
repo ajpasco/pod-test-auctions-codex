@@ -1,4 +1,4 @@
-.order-page { max-inline-size: 1440px; }
+.order-page:has(> .order-card) { max-inline-size: 1440px; }
 .order-card, .order-links {
   inline-size: 100%;
   max-inline-size: 472px;
@@ -31,6 +31,6 @@
 .order-success { color: var(--success); font-weight: 650; }
 .order-warning { color: var(--warning); font-weight: 650; }
 @media (max-width: 670px) {
-  .order-page { padding: 24px 16px; }
+  .order-page:has(> .order-card) { padding: 24px 16px; }
   .order-card { padding: 16px; }
 }
