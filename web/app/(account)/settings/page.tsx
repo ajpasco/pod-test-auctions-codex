@@ -11,6 +11,7 @@ import {
 import { webSettings } from "../../../lib/env";
 import { SESSION_COOKIE } from "../../../lib/session";
 import "./settings.css";
+import "./deletion.css";
 
 export default async function SettingsPage() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -29,7 +30,7 @@ export default async function SettingsPage() {
 
   if (data && data[3].state === "pending")
     return (
-      <main className="stack settings">
+      <main className="stack deletion-page">
         <h1>Settings · Deletion pending</h1>
         <PendingDeletion member={data[4].id} initial={data[3]} />
       </main>

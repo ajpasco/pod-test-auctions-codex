@@ -43,27 +43,18 @@
   cursor: inherit;
 }
 
-.settings .deletion { max-inline-size: 46rem; }
-.settings .deletion [role="status"] {
-  background: var(--tint);
-  color: var(--warning);
-  border-radius: 12px;
-  padding: 12px;
-}
 .deletion ul { margin: 0; padding: 0; }
 .deletion li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding-block: 14px;
+  gap: 8px;
+  padding-block: 8px;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.deletion li > div:first-child { flex: 1 1 20rem; }
-.deletion li .actions { max-inline-size: 11rem; }
-.deletion .muted { margin-top: 4px; }
+.deletion li + li { margin-top: 4px; }
 
 .account-removal {
   max-inline-size: 64rem;
