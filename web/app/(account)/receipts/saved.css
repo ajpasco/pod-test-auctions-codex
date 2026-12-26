@@ -1,3 +1,8 @@
+main:has(> .saved-receipts) { max-inline-size: 1440px; }
+@media (max-width: 670px) {
+  main:has(> .saved-receipts) { padding: 24px 16px; }
+}
+
 .saved-receipts {
   width: 100%;
   max-width: 472px;
@@ -6,6 +11,7 @@
 }
 
 .saved-receipts ul { margin: 0; padding: 0; }
+.saved-receipts li + li { margin-top: 4px; }
 
 .saved-receipts li {
   display: flex;

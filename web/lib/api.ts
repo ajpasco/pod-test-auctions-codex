@@ -88,7 +88,7 @@ async function request<T>(path: string, method: string, options: RequestOptions,
   }
 }
 
-export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
+export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "extended": boolean; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AdminListing = { "auction_id": string; "bid_count": number; "id": string; "lot_number": number; "status": string; "title": string; };
@@ -136,7 +136,7 @@ export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_e
 export type Review = { "error": string | null; "submission": BidSubmission | null; "terms": Terms; };
 export type ReviewRequest = { "amount": string; "displayed_minimum_cents": number; };
 export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
-export type SavedReceipt = { "auction_id": string; "code": string; "sequence": number; "title": string; };
+export type SavedReceipt = { "auction_id": string; "code": string; "is_increase": boolean; "sequence": number; "title": string; };
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };

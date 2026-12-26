@@ -9,6 +9,9 @@ import { formatCount } from "../../lib/format";
 import { followLot, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime, Timing } from "../catalog/gallery";
 
+const malformedMessage = "Enter a receipt code such as 19-539e8ce3500c.";
+const unknownMessage = "No matching receipt. Check the code and try again.";
+
 function SaveLog({ id, live }: { id: string; live: boolean }) {
   const { state, run } = useActionState<void>();
   async function save(signal: AbortSignal) {
@@ -34,7 +37,7 @@ function SaveLog({ id, live }: { id: string; live: boolean }) {
 function useReceiptView(record: AcceptedReceipt | undefined, apiHost: string) {
   const start = useMemo<LiveView | undefined>(() => record && ({
     lot: record.lot, terms: null, pending: resultPending(record.lot),
-    extended: false, reconnecting: false,
+    extended: record.extended, reconnecting: false,
   }), [record]);
   const [update, setUpdate] = useState<{ start: LiveView; view: LiveView }>();
   useEffect(() => {
@@ -90,7 +93,12 @@ function Match({ record, view, focusResult }: {
           {cancelled ? (
             <><dt>Bid maximums and salts</dt><dd>Permanently sealed</dd></>
           ) : live && !pending ? (
-            <><dt>Time left</dt><dd><Timing lot={lot} /></dd></>
+            <>
+              {view.extended && <>
+                <dt>Extended deadline</dt><dd><LocalTime instant={lot.ends_at} /></dd>
+              </>}
+              <dt>Time left</dt><dd><Timing lot={lot} /></dd>
+            </>
           ) : (
             <><dt>Status</dt><dd>{pending ? "Bidding ended. Result pending." :
               lot.status[0].toUpperCase() + lot.status.slice(1)}</dd></>
@@ -120,6 +128,8 @@ export function ReceiptLookup({ initial, apiHost }: { initial?: string; apiHost:
   const form = useRef<HTMLFormElement>(null);
   const pending = state.phase === "pending";
   const error = !edited && state.phase === "failed" ? state.message : null;
+  const malformed = error === malformedMessage;
+  const unknown = error === unknownMessage;
   useEffect(() => {
     if (initial !== undefined) form.current?.requestSubmit();
   }, [initial]);
@@ -128,7 +138,7 @@ export function ReceiptLookup({ initial, apiHost }: { initial?: string; apiHost:
     setEdited(false);
     void run(async signal => {
       if (!/^[0-9]{1,20}-[a-fA-F0-9]{12}$/.test(code)) {
-        throw new ApiError(422, { detail: "Enter a receipt code such as 19-539e8ce3500c." });
+        throw new ApiError(422, { detail: malformedMessage });
       }
       return checkReceipt(code, { signal });
     });
@@ -153,26 +163,27 @@ export function ReceiptLookup({ initial, apiHost }: { initial?: string; apiHost:
   }, [cancelled, initial]);
   const lookup = (
     <>
-      <h1>Check a receipt</h1>
+      <h1>{malformed ? "Verification · Malformed code" : unknown ? "Receipt code not found" : "Check a receipt"}</h1>
       <form className="receipt surface stack" ref={form} noValidate onSubmit={event => {
         event.preventDefault();
         setFocusResult(event.currentTarget.contains(document.activeElement));
         check();
       }}>
-        <label>
-          Receipt code
-          <small className="muted">Required · sequence, hyphen and 12 hexadecimal characters · up to 33 characters</small>
-          <input value={code} autoFocus={edited} required readOnly={pending} placeholder="19-539e8ce3500c"
+        <div className={malformed ? "stack" : "receipt-field"}>
+          <div className="receipt-label">
+            <label htmlFor="receipt-code">Receipt code</label>
+            <small id="receipt-hint" className="muted">{unknown ? "Required · max 33 characters" :
+              "Required · sequence, hyphen and 12 hexadecimal characters · up to 33 characters"}</small>
+          </div>
+          <input id="receipt-code" value={code} autoFocus={edited} required readOnly={pending} placeholder="19-539e8ce3500c"
             autoCapitalize="none" spellCheck={false}
-            aria-invalid={!!error} aria-describedby={error ? "receipt-error" : undefined}
+            aria-invalid={!!error} aria-describedby={error ? "receipt-hint receipt-error" : "receipt-hint"}
             onChange={event => { setCode(event.target.value); setEdited(true); }} />
-        </label>
-        {error && <p id="receipt-error" className="error" role="alert">{error}</p>}
-        <div className="actions">
-          <button className="action primary" disabled={pending}>
-            {pending ? "Checking…" : "Check receipt"}
-          </button>
+          {error && <p id="receipt-error" className="error" role="alert">{error}</p>}
         </div>
+        <button className={unknown ? "action" : "action primary"} disabled={pending}>
+          {pending ? "Checking…" : unknown ? "Try again" : "Check receipt"}
+        </button>
       </form>
     </>
   );

@@ -7,8 +7,11 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from starlette.concurrency import run_in_threadpool
 
+from app.accounts.login import password_hash
 from app.accounts.sessions import issue_session, token_hash
 from app.auctions.bidding import place
 from app.auctions.clock import db_now
@@ -16,16 +19,31 @@ from app.auctions.lifecycle import transition
 from app.db.engine import create_database
 from app.db.features import auctions, listings, users
 from app.dependencies import csrf_token
+from app.fixtures.login import PASSPHRASE
 from app.routers.contracts import BidSubmission
 from app.settings import Settings
 
 
-async def seed(
-    settings: Settings, database: AsyncEngine, *, porsche: bool = True
-) -> UUID:
+async def seed(settings: Settings, database: AsyncEngine, action: str) -> UUID:
     settings.require_local()
+    porsche = action in {"porsche", "receipt"}
     key = uuid4()
     async with AsyncSession(database) as session:
+        opening_bidder = "watcher@lotline.test"
+        if action == "receipt":
+            opening_bidder = "receipt-runner@lotline.test"
+            hashed = await run_in_threadpool(password_hash.hash, PASSPHRASE)
+            for email in (opening_bidder, "receipt-member@lotline.test"):
+                await session.execute(
+                    insert(users)
+                    .values(
+                        id=uuid4(),
+                        email=email,
+                        password_hash=hashed,
+                        confirmed_at=func.now(),
+                    )
+                    .on_conflict_do_nothing()
+                )
         now = await db_now(session)
         await session.execute(
             listings.insert().values(
@@ -56,7 +74,7 @@ async def seed(
         if porsche:
             bidder = (
                 await session.execute(
-                    select(users.c.id).where(users.c.email == "watcher@lotline.test")
+                    select(users.c.id).where(users.c.email == opening_bidder)
                 )
             ).scalar_one()
             await place(
@@ -98,8 +116,8 @@ async def run(action: str, key: UUID | None) -> None:
     settings.require_local()
     database = create_database(settings)
     try:
-        if action in {"porsche", "empty", "load"}:
-            lot = await seed(settings, database, porsche=action == "porsche")
+        if action in {"porsche", "receipt", "empty", "load"}:
+            lot = await seed(settings, database, action)
             if action == "load":
                 print(json.dumps([str(lot), *await load_accounts(settings, database)]))
             else:
@@ -130,7 +148,8 @@ async def run(action: str, key: UUID | None) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "action", choices=["porsche", "empty", "load", "cutoff", "sold", "unsold"]
+        "action",
+        choices=["porsche", "receipt", "empty", "load", "cutoff", "sold", "unsold"],
     )
     parser.add_argument("key", nargs="?", type=UUID)
     args = parser.parse_args()
