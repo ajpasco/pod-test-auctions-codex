@@ -300,7 +300,10 @@ for (const width of [390, 1280]) {
     test(`review and copy the ${position} Porsche receipt at ${width}px`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      await login(page, "catalog-confirmed");
+      // Closing fixtures place real bids as catalog-confirmed in parallel.
+      // Give this walkthrough a confirmed member with a separate bid quota.
+      execFileSync(".venv/bin/python", ["-m", "app.fixtures.login"], { cwd: "../api" });
+      await login(page, "login-reader");
       const id = fixture("porsche");
       await page.goto("/lots/" + id);
       const amount = leading ? "131000" : "128975";
@@ -316,7 +319,9 @@ for (const width of [390, 1280]) {
       await inset(review.getByText(/We keep your maximum sealed/));
       const response = page.waitForResponse("**/auctions/" + id + "/bids");
       await review.getByRole("button", { name: "Confirm bid" }).press("Enter");
-      const bid = await (await response).json();
+      const placed = await response;
+      expect(placed.status()).toBe(200);
+      const bid = await placed.json();
       expect(bid.receipt_code).toMatch(/^48-[a-f0-9]{12}$/);
       const card = await stateCard(page, "Bid accepted · " + position, width);
       await expect(card).toContainText("1989 Porsche 911 Turbo");
