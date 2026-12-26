@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, rateParty, type RatingTarget } from "../../lib/api";
 import { sessionDenied } from "../../lib/live";
 
@@ -29,6 +29,15 @@ export function RatingForm({ orderId, target, party, csrf, onBack }: {
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+
+  const commentInput = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    // Each rejection supplies new fields, even when the warning text is unchanged.
+    if (fields.comment === privateWarning && document.activeElement === document.body) {
+      commentInput.current?.focus();
+    }
+  }, [fields]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,7 +106,7 @@ export function RatingForm({ orderId, target, party, csrf, onBack }: {
             <small className="muted">
               {correcting ? "Optional · up to 500 characters" : "Optional · plain text · max 500 characters"}
             </small>
-            <textarea rows={3} value={comment} disabled={busy} onChange={e => {
+            <textarea ref={commentInput} rows={3} value={comment} disabled={busy} onChange={e => {
                 setComment(e.target.value);
                 setFields({ ...fields, comment: "" });
               }}
