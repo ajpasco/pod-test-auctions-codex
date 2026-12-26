@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { useActionState } from "../lib/action-state";
 import { ApiError, getSessionCsrf, unwatchLot, watchLot, type CatalogLot } from "../lib/api";
 
-export function WatchToggle({ lot, compact = false }: { lot: CatalogLot; compact?: boolean }) {
+type WatchToggleProps = { lot: CatalogLot; compact?: boolean; hidden?: boolean };
+
+export function WatchToggle({ lot, compact = false, hidden = false }: WatchToggleProps) {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
   const { state, run } = useActionState<void>();
+  if (hidden) return null;
   const pending = refreshing || state.phase === "pending";
   const label = lot.watching ? "Unwatch" : "Watch";
 

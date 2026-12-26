@@ -23,24 +23,28 @@ export default async function WatchlistPage() {
       {!lots ? (
         <p role="alert">That didn’t go through. Try again.</p>
       ) : lots.length ? (
-        lots.map((lot) => (
-          <article key={lot.id} className="surface saved-lot">
-            <Link href={"/lots/" + lot.id} aria-label={"View " + lot.title}>
+        lots.map((lot) => {
+          const price = lot.status === "scheduled"
+            ? "Start " + formatUsd(lot.start_price_cents)
+            : formatUsd(lot.current_price_cents);
+          return (
+            <article key={lot.id} className="surface saved-lot">
               <Photo lot={lot} base={publicImageUrl} />
               <strong>{lot.title}</strong>
               <p>
-                {lot.status === "scheduled" ? "Start " : ""}
-                {formatUsd(lot.status === "scheduled" ? lot.start_price_cents : lot.current_price_cents)}
-                {" · "}
+                {price} ·{" "}
                 {lot.status === "cancelled" ? "Cancelled" : <Timing lot={lot} />}
                 {" · "}
                 {formatCount(lot.bid_count)} bids
               </p>
-              <span className="action">View {lot.title}</span>
-            </Link>
-            <WatchToggle lot={lot} compact />
-          </article>
-        ))
+              <Link className="action" href={"/lots/" + lot.id}>
+                View {lot.title}
+                <span className="link-details"> · {lot.status} · {price}</span>
+              </Link>
+              <WatchToggle lot={lot} compact />
+            </article>
+          );
+        })
       ) : (
         <section className="surface stack">
           <p>No saved lots yet. Use a heart on a lot to save it here.</p>

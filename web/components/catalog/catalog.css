@@ -190,7 +190,7 @@ body:has(.catalog) > nav::before {
 }
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
   padding-bottom: 8px;
@@ -198,6 +198,20 @@ body:has(.catalog) > nav::before {
 #range,
 .filters .actions {
   grid-column: 1/-1;
+}
+@media (min-width: 1010px) {
+  .filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #range {
+    grid-row: 2;
+    grid-column: 3 / 5;
+  }
+}
+@media (max-width: 323px) {
+  .filters {
+    grid-template-columns: 100%;
+  }
 }
 .detail form.bid-entry {
   display: grid;
@@ -241,6 +255,10 @@ body:has(.catalog) > nav::before {
   font-size: clamp(32px, 4vw, 58px);
   line-height: 1.25;
   letter-spacing: -.02em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .copy p {
   font-size: 20px;
@@ -461,21 +479,18 @@ body:has(.catalog) > nav::before {
   width: 100%;
   max-width: 472px;
   margin-inline: auto;
-}
-.saved-lot a {
   display: grid;
   gap: 8px;
-  color: inherit;
   font-size: 16px;
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
-.saved-lot a:focus-visible .action {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-.saved-lot a:hover .action {
-  background: var(--tint);
+.saved-lot .link-details {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .saved-lot .action {
   text-align: center;

@@ -89,7 +89,7 @@ export function Featured({ lots, back, base }: GalleryProps) {
     <section aria-label="Featured" className="hero">
       <Photo lot={current} base={base} />
       <div className="copy" aria-live="polite">
-        <h2>{current.title}</h2>
+        <h2 title={current.title}>{current.title}</h2>
         <p>
           {formatUsd(current.current_price_cents)} · <Timing lot={current} />
         </p>
@@ -97,7 +97,10 @@ export function Featured({ lots, back, base }: GalleryProps) {
           <Link className="action primary" href={lotHref(current, back)}>
             View auction
           </Link>
-          <WatchToggle key={current.id} lot={current} compact />
+          {/* Keep each lot's pending action and retry available when cycling back. */}
+          {lots.slice(0, count).map((lot) => (
+            <WatchToggle key={lot.id} lot={lot} compact hidden={lot.id !== current.id} />
+          ))}
         </div>
       </div>
       {count > 1 && (

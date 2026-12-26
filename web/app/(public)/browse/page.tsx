@@ -48,10 +48,11 @@ export default async function BrowsePage({
     !filters.maximum;
   const url = (n: number) => "/browse?" + new URLSearchParams({ ...filters, page: String(n) });
   const invalid = result?.price_error || result?.query_error;
+  const viewerKey = viewer.state === "member" ? viewer.member.id : viewer.state;
   return (
     <main className="catalog stack">
       {featured && result && (
-        <Featured lots={result.lots} back={url(page)} base={publicImageUrl} />
+        <Featured key={viewerKey} lots={result.lots} back={url(page)} base={publicImageUrl} />
       )}
       <header className="actions">
         <h1>Browse</h1>
@@ -93,26 +94,28 @@ export default async function BrowsePage({
             ))}
           </select>
         </label>
-        <label>
-          Minimum price
-          <input
-            name="minimum"
-            aria-invalid={!!result?.price_error}
-            inputMode="decimal"
-            defaultValue={filters.minimum}
-            aria-describedby="range"
-          />
-        </label>
-        <label>
-          Maximum price
-          <input
-            name="maximum"
-            aria-invalid={!!result?.price_error}
-            inputMode="decimal"
-            defaultValue={filters.maximum}
-            aria-describedby="range"
-          />
-        </label>
+        {(["minimum", "maximum"] as const).map((bound) => (
+          <label key={bound}>
+            <span id={bound + "-label"}>{bound === "minimum" ? "Minimum" : "Maximum"} price</span>
+            <small id={bound + "-hint"}>Optional · nonnegative USD · up to two decimal places</small>
+            <input
+              name={bound}
+              aria-labelledby={bound + "-label"}
+              aria-describedby={bound + "-hint range"}
+              aria-invalid={!!result?.price_error}
+              inputMode="decimal"
+              defaultValue={filters[bound]}
+            />
+          </label>
+        ))}
+        <small id="range">
+          If both are entered, minimum must not exceed maximum.
+          {result?.price_error && (
+            <span className="error" role="alert">
+              {result.price_error}
+            </span>
+          )}
+        </small>
         <label>
           Status
           <select name="status" defaultValue={filters.status}>
@@ -133,15 +136,6 @@ export default async function BrowsePage({
             ))}
           </select>
         </label>
-        <small id="range">
-          Both USD bounds are optional and nonnegative, with up to two decimal places. If both are entered,
-          minimum must not exceed maximum.
-          {result?.price_error && (
-            <span className="error" role="alert">
-              {result.price_error}
-            </span>
-          )}
-        </small>
       </SearchForm>
       {!result ? (
         <p role="alert">That didn’t go through. Try again.</p>
@@ -149,7 +143,7 @@ export default async function BrowsePage({
         !invalid && (
           <>
             {!result.lots.length && <p>No auctions match. Try fewer words or another category.</p>}
-            <Gallery lots={result.lots} back={url(page)} base={publicImageUrl} />
+            <Gallery key={viewerKey} lots={result.lots} back={url(page)} base={publicImageUrl} />
             <div className="actions">
               {page > 1 && (
                 <Link className="action" href={url(page - 1)}>
