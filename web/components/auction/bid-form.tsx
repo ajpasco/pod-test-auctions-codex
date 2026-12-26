@@ -47,6 +47,7 @@ export function BidForm({
   extended,
   samplePorsche,
   renderDetail,
+  renderStep,
   onLate,
   remember,
   sessionChanged,
@@ -60,6 +61,7 @@ export function BidForm({
   extended: boolean;
   samplePorsche: boolean;
   renderDetail: (content: ReactNode) => ReactNode;
+  renderStep: (content: ReactNode) => ReactNode;
   onLate: () => void;
 }) {
   const local = useSyncExternalStore(
@@ -173,7 +175,7 @@ export function BidForm({
     }
   }
   if (accepted && !initial.deletion_pending) {
-    return (
+    return renderStep(
       <BidAccepted
         title={lot.title}
         bid={accepted}
@@ -199,7 +201,7 @@ export function BidForm({
             {error}
           </p>
         )}
-      </BidAccepted>
+      </BidAccepted>,
     );
   }
   if (
@@ -209,7 +211,7 @@ export function BidForm({
     !initial.unavailable &&
     !initial.deletion_pending
   ) {
-    return (
+    return renderStep(
       <BidReview
         body={body.submission}
         csrf={body.csrf}
@@ -228,7 +230,7 @@ export function BidForm({
           if (message) void refresh("correct", message);
           else requestAnimationFrame(() => amountInput.current?.focus());
         }}
-      />
+      />,
     );
   }
   return renderDetail(

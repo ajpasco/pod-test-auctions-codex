@@ -13,8 +13,10 @@ export function BidPanel({
   return (
     <section className="bid-panel stack" aria-labelledby={headingId}>
       <h2 id={headingId}>{heading}</h2>
-      <div className="surface stack">{children}</div>
-      {footer && <div className="bid-footer stack">{footer}</div>}
+      <div className="bid-body stack">
+        <div className="surface stack">{children}</div>
+        {footer && <div className="bid-footer stack">{footer}</div>}
+      </div>
     </section>
   );
 }

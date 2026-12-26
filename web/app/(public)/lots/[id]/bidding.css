@@ -133,20 +133,30 @@
   font-size: 1rem;
 }
 
-.unsold .bid-panel .surface {
+.lot-status .bid-panel .surface {
   grid-area: auto;
   gap: 16px;
 }
 @media (min-width: 701px) {
-  .unsold .bid-panel {
+  .lot-status .bid-panel {
     grid-column: 2;
     grid-row: 2 / 4;
     padding: 0;
   }
 }
 @media (min-width: 1100px) {
-  .detail.unsold {
+  .detail.lot-status {
     grid-template-columns: minmax(0, 1fr) 472px minmax(0, 1fr);
   }
-  .unsold .bid-panel { grid-row: 2; }
+  .lot-status .bid-panel {
+    display: contents;
+  }
+  .lot-status .bid-panel > h2 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .lot-status .bid-body {
+    grid-column: 2;
+    grid-row: 3;
+  }
 }
