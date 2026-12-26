@@ -91,3 +91,62 @@ for (const width of [390, 1280]) {
     await expect(main.getByText("See standalone result")).toBeVisible();
   });
 }
+
+for (const width of [390, 1280]) {
+  async function heading(page: Page, text: string) {
+    const title = page.locator("main h1");
+    await expect(title).toHaveText(text);
+    expect((await title.boundingBox())?.x).toBeCloseTo(width === 390 ? 16 : 69, 0);
+    await expect(page.locator("main .surface")).toHaveCSS("width", width === 390 ? "358px" : "472px");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  test("cancelled receipt has one action and sealed history at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [id, code] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.goto("/verify/receipt?code=" + code);
+    await heading(page, "Receipt located · Cancelled auction");
+    const main = page.locator("main");
+    await expect(main.locator("h2")).toHaveText("1989 Porsche 911 Turbo");
+    await expect(main).toContainText("Fingerprint matches · Auction cancelled");
+    await expect(main.locator("code")).toHaveText(code);
+    await expect(main.locator("dl")).toContainText(/Bid maximums and salts\s*Permanently sealed/);
+    await expect(main.locator("button, input, a")).toHaveCount(1);
+    await main.getByRole("link", { name: "View cancellation checks" }).press("Enter");
+    await expect(page).toHaveURL("/verify/lots/" + id);
+    await heading(page, "Cancelled auction");
+    await expect(main.locator("dl").first()).toContainText(/Bid maximums and salts\s*Permanently sealed/);
+    const checks = main.getByRole("list", { name: "Local checks" });
+    await expect(checks.getByText("Not applicable", { exact: true }).filter({ visible: true })).toHaveCount(2);
+    await expect(checks).toContainText(/Winner and settlement price/);
+    const history = main.locator("summary").filter({ hasText: "Public event history" });
+    await history.press("Enter");
+    const events = main.getByRole("list", { name: "Event history" });
+    await expect(events).toBeVisible();
+    await expect(events).toContainText("Bid 1 accepted · Bidder");
+    await expect(events.getByText("Sealed", { exact: true })).toHaveCount(2);
+    await expect(main).not.toContainText(/Private decision|129,000|131,000|@lotline.test/);
+    await history.press("Space");
+    await expect(events).not.toBeVisible();
+  });
+
+  test("failed cancellation groups browser results and separates standalone checks at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/verify/lots/cancellation-example?failed=1");
+    await heading(page, "Cancellation verification failed");
+    const main = page.locator("main");
+    const checks = main.getByRole("list", { name: "Local checks" });
+    await expect(checks).toContainText("Reveals, winner and price");
+    await expect(checks.getByText("Not applicable", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await main.getByText("See standalone result").press("Enter");
+    await heading(page, "Standalone verifier · Failed cancellation");
+    for (const label of ["Reveals match seals", "Winner replay", "Price replay"]) {
+      await expect(checks.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(checks.getByText("Not applicable", { exact: true }).filter({ visible: true })).toHaveCount(3);
+    await main.getByText("Back to browser checks").press("Enter");
+    await heading(page, "Cancellation verification failed");
+  });
+}
