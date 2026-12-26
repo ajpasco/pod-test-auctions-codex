@@ -197,7 +197,7 @@ body:has(.tracking-history) > nav { order: 0; }
   inline-size: min(970px, calc(100% - 32px));
   max-height: 90vh;
 }
-.photo-preview button { margin-top: 8px; }
+.photo-preview button { width: 100%; margin-top: 8px; }
 .detail .photo-preview .art {
   width: min(100%, 68vh * 4 / 3);
   margin-inline: auto;
@@ -211,6 +211,7 @@ body:has(.tracking-history) > nav { order: 0; }
 }
 .bid-history .action { margin-top: 8px; }
 @media (max-width: 700px) {
+  .photo-preview { padding: 18px; }
   .zoom-photo {
     position: absolute;
     inset: 8px 8px auto auto;

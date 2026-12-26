@@ -51,7 +51,7 @@ export function ZoomPhoto({ children, title }: { children: ReactNode; title: str
   );
 }
 
-function SealedRows({ id, count, compact }: { id: string; count: number; compact: boolean }) {
+function SealedRows({ id, count }: { id: string; count: number }) {
   const [rows, setRows] = useState<SealedBid[]>();
   const [failed, setFailed] = useState(false);
   const refresh = useRef(() => {});
@@ -103,41 +103,33 @@ function SealedRows({ id, count, compact }: { id: string; count: number; compact
   );
   if (!rows) return error || <p>Loading…</p>;
   // Some anonymous catalog snapshots carry only a count, without bid events.
-  if (!rows.length) return error || (compact ? <p>No public bid records available.</p> : null);
+  if (!rows.length) return error || <p>No public bid records available.</p>;
   return (
     <>
       <ul className="sealed-rows">
-        {rows.slice(0, compact ? 2 : 3).map(bid => (
+        {rows.map(bid => (
           <li key={bid.bid_sequence}>
             <span>
-              {!compact && "Bid " + formatCount(bid.bid_sequence) + " · "}
-              Bidder {formatCount(bid.bidder_number)}
+              Bid {formatCount(bid.bid_sequence)} · Bidder {formatCount(bid.bidder_number)}
             </span>
             <span>Sealed</span>
           </li>
         ))}
       </ul>
-      {!compact && (
-        <Link className="action" href={"/verify/receipt?code=" + rows[0].receipt_code}>
-          Check an earlier live receipt
-        </Link>
-      )}
+      <Link className="action" href={"/verify/receipt?code=" + rows[0].receipt_code}>
+        Check an earlier live receipt
+      </Link>
       {error}
     </>
   );
 }
 
-export function LiveHistory({ id, count, inline, compact }: {
-  id: string; count: number; inline: boolean; compact: boolean;
-}) {
+export function LiveHistory({ id, count }: { id: string; count: number }) {
   const [expanded, setExpanded] = useState(false);
-  if (!count) return null;
-  const rows = <SealedRows key={id} count={count} id={id} compact={compact} />;
-  if (inline) return rows;
   return (
     <details className="bid-history" onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Bid history</summary>
-      {expanded && rows}
+      {expanded && <SealedRows key={id} count={count} id={id} />}
     </details>
   );
 }

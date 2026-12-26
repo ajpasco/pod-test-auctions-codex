@@ -95,9 +95,6 @@ export function LiveStatus({
   const bidding = live && !pending && !late;
   const result = "/verify/lots/" + lot.id;
   const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
-  const inlineHistory = lot.category === "Cameras";
-  const compactHistory = lot.category === "Cars";
-  const zoomable = eligible && (compactHistory || !!lot.images?.length);
   const navigation = (
     <header className="actions">
       <WatchToggle lot={initial} />
@@ -226,8 +223,8 @@ export function LiveStatus({
           </BidNotice>
         )}
         {content}
-        {eligible && (zoomable || inlineHistory) && count !== undefined && (
-          <LiveHistory id={lot.id} count={count} inline={inlineHistory} compact={compactHistory} />
+        {eligible && count !== undefined && (
+          <LiveHistory id={lot.id} count={count} />
         )}
       </section>,
     );
@@ -237,7 +234,7 @@ export function LiveStatus({
     return (
       <div className={showPanel ? "detail stack lot-status" : "detail stack"}>
         {navigation}
-        {zoomable ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
+        {eligible ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
         {panel}
         <section className="stack">
           <h2>About this lot</h2>
@@ -258,6 +255,7 @@ export function LiveStatus({
           )}
           {lot.condition && <p>Condition · {lot.condition}</p>}
           {lot.location && <p>Location · {lot.location}</p>}
+          {live && lot.seller_name && <p>Seller · {lot.seller_name}</p>}
           <p>
             Starting price {formatUsd(lot.start_price_cents)} · Starts{" "}
             <LocalTime instant={lot.starts_at} />

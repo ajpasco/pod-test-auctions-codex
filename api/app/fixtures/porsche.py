@@ -47,7 +47,14 @@ async def seed_porsche(
         people = {number: uuid4() for number in range(1, 16)}
         await session.execute(
             users.insert().values(password_hash=hashed, confirmed_at=func.now()),
-            [{"id": uid, "email": f"{uid}@lotline.test"} for uid in people.values()],
+            [
+                {
+                    "id": uid,
+                    "email": f"{uid}@lotline.test",
+                    "display_name": "Mateo Vega" if number == 1 else None,
+                }
+                for number, uid in people.items()
+            ],
         )
         # Keep the synthetic bidding history out of the local mail walkthroughs.
         await session.execute(
