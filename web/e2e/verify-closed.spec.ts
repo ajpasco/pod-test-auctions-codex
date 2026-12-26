@@ -94,7 +94,61 @@ for (const number of [1200,1198]) {
   });
 }
 
+test("STR-39 closed walkthrough names the sold and unsold history controls", () => {
+  const steps = readFileSync("../README.md", "utf8").split("### Verify a closed result")[1].split("\n\n")[1];
+  expect(steps).toMatch(/sold lots[^.]*Inspect bid log/i);
+  expect(steps).toMatch(/unsold chair[^.]*Inspect local event history/i);
+});
+
 for (const width of [390, 1280]) {
+  test("STR-39 pending sale download spans the history box at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/verify/lots/" + lot(1197));
+    const main = page.locator("main");
+    await expect(main.getByRole("status")).toContainText(/pending publication/i);
+    await expect(main.getByRole("list", { name: "Local checks" }).getByText("Pass")).toHaveCount(6);
+    const history = (await main.locator("details").boundingBox())!;
+    const save = main.getByRole("link", { name: "Download JSON" });
+    const box = (await save.boundingBox())!;
+    expect(box).toMatchObject({ x: history.x, width: width === 390 ? 324 : 920, y: history.y + history.height + 16 });
+    expect(box.width).toBe(history.width);
+    for (const label of ["Standalone verifier", "Inspect bid log", "View lot"]) {
+      const action = (await main.getByText(label, { exact: true }).boundingBox())!;
+      expect(action.y).toBeGreaterThanOrEqual(box.y + box.height + 8);
+    }
+    await main.getByRole("button", { name: "Inspect bid log" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(save).toBeFocused();
+    await expect(save).toHaveCSS("outline-style", "solid");
+    const saving = page.waitForEvent("download");
+    await page.keyboard.press("Enter");
+    expect((await saving).suggestedFilename()).toBe("lotline-" + lot(1197) + ".json");
+  });
+
+  test("STR-39 failed close integrity omits only the summary time at " + width, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const id = lot(1197);
+    const log: PublicEvidence = await (await request.get("/api/auctions/" + id + "/log")).json();
+    const close = log.entries.find(event => event.kind === "closed")!;
+    close.previous_fingerprint = "0".repeat(64);
+    await page.route("**/api/verify/lots/" + id, route => route.fulfill({ json: log }));
+    await page.goto("/verify/lots/" + id);
+    const main = page.locator("main");
+    await expect(main.getByRole("alert")).toHaveText("Check failed");
+    const checks = main.getByRole("list", { name: "Local checks" });
+    await expect(checks.getByText("Fail · event " + close.sequence)).toBeVisible();
+    await expect(checks.getByText("Pass", { exact: true })).toHaveCount(5);
+    await expect(main.getByText(/Sold · Lot/)).toBeVisible();
+    await expect(main.getByText("$129,025.00", { exact: true })).toBeVisible();
+    const summary = main.locator("p").filter({ hasText: "Winner · Bidder 16" });
+    await expect(summary).toHaveText("Winner · Bidder 16");
+    await expect(summary.locator("time")).toHaveCount(0);
+    const result = await compare(page, log, true);
+    expect(result.checks.integrity.status).toBe("Fail");
+    await main.getByRole("button", { name: "Inspect bid log" }).press("Enter");
+    await expect(main.getByRole("list", { name: "Event history" })).toContainText("Sold to Bidder 16");
+  });
+
   test("STR-39 sold summary uses the recorded close and separates evidence actions at " + width, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 844 });
     const id = lot(1197);
@@ -136,6 +190,7 @@ for (const width of [390, 1280]) {
     await expect(checks).toContainText(/Unsold.*Pass/);
     await expect(checks).toContainText(/Not applicable · No sale/);
     await expect(checks).toContainText("Pass · 0 bids");
+    await expect(main.locator(".actions a[download]")).toHaveText("Download JSON");
     await main.locator("summary").filter({ hasText: "Inspect local event history" }).press("Enter");
     await expect(main.getByRole("list", { name: "Event history" })).toContainText("Closed without bids");
     await expect(main.getByRole("link", { name: "Download JSON" })).toBeVisible();
@@ -161,6 +216,8 @@ for (const width of [390, 1280]) {
           await expect(main.locator(".surface")).toHaveCSS("width", width === 390 ? "358px" : "472px");
           await expect(main.getByRole("alert")).toContainText("Check failed");
           await expect(checks).toContainText("Fail · bid " + bid);
+          await expect(main.locator(".actions").filter({ hasText: "Inspect failing log" }).locator("a[download]"))
+            .toHaveText("Download JSON");
           if (number === 1200) {
             await expect(checks).toContainText("Bidder 3 instead of Bidder 1");
             await expect(checks).toContainText("$795.00 instead of $775.00");

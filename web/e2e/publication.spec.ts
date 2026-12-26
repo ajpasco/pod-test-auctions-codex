@@ -143,6 +143,9 @@ for (const cancelled of [false, true]) {
       const main = page.locator("main");
       const copy = main.getByRole("link", { name: "View published copy" });
       await expect(copy).toBeVisible();
+      const row = main.locator(".actions").filter({ hasText: "View published copy" });
+      await expect(row.locator("a[download]")).toHaveText("Download JSON");
+      expect((await row.locator("a[download]").boundingBox())!.width).toBeLessThan((await row.boundingBox())!.width);
       await copy.focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/verify/lots/" + id + "/published/"));
