@@ -5,10 +5,12 @@ import { useState, type FormEvent } from "react";
 import { ApiError, rateParty, type RatingTarget } from "../../lib/api";
 import { sessionDenied } from "../../lib/live";
 
+const privateWarning = "Remove bidder names, receipt codes and details that identify a bidder in an auction.";
+
 export function RatingConfirmation({ target }: { target: RatingTarget }) {
   return (
     <div className="stack">
-      <strong role="status" style={{ color: "var(--success)" }}>Your rating was submitted.</strong>
+      <strong role="status" className="order-success">Your rating was submitted.</strong>
       <Link className="action" href={"/profiles/" + target.id}>View public profile</Link>
     </div>
   );
@@ -55,52 +57,65 @@ export function RatingForm({ orderId, target, party, csrf, onBack }: {
 
   if (submitted) return (
     <>
-      <h1>Rating received</h1>
-      <section className="surface stack">
+      <h1 className="rating-heading">Rating received</h1>
+      <section className="surface stack rating-card">
         <RatingConfirmation target={target} />
-        <a className="action" href={"/orders/" + orderId}>Back to order</a>
       </section>
+      <div className="actions order-links">
+        <a className="action" href={"/orders/" + orderId}>Back to order</a>
+      </div>
     </>
   );
 
+  const privateComment = fields.comment === privateWarning;
+  const correcting = fields.stars || fields.comment;
+  const heading = privateComment ? "Rating · Identifying comment"
+    : correcting ? "Rating validation" : `Rate the ${party}`;
   return (
     <>
-      <h1>Rate the {party}</h1>
-      <form className="surface stack" noValidate onSubmit={submit}
+      <h1 className="rating-heading">{heading}</h1>
+      <form className="stack rating-form" noValidate onSubmit={submit}
         onKeyDown={e => { if (e.key === "Escape" && !busy) onBack(); }}>
-        <label>
-          Stars
-          <small className="muted">Required · choose 1–5</small>
-          <select autoFocus required value={stars} disabled={busy} onChange={e => {
-              setStars(e.target.value);
-              setFields({ ...fields, stars: "" });
-            }}
-            aria-invalid={!!fields.stars} aria-describedby={fields.stars ? "stars-error" : undefined}>
-            <option value="">Choose a rating</option>
-            {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} {n === 1 ? "star" : "stars"}</option>)}
-          </select>
-        </label>
-        {fields.stars && <p id="stars-error" className="error" role="alert">{fields.stars}</p>}
-        <label style={{ overflowWrap: "anywhere" }}>
-          Comment for {target.display_name}
-          <small className="muted">Optional · plain text · max 500 characters</small>
-          <textarea rows={3} value={comment} disabled={busy} onChange={e => {
-              setComment(e.target.value);
-              setFields({ ...fields, comment: "" });
-            }}
-            style={{ resize: "vertical" }} aria-invalid={!!fields.comment}
-            aria-describedby={fields.comment ? "comment-error" : undefined} />
-        </label>
-        {fields.comment && <p id="comment-error" className="error" role="alert">{fields.comment}</p>}
-        <p className="muted">Ratings are public and permanent.</p>
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="actions">
-          <button className="action primary" style={{ flexGrow: 1 }} disabled={busy}>
-            {busy ? "Submitting…" : "Submit rating"}
-          </button>
-          {fields.comment && <button className="action" value="stars" disabled={busy}>Submit stars only</button>}
+        <div className="surface stack rating-card">
+          <label>
+            Stars
+            <small className="muted">{correcting ? "Required · 1–5" : "Required · choose 1–5"}</small>
+            <select autoFocus required value={stars} disabled={busy} onChange={e => {
+                setStars(e.target.value);
+                setFields({ ...fields, stars: "" });
+              }}
+              aria-invalid={!!fields.stars} aria-describedby={fields.stars ? "stars-error" : undefined}>
+              <option value="">Choose a rating</option>
+              {[5, 4, 3, 2, 1].map(n => (
+                <option key={n} value={n}>{correcting ? n : `${n} ${n === 1 ? "star" : "stars"}`}</option>
+              ))}
+            </select>
+          </label>
+          {fields.stars && <p id="stars-error" className="error" role="alert">{fields.stars}</p>}
+          <label>
+            {correcting ? "Comment" : `Comment for ${target.display_name}`}
+            <small className="muted">
+              {correcting ? "Optional · up to 500 characters" : "Optional · plain text · max 500 characters"}
+            </small>
+            <textarea rows={3} value={comment} disabled={busy} onChange={e => {
+                setComment(e.target.value);
+                setFields({ ...fields, comment: "" });
+              }}
+              aria-invalid={!!fields.comment} aria-describedby={fields.comment ? "comment-error" : undefined} />
+          </label>
+          {fields.comment && <p id="comment-error" className="error" role="alert">{fields.comment}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="actions">
+            <button className="action primary" disabled={busy}>
+              {busy ? "Submitting…" : "Submit rating"}
+            </button>
+            {fields.comment && <button className="action" value="stars" disabled={busy}>Submit stars only</button>}
+          </div>
         </div>
-        <button className="action" type="button" disabled={busy} onClick={onBack}>Back to order</button>
+        <div className="actions order-links">
+          <p className="muted">Ratings are public and permanent.</p>
+          <button className="action" type="button" disabled={busy} onClick={onBack}>Back to order</button>
+        </div>
       </form>
     </>
   );
