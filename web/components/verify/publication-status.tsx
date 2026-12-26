@@ -3,18 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { getPublication, type Publication, type PublicEvidence } from "../../lib/api";
 
-export function IndependentCopy({ id }: { id: string }) {
+export function useIndependentCopy(id: string | undefined, cancelled: boolean) {
   const [copy, setCopy] = useState<Publication>();
   useEffect(() => {
+    if (!id) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
-    async function check() {
+    const check = async () => {
       const result = await getPublication(id, { signal: controller.signal })
         .catch(() => ({ status: "unavailable", url: null }));
       if (controller.signal.aborted) return;
       setCopy(result);
       if (result.status === "pending") timer = setTimeout(check, 5000);
-    }
+    };
     void check();
     return () => {
       controller.abort();
@@ -25,14 +26,18 @@ export function IndependentCopy({ id }: { id: string }) {
   const url = copy?.url;
   const published = copy?.status === "published" && url &&
     (url.startsWith("https://github.com/") || url.startsWith("/verify/lots/" + id + "/published/"));
-  return (
+  const link = published && (
+    <a className={cancelled ? "action primary" : "action"} href={url}>View published copy</a>
+  );
+  const notice = id && (
     <div className="publication" role="status">
       {!copy ? "Checking publication…" :
-        published ? <>Independent copy <a className="action" href={url}>View published copy</a></> :
+        published ? <>Independent copy {cancelled ? "· Published" : link}</> :
         <span className="notice">{copy.status === "pending" ?
           "Independent copy pending publication." : "Independent copy · Unavailable. Try again later."}</span>}
     </div>
   );
+  return { notice, action: cancelled && link };
 }
 
 export function PublishedDownload({ log }: { log: PublicEvidence }) {

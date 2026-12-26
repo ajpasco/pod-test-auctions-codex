@@ -308,3 +308,55 @@ async def clean_removal_mail(database, sale):
             d.notifications.c.kind == "listing_removed",
         )
         await conn.execute(delete(BaselineMail).where(BaselineMail.id.in_(identifiers)))
+
+
+@pytest.mark.parametrize("title", ["Leica M6 Classic", "Clock & stand <blue>"])
+async def test_delivered_removal_identifies_the_lot(
+    database, sale, create_account, title
+):
+    from html import escape
+
+    key, _, _ = sale
+    _, admin = await create_account(admin=True)
+    buyer, token = await create_account(admin=False)
+    async with database.begin() as conn:
+        await conn.execute(
+            d.listings.update().where(d.listings.c.id == key).values(title=title)
+        )
+    for amount in (19123, 21123):
+        assert (await submit(database, key, token, amount)).is_success
+    reason = "Private review of Bidder 1"
+    assert (await remove(database, admin, key, reason)).status_code == 204
+    assert await delivered(database, key) == {
+        ("listing_removed", buyer): f"/verify/lots/{key}"
+    }
+    async with database.connect() as conn:
+        mail = (
+            await conn.execute(
+                select(BaselineMail).where(
+                    BaselineMail.recipient == f"{buyer}@lotline.test"
+                )
+            )
+        ).one()
+    assert f">{escape(title)} was removed</h1>" in mail.html_body
+    assert f"{title} was removed" in mail.body
+    link = f"{Settings.load().app_host}/verify/lots/{key}"
+    assert (
+        f'href="{link}"' in mail.html_body
+        and ">View cancellation</a>" in mail.html_body
+    )
+    for body in (mail.body, mail.html_body):
+        assert (
+            PUBLIC + ". The cancellation appears in the public auction record." in body
+        )
+        assert link in body
+        for private in (
+            reason,
+            "Bidder",
+            "salt",
+            "maximum",
+            "$191.23",
+            "$211.23",
+            str(buyer),
+        ):
+            assert private not in body

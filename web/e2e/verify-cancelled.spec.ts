@@ -6,7 +6,15 @@ import { test, expect, type Page } from "@playwright/test";
 const recorded = "54188c96a8173c1c3b6fe4966f998212dc98bc42a4d636680a52c2a17478dafa";
 const last = "4" + recorded.slice(1);
 
-async function inspect(page: Page, fingerprint: string, failed: boolean, sample = false) {
+async function inspectHistory(page: Page) {
+  const main = page.locator("main");
+  await main.getByText(/event history/i).click();
+  const history = main.getByRole("list", { name: "Event history" });
+  await expect(history).toContainText(/Bidder.*Sealed/);
+  await expect(history).toContainText("Listing removed by an administrator");
+}
+
+async function inspect(page: Page, fingerprint: string, failed: boolean, sample = false, standalone = false) {
   const main = page.locator("main");
   await expect(main).toContainText(fingerprint);
   await expect(main.getByText(/Check failed/)).toHaveCount(failed ? 1 : 0);
@@ -17,10 +25,7 @@ async function inspect(page: Page, fingerprint: string, failed: boolean, sample 
   for (const label of [/reveal/i, /winner/i, /price/i]) {
     await expect(rows.filter({ hasText: label })).toContainText("Not applicable");
   }
-  await main.getByText(/event history/i).click();
-  const history = main.getByRole("list", { name: "Event history" });
-  await expect(history).toContainText(/Bidder.*Sealed/);
-  await expect(history).toContainText("Listing removed by an administrator");
+  if (!standalone) await inspectHistory(page);
   const saving = page.waitForEvent("download");
   await main.getByRole("link", { name: sample ? /save.*sample/i : /Download JSON/ }).click();
   const download = await saving;
@@ -78,8 +83,13 @@ for (const width of [390, 1280]) {
         await expect(main.getByRole("heading", { name: /standalone verifier/i })).toBeVisible();
       }
       await expect(main).toContainText("Leica M6 Classic");
-      await expect(main).toContainText(/Independent copy.*Unavailable/);
-      const failed = await inspect(page, recorded, true, true);
+      if (standalone) {
+        await expect(main).not.toContainText(/Independent copy|event history/i);
+        await expect(main.locator("details")).toHaveCount(0);
+      } else {
+        await expect(main).toContainText(/Independent copy.*Unavailable/);
+      }
+      const failed = await inspect(page, recorded, true, true, standalone);
       expect(failed.name).toBe("leica-cancellation-failed-sample.json");
       expect(createHash("sha256").update(failed.text).digest("hex"))
         .toBe("164a0b4e626d3bb0eefb6f229d17d7e17d1078e81c1ce26a3086fe1042751cf7");
@@ -89,5 +99,155 @@ for (const width of [390, 1280]) {
     }
     await main.getByText("Back to browser checks").click();
     await expect(main.getByText("See standalone result")).toBeVisible();
+    await expect(main).toContainText(/Independent copy.*Unavailable/);
+    await inspectHistory(page);
+  });
+}
+
+for (const width of [390, 1280]) {
+  async function heading(page: Page, text: string) {
+    const title = page.locator("main h1");
+    await expect(title).toHaveText(text);
+    expect((await title.boundingBox())?.x).toBeCloseTo(width === 390 ? 16 : 69, 0);
+    await expect(page.locator("main .surface")).toHaveCSS("width", width === 390 ? "358px" : "472px");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  test("keyboard receipt submission moves focus to the cancelled result at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [id, code] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.goto("/verify/receipt");
+    const input = page.getByRole("textbox", { name: /Receipt code/ });
+    await input.focus();
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
+    const link = page.getByRole("link", { name: "View cancellation checks" });
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
+    await expect(link).toHaveCSS("outline-style", "solid");
+    await expect(input).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/verify/lots/" + id);
+  });
+
+  test("cancelled receipt has one action and sealed history at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [id, code] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.goto("/verify/receipt?code=" + code);
+    await heading(page, "Receipt located · Cancelled auction");
+    const main = page.locator("main");
+    await expect(main.locator("h2")).toHaveText("1989 Porsche 911 Turbo");
+    await expect(main).toContainText("Fingerprint matches · Auction cancelled");
+    await expect(main.locator("code")).toHaveText(code);
+    await expect(main.locator("dl")).toContainText(/Bid maximums and salts\s*Permanently sealed/);
+    await expect(main.locator("button, input, a")).toHaveCount(1);
+    await main.getByRole("link", { name: "View cancellation checks" }).press("Enter");
+    await expect(page).toHaveURL("/verify/lots/" + id);
+    await heading(page, "Cancelled auction");
+    await expect(main.locator("dl").first()).toContainText(/Bid maximums and salts\s*Permanently sealed/);
+    const checks = main.getByRole("list", { name: "Local checks" });
+    await expect(checks.getByText("Not applicable", { exact: true }).filter({ visible: true })).toHaveCount(2);
+    await expect(checks).toContainText(/Winner and settlement price/);
+    const history = main.locator("summary").filter({ hasText: "Public event history" });
+    await history.press("Enter");
+    const events = main.getByRole("list", { name: "Event history" });
+    await expect(events).toBeVisible();
+    await expect(events).toContainText("Bid 1 accepted · Bidder");
+    await expect(events.getByText("Sealed", { exact: true })).toHaveCount(2);
+    await expect(main).not.toContainText(/Private decision|129,000|131,000|@lotline.test/);
+    await history.press("Space");
+    await expect(events).not.toBeVisible();
+  });
+
+  test("failed cancellation groups browser results and separates standalone checks at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/verify/lots/cancellation-example?failed=1");
+    await heading(page, "Cancellation verification failed");
+    const main = page.locator("main");
+    const checks = main.getByRole("list", { name: "Local checks" });
+    await expect(checks).toContainText("Reveals, winner and price");
+    await expect(checks.getByText("Not applicable", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await main.getByText("See standalone result").press("Enter");
+    await heading(page, "Standalone verifier · Failed cancellation");
+    for (const label of ["Reveals match seals", "Winner replay", "Price replay"]) {
+      await expect(checks.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(checks.getByText("Not applicable", { exact: true }).filter({ visible: true })).toHaveCount(3);
+    await main.getByText("Back to browser checks").press("Enter");
+    await heading(page, "Cancellation verification failed");
+  });
+}
+
+for (const width of [390, 1280]) {
+  test("published cancellation puts its primary copy link after history at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [id] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.goto("/verify/lots/" + id);
+    const copy = page.getByRole("link", { name: "View published copy" });
+    await expect(copy).toBeVisible({ timeout: 15000 });
+    await expect(copy).toHaveClass(/\bprimary\b/);
+    await expect(page.getByRole("status")).toContainText(/Independent copy.*Published/);
+    const history = page.getByRole("button", { name: "Public event history" });
+    await history.press("Enter");
+    const events = page.getByRole("list", { name: "Event history" });
+    await expect(events).toBeVisible();
+    expect((await copy.boundingBox())!.y).toBeGreaterThanOrEqual(await events.evaluate(el => el.getBoundingClientRect().bottom));
+    await page.keyboard.press("Tab");
+    await expect(copy).toBeFocused();
+    await expect(copy).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp("/verify/lots/" + id + "/published/"));
+    await expect(page.locator("main")).toContainText("Published fingerprint");
+  });
+
+  test("Check a receipt reopens manual entry after a cancelled match at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [, code] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.goto("/verify/receipt");
+    const input = page.getByRole("textbox", { name: /Receipt code/ });
+    await input.fill(code);
+    await input.press("Enter");
+    await expect(page.getByRole("link", { name: "View cancellation checks" })).toBeFocused();
+    await page.getByRole("link", { name: "Check a receipt" }).press("Enter");
+    await expect(input).toBeEditable();
+    await expect(input).toBeFocused();
+    await expect(input).toBeInViewport();
+    await expect(input).toHaveCSS("outline-style", "solid");
+    await expect(input).toHaveValue("");
+    await page.keyboard.type("19-539e8ce3500c");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("main")).toContainText("Live receipt located");
+    await expect(page.locator("main code")).toHaveText("19-539e8ce3500c");
+  });
+
+  test("example switches visibly focus the new heading and lead to history at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/verify/lots/cancellation-example");
+    const title = page.locator("main h1");
+    await page.getByRole("button", { name: "Failed check example" }).press("Enter");
+    for (const failed of [true, false]) {
+      await expect(title).toHaveText(failed ? "Cancellation verification failed" : "Cancelled auction");
+      await expect(title).toBeFocused();
+      await expect(title).toBeInViewport();
+      await expect(title).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("Tab");
+      const history = page.locator("summary");
+      await expect(history).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("list", { name: "Event history" })).toBeVisible();
+      if (failed) {
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Passing example" })).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+    }
   });
 }
