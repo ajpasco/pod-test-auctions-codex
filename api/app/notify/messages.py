@@ -17,11 +17,12 @@ from app.notify.outbox import ACCOUNT_TOKENS, account_token, token_hash
 from app.notify.providers import Message
 from app.settings import ConfigurationError, Settings, email
 
+INVITE_TERMS = "This invitation can be used once within seven days."
 ACCOUNT_MESSAGES = {
     "invite": (
         "/join",
         "You’re invited to Lotline",
-        "You’ve been invited to join Lotline. This invitation can be used once within seven days.",
+        f"You’ve been invited to join Lotline. {INVITE_TERMS}",
     ),
     "confirmation": (
         "/confirm",
@@ -66,9 +67,19 @@ async def eligible_message(
         )
         if address is None:
             return None
+        path, subject, description = ACCOUNT_MESSAGES[kind]
         if is_invite:
             invitation = address
-        path, subject, description = ACCOUNT_MESSAGES[kind]
+            if notice.user_id != ENROLLMENT_ISSUER:
+                inviter = await conn.scalar(
+                    select(db.users.c.display_name).where(
+                        db.users.c.id == notice.user_id, db.users.c.is_admin
+                    )
+                )
+                if inviter:
+                    description = (
+                        f"{inviter} invited you to join Lotline. {INVITE_TERMS}"
+                    )
         action = {
             "invite": "Accept invite",
             "confirmation": "Confirm email",
@@ -227,7 +238,7 @@ def message_html(
     <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;letter-spacing:-.045em">{escape(subject)}</h1>
     <div class="card" style="padding:24px;background:#fff;border:1px solid #d5d2ce;border-radius:16px">
       <p class="sender" style="margin:0 0 16px;color:#69696e;font-size:14px;overflow-wrap:anywhere">From Lotline · {escape(sender)}</p>
-      <p style="margin:0 0 16px">{escape(description)}</p>
+      <p style="margin:0 0 16px;overflow-wrap:anywhere">{escape(description)}</p>
       <a href="{escape(destination)}"
          style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:700;line-height:44px;text-align:center;text-decoration:none">{escape(action)}</a>
     </div>
