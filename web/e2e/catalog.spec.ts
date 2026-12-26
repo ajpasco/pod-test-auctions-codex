@@ -206,6 +206,7 @@ test("featured visitor sign-in and live bidder controls fit on phone", async ({ 
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/browse$/);
   await hero.getByRole("link", { name: "View auction" }).click();
+  await expect(page.getByRole("heading", { name: "About this lot" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Porsche/ })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.getByRole("img", { name: /Porsche/ })).toBeInViewport({ ratio: 1 });
