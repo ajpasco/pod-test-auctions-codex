@@ -2,7 +2,7 @@
 Requirements: REQ-2, REQ-4, REQ-7, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14
 Visible: yes
 Product: yes
-Files: api/app/notify/messages.py api/tests/test_admin_cancellation.py api/tests/test_preferences_reminders.py web/app/admin/listings/** web/app/(public)/verify/** web/components/admin/remove-listing.tsx web/components/verify/** web/e2e/admin-cancellation.spec.ts web/e2e/verify-cancelled.spec.ts
+Files: api/app/notify/messages.py api/app/notify/reminders.py api/tests/test_admin_cancellation.py api/tests/test_preferences_reminders.py web/app/admin/listings/** web/app/(public)/verify/** web/components/admin/remove-listing.tsx web/components/verify/** web/e2e/admin-cancellation.spec.ts web/e2e/verify-cancelled.spec.ts
 
 ## What
 
