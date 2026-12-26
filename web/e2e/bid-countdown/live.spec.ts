@@ -6,8 +6,10 @@ import { formatCountdown, formatUsd } from "../../lib/format";
 // Run with the other live fixtures after the catalog tests. These lots
 // change which auction ends first.
 async function setup(page: Page) {
+  // The live auction fixtures already use the watcher's bid quota.
+  execFileSync(".venv/bin/python", ["-m", "app.fixtures.login"], { cwd: "../api" });
   await page.goto("/sign-in");
-  await page.getByLabel("Email").fill("watcher@lotline.test");
+  await page.getByLabel("Email").fill("login-reader@lotline.test");
   await page.getByLabel("Password").fill("local-lotline-passphrase");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/browse");
