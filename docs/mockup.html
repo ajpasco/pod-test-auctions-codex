@@ -1394,20 +1394,20 @@ dialog:not([open]) { display: none; }
             <select name="category"><option value="">All categories</option></select>
           </label>
           <label>Minimum price <small>Optional · nonnegative USD · up to two decimal places</small>
-            <input name="min" type="number" min="0" step="0.01" aria-describedby="visitor-range">
+            <input name="min" inputmode="decimal" aria-describedby="visitor-range">
           </label>
           <label>Maximum price <small>Optional · nonnegative USD · up to two decimal places</small>
-            <input name="max" type="number" min="0" step="0.01" aria-describedby="visitor-range">
+            <input name="max" inputmode="decimal" aria-describedby="visitor-range">
           </label>
           <small class="range" id="visitor-range">If both are entered, minimum must not exceed maximum.
             <span class="error" role="alert" hidden>Enter a valid price range.</span>
           </small>
-          <label>Status <select name="status"><option value="live">Live</option></select></label>
+          <label>Status <select name="status"><option value="live">Live</option><option value="ending">Ending soon</option><option value="scheduled">Scheduled</option><option value="closed">Closed</option></select></label>
           <label>Sort <select name="sort"><option>Ending soon</option></select></label>
           <label class="check"><input type="checkbox" name="hour">Ends within one hour</label>
           <div class="row">
             <button class="primary" type="submit">Search</button>
-            <a class="button" id="visitor-clear-filters" href="#visitor">Clear filters</a>
+            <a class="button" id="visitor-clear-filters" href="#visitor-results">Clear filters</a>
           </div>
         </div>
       </details>
@@ -1446,7 +1446,7 @@ dialog:not([open]) { display: none; }
         const {q, category, min, max, status, sort, hour} = form.elements;
         const error = form.querySelector('.error');
         const tabs = section.querySelectorAll('[data-status]');
-        for (const [field, source] of [[category, 'visitor-category'], [status, 'visitor-status'], [sort, 'catalog-sort']]) {
+        for (const [field, source] of [[category, 'visitor-category'], [sort, 'catalog-sort']]) {
           field.replaceChildren(...Array.from(byId(source).options, option => option.cloneNode(true)));
           field.selectedIndex = 0;
         }
@@ -1472,60 +1472,71 @@ dialog:not([open]) { display: none; }
           return article;
         }
 
-        function render() {
+        let submitted;
+        function applyFilters() {
+          const price = /^(?:[0-9]+(?:\.[0-9]{0,2})?|\.[0-9]{1,2})$/;
+          const invalid = [min, max].find(field => field.value && !price.test(field.value));
           const low = Number(min.value);
           const high = max.value === '' ? Infinity : Number(max.value);
-          error.hidden = low <= high;
-          if (!error.hidden) {
+          error.hidden = !invalid && low <= high;
+          for (const field of [min, max]) field.setAttribute('aria-invalid', String(!error.hidden));
+          submitted = error.hidden ? {
+            search: q.value.trim(), category: category.value, min: low, max: high,
+            status: status.value, sort: sort.value
+          } : null;
+          for (const tab of tabs) {
+            if (tab.dataset.status === status.value) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
+          }
+          hour.checked = status.value === 'ending';
+          render();
+          if (!error.hidden) (invalid || max).focus();
+        }
+
+        function render() {
+          if (!submitted) {
             results.replaceChildren();
             byId('visitor-no-results').hidden = true;
             return;
           }
-          const matches = applyCatalogFilters(publicCatalog(), {
-            search: q.value.trim(), category: category.value, min: low, max: high, status: status.value
-          });
+          const matches = applyCatalogFilters(publicCatalog(), submitted);
           const order = {
             'Newest': (a, b) => Number(b.lot || 0) - Number(a.lot || 0),
             'Most bids': (a, b) => (b.bids || 0) - (a.bids || 0),
             'Lowest price': (a, b) => a.price - b.price,
             'Highest price': (a, b) => b.price - a.price
           };
-          if (order[sort.value]) matches.sort(order[sort.value]);
-          for (const tab of tabs) {
-            if (tab.dataset.status === status.value) tab.setAttribute('aria-current', 'page');
-            else tab.removeAttribute('aria-current');
-          }
-          hour.checked = status.value === 'ending';
+          if (order[submitted.sort]) matches.sort(order[submitted.sort]);
           byId('visitor-no-results').hidden = matches.length > 0;
           results.replaceChildren(...matches.map(card));
         }
 
-        // Reapply the current filters when the shared catalog changes after a listing edit.
+        // Reapply only submitted filters when the shared catalog changes after a listing edit.
         new MutationObserver(render).observe(byId('visitor-catalog'), {childList: true});
         byId('visitor-search').addEventListener('submit', () => {
           if (!byId('visitor-filter-error').hidden) return;
           q.value = byId('visitor-query').value;
           for (const field of [category, min, max, status]) field.value = byId('visitor-' + field.name).value;
+          if (!status.value) status.value = 'live';
           sort.selectedIndex = 0;
           panel.open = true;
-          render();
+          applyFilters();
         });
         byId('visitor-search').addEventListener('reset', () => {
           form.reset();
           q.value = '';
           panel.open = true;
-          render();
+          applyFilters();
         });
         form.addEventListener('submit', (event) => {
           event.preventDefault();
-          render();
-          if (!error.hidden) max.focus();
+          applyFilters();
         });
         tabs.forEach(tab => tab.addEventListener('click', () => {
           form.reset();
           q.value = '';
           status.value = tab.dataset.status;
-          render();
+          applyFilters();
         }));
         hour.onchange = () => { status.value = hour.checked ? 'ending' : 'live'; };
         status.onchange = () => { hour.checked = status.value === 'ending'; };
@@ -1535,8 +1546,7 @@ dialog:not([open]) { display: none; }
             panel.querySelector('summary').focus();
           }
         });
-        status.value = 'live';
-        render();
+        applyFilters();
       });
     })();
   </script>
