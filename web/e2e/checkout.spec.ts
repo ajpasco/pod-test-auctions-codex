@@ -231,30 +231,6 @@ test.describe("Won email", () => {
     await page.waitForURL("**/orders/*");
     const order = page.url();
     const due = (await page.locator("main time").getAttribute("datetime"))!;
-    // Dispatch this committed notice through the local provider without waiting
-    // behind unrelated suites in the worker’s shared 24-message batches.
-    fixture("-c", `import asyncio, sys
-from sqlalchemy import select
-from app.db.engine import create_database
-from app.db.features import notifications
-from app.notify.jobs import deliver_notification
-from app.notify.providers import LocalMail
-from app.settings import Settings
-
-async def deliver():
-    settings = Settings.load()
-    settings.require_local()
-    database = create_database(settings)
-    try:
-        async with database.connect() as conn:
-            notice = (await conn.execute(select(notifications.c.id).where(
-                notifications.c.kind == "won", notifications.c.event_key == sys.argv[1]
-            ))).scalar_one()
-        await deliver_notification(database, settings, LocalMail(database), notice)
-    finally:
-        await database.dispose()
-
-asyncio.run(deliver())`, lot);
     const message = () => {
       const mail: { recipient: string; body: string; html_body: string }[] = JSON.parse(fixture("-m", "app.seed", "--mail"));
       return mail.find(m => m.recipient === orderBuyer + "@lotline.test" && m.body.endsWith(order));
