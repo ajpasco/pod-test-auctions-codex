@@ -15,6 +15,9 @@ for (const role of ["visitor", "unconfirmed", "confirmed"]) {
       await expect(page.locator("main form")).toBeVisible();
       await expect(page.locator("article").first()).toBeVisible();
       if (role === "unconfirmed") await expect(page.getByText("Email confirmation")).toBeVisible();
+      const disclosure = page.getByText("Search, filter and sort", { exact: true });
+      await expect(disclosure).toBeVisible();
+      await disclosure.click();
       await page.locator('[name=q]').fill("Leica");
       await page.getByRole("button",{name:"Search",exact:true}).click();
       await expect(page.locator("article")).toContainText("$2,875.00");
@@ -90,4 +93,122 @@ test("guidance, retained errors, empty results, closed and unavailable",async({p
   await expect(page.locator("[aria-label=Featured]")).toBeVisible();
   await page.goto("/lots/missing");
   await expect(page.getByText(/unavailable/i)).toBeVisible();
+});
+
+for (const width of [1280, 390]) {
+  test("featured layout, timed cards and keyboard filters at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/browse");
+    const hero = page.getByRole("region", { name: "Featured" });
+    const photo = (await hero.getByRole("img").boundingBox())!;
+    const title = (await hero.getByRole("heading").boundingBox())!;
+    const frame = (await hero.boundingBox())!;
+    if (width === 390) {
+      expect(photo.y + photo.height).toBeLessThanOrEqual(title.y);
+      expect(photo.width).toBeCloseTo(frame.width, 0);
+      expect(photo.width / photo.height).toBeCloseTo(2.5, 1);
+    } else {
+      expect(photo.x).toBeGreaterThanOrEqual(title.x + title.width);
+      expect(photo.width / frame.width).toBeCloseTo(0.52, 2);
+    }
+    const cards = page.getByRole("article");
+    const ordinary = cards.nth(1);
+    await expect(ordinary.getByRole("img")).toBeInViewport();
+    await expect(cards.first().locator("time")).toContainText("Ending soon");
+    for (const card of [cards.first(), ordinary]) {
+      const art = (await card.getByRole("img").boundingBox())!;
+      const time = (await card.locator("time").boundingBox())!;
+      if (width === 390 && card !== ordinary) {
+        expect(time.y).toBeGreaterThanOrEqual(art.y + art.height);
+      } else {
+        expect(time.x - art.x).toBeCloseTo(8, 0);
+        expect(art.y + art.height - time.y - time.height).toBeCloseTo(8, 0);
+      }
+    }
+    const summary = page.getByText("Search, filter and sort", { exact: true });
+    const minimum = page.getByLabel("Minimum price");
+    const maximum = page.getByLabel("Maximum price");
+    await expect(maximum).toBeHidden();
+    await summary.press("Enter");
+    for (const input of [minimum, maximum]) {
+      await expect(input).toBeInViewport({ ratio: 1 });
+      await expect(input).toHaveAccessibleDescription(/nonnegative.*two decimal places/i);
+    }
+    await page.getByLabel("Category").selectOption("Cameras");
+    await minimum.fill("2500.01");
+    await maximum.fill("2500");
+    await maximum.press("Enter");
+    await expect(page.getByText(/Enter a valid price range/)).toBeVisible();
+    await expect(minimum).toHaveValue("2500.01");
+    await minimum.fill("2500");
+    await maximum.fill("2600");
+    await maximum.press("Enter");
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("Hasselblad 500C/M");
+    await expect(hero).toHaveCount(0);
+    await page.getByText("Clear filters").click();
+    await expect(hero).toBeVisible();
+    await summary.press("Space");
+    await expect(maximum).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(maximum).toBeHidden();
+    await expect(summary).toBeFocused();
+  });
+
+  test("featured watch follows the selected lot and its regular card at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("catalog-unconfirmed@lotline.test");
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/browse$/);
+    const hero = page.getByRole("region", { name: "Featured" });
+    const heart = hero.getByRole("button", { name: /watch .*Porsche/i });
+    const card = page.locator("article").getByRole("button", { name: /watch .*Porsche/i });
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    const view = (await hero.getByRole("link", { name: "View auction" }).boundingBox())!;
+    const box = (await heart.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x - view.x - view.width).toBeGreaterThanOrEqual(8);
+    expect(box.y).toBeCloseTo(view.y, 0);
+    await expect(page.locator("article").nth(1).getByRole("img")).toBeInViewport();
+    await heart.press("Space");
+    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await hero.getByLabel("Next featured").press("Enter");
+    await expect(hero.getByRole("button", { name: /Watch Rolex/ })).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/watchlist");
+    await expect(page.locator("article")).toContainText("Porsche");
+    await page.goto("/browse");
+    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    await heart.press("Enter");
+    await expect(card).toHaveAttribute("aria-pressed", "false");
+    await card.press("Enter");
+    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    await heart.click();
+    await expect(card).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/watchlist");
+    await expect(page.getByText(/No saved lots yet/)).toBeVisible();
+  });
+}
+
+test("featured visitor sign-in and live bidder controls fit on phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/browse");
+  const hero = page.getByRole("region", { name: "Featured" });
+  const heart = hero.getByRole("button", { name: /Watch .*Porsche/ });
+  await expect(heart).toBeVisible();
+  await heart.click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await page.getByLabel("Email").fill("catalog-confirmed@lotline.test");
+  await page.getByLabel("Password").fill("local-lotline-passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/browse$/);
+  await hero.getByRole("link", { name: "View auction" }).click();
+  await expect(page.getByRole("heading", { name: /Porsche/ })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole("img", { name: /Porsche/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel("Your maximum (USD)")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Review bid" })).toBeInViewport({ ratio: 1 });
 });
