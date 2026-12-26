@@ -17,3 +17,11 @@
 .receipt label small { font-weight: 400; }
 .receipt .match { color: var(--success); }
 .receipt .urgent { color: var(--warning); }
+
+main:has(> .receipt .notice) { max-inline-size: 1440px; }
+.receipt:has(.notice) h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.02em; }
+.receipt:has(.notice) dl { grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr); }
+.receipt .notice { padding: 12px 16px; border-radius: 8px; background: var(--tint); }
+@media (max-width: 670px) {
+  main:has(> .receipt .notice) { padding: 24px 16px; }
+}
