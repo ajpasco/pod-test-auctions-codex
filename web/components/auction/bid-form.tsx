@@ -21,7 +21,7 @@ import {
   parseUsd,
 } from "../../lib/format";
 import { sessionChannel } from "../../lib/account-entry";
-import { sessionDenied } from "../../lib/live";
+import { sameListingEdit, sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { BidOutcome } from "./bid-outcome";
@@ -57,9 +57,10 @@ export function BidForm({
   // A review or confirmation can beat its own socket notification. Never
   // revert its price while waiting for the matching live read.
   const [reviewed, setTerms] = useState<Terms>();
-  const displayedEdit = lot.edit_id ?? null;
   const terms =
-    reviewed && reviewed.edit_id === displayedEdit && reviewed.bid_count > initial.bid_count
+    reviewed &&
+    sameListingEdit(reviewed.edit_id, lot.edit_id) &&
+    reviewed.bid_count > initial.bid_count
       ? reviewed
       : initial;
   const value = draft?.amount ?? usdInput(terms.suggested_cents);
@@ -79,7 +80,8 @@ export function BidForm({
   const shown =
     accepted && accepted.bid_count > terms.bid_count ? accepted : terms;
   const previous = terms.previous;
-  const stale = body && body.submission.reviewed_edit_id !== displayedEdit;
+  const stale =
+    body && !sameListingEdit(body.submission.reviewed_edit_id, lot.edit_id);
   const notice = error || (!accepted && terms.unavailable) || (stale && LISTING_CHANGED);
   function change(amount: string) {
     setBody(undefined);
@@ -114,7 +116,10 @@ export function BidForm({
         );
         // The review request can beat the public listing refresh. Require
         // the bidder to review again from the updated listing.
-        if (result.submission && result.terms.edit_id !== displayedEdit) {
+        if (
+          result.submission &&
+          !sameListingEdit(result.terms.edit_id, lot.edit_id)
+        ) {
           setError(LISTING_CHANGED);
           return;
         }
