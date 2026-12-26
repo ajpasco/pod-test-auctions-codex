@@ -1,0 +1,41 @@
+.accounts-page {
+  max-inline-size: 1440px;
+}
+
+.accounts-page .surface {
+  inline-size: 100%;
+  max-inline-size: 472px;
+  margin-inline: auto;
+}
+
+.accounts-page h2 {
+  font-size: 2rem;
+}
+
+.accounts-page h2 + .surface {
+  max-inline-size: 970px;
+}
+
+.accounts-page label {
+  flex-basis: 100%;
+}
+
+.accounts-page label small {
+  font-weight: 400;
+}
+
+.accounts-page .account-row {
+  align-items: center;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.accounts-page .account-row > div {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+}
+
+@media (max-width: 670px) {
+  .accounts-page { padding: 24px 16px; }
+  .accounts-page .surface { padding: 16px; }
+}
