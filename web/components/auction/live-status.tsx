@@ -30,7 +30,6 @@ export function LiveStatus({
   terms: initialTerms,
   bidder,
   samplePorsche,
-  inlineHistory,
   apiHost,
   gate,
   reason,
@@ -41,7 +40,6 @@ export function LiveStatus({
   terms: BidTerms | null;
   bidder: boolean;
   samplePorsche: boolean;
-  inlineHistory: boolean;
   apiHost: string;
   gate: string | null;
   reason: string;
@@ -97,7 +95,9 @@ export function LiveStatus({
   const bidding = live && !pending && !late;
   const result = "/verify/lots/" + lot.id;
   const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
-  const zoomable = eligible && (samplePorsche || !!lot.images?.length);
+  const inlineHistory = lot.category === "Cameras";
+  const compactHistory = lot.category === "Cars";
+  const zoomable = eligible && (compactHistory || !!lot.images?.length);
   const navigation = (
     <header className="actions">
       <WatchToggle lot={initial} />
@@ -227,7 +227,7 @@ export function LiveStatus({
         )}
         {content}
         {eligible && (zoomable || inlineHistory) && count !== undefined && (
-          <LiveHistory id={lot.id} count={count} inline={inlineHistory} compact={samplePorsche} />
+          <LiveHistory id={lot.id} count={count} inline={inlineHistory} compact={compactHistory} />
         )}
       </section>,
     );

@@ -69,7 +69,6 @@ export default async function LotPage({
         (lot.lot_number === 1308 ||
           (lot.description === "Local live auction fixture" && lot.category === "Cars"))
       }
-      inlineHistory={!webSettings().production && lot.lot_number === 1268}
       terms={terms}
       bidder={bidder}
       apiHost={options.origin}

@@ -198,11 +198,16 @@ body:has(.tracking-history) > nav { order: 0; }
   max-height: 90vh;
 }
 .photo-preview button { margin-top: 8px; }
-.detail .photo-preview .art,
-.detail .photo-preview .lot-images img {
+.detail .photo-preview .art {
+  width: min(100%, 68vh * 4 / 3);
+  margin-inline: auto;
   height: auto;
-  max-height: 68vh;
+  max-height: none;
   aspect-ratio: 4/3;
+}
+.detail .photo-preview .lot-images img {
+  max-height: 68vh;
+  aspect-ratio: auto;
 }
 .bid-history .action { margin-top: 8px; }
 @media (max-width: 700px) {

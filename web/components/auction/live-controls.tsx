@@ -52,7 +52,7 @@ export function ZoomPhoto({ children, title }: { children: ReactNode; title: str
 }
 
 function SealedRows({ id, count, compact }: { id: string; count: number; compact: boolean }) {
-  const [rows, setRows] = useState<SealedBid[]>([]);
+  const [rows, setRows] = useState<SealedBid[]>();
   const [failed, setFailed] = useState(false);
   const refresh = useRef(() => {});
 
@@ -74,8 +74,8 @@ function SealedRows({ id, count, compact }: { id: string; count: number; compact
         try {
           const bids = await getRecentBids(id, { signal });
           if (signal.aborted) return;
-          if (bids.length) setRows(bids);
-          setFailed(!bids.length);
+          setRows(bids);
+          setFailed(false);
         } catch {
           if (signal.aborted) return;
           setFailed(true);
@@ -101,7 +101,9 @@ function SealedRows({ id, count, compact }: { id: string; count: number; compact
       </button>
     </p>
   );
-  if (!rows.length) return error || <p>Loading…</p>;
+  if (!rows) return error || <p>Loading…</p>;
+  // Some anonymous catalog snapshots carry only a count, without bid events.
+  if (!rows.length) return error || (compact ? <p>No public bid records available.</p> : null);
   return (
     <>
       <ul className="sealed-rows">
