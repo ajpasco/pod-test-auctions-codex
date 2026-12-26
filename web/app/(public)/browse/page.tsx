@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchForm } from "../../../components/catalog/search-form";
 import { Featured, Gallery } from "../../../components/catalog/gallery";
+import { WatchSession } from "../../../components/watch-toggle";
 import { catalogContext } from "../../../components/catalog/viewer";
 import { browseCatalog } from "../../../lib/api";
 import "../../../components/catalog/catalog.css";
@@ -36,7 +37,7 @@ export default async function BrowsePage({
     status: Object.hasOwn(statuses, status) ? (status as keyof typeof statuses) : ("live" as const),
     sort: Object.hasOwn(sorts, sort) ? (sort as keyof typeof sorts) : ("ending" as const),
   };
-  const { viewer, options, publicImageUrl } = await catalogContext();
+  const { viewer, options, publicImageUrl, watchCsrf } = await catalogContext();
   const result = await browseCatalog({ ...filters, page }, options).catch(() => null);
   const featured =
     page === 1 &&
@@ -49,7 +50,7 @@ export default async function BrowsePage({
   const url = (n: number) => "/browse?" + new URLSearchParams({ ...filters, page: String(n) });
   const invalid = result?.price_error || result?.query_error;
   const viewerKey = viewer.state === "member" ? viewer.member.id : viewer.state;
-  return (
+  const content = (
     <main className="catalog stack">
       {featured && result && (
         <Featured key={viewerKey} lots={result.lots} back={url(page)} base={publicImageUrl} />
@@ -75,7 +76,14 @@ export default async function BrowsePage({
           </Link>
         </aside>
       )}
-      <SearchForm key={url(page)} expanded={!featured || !result}>
+      <SearchForm
+        key={url(page)}
+        expanded={!featured || !result}
+        status={filters.status}
+        sort={filters.sort}
+        statuses={statuses}
+        sorts={sorts}
+      >
         <label>
           Search <small>Optional · up to 100 characters</small>
           <input name="q" defaultValue={filters.q} placeholder="Search auctions" />
@@ -116,26 +124,6 @@ export default async function BrowsePage({
             </span>
           )}
         </small>
-        <label>
-          Status
-          <select name="status" defaultValue={filters.status}>
-            {Object.entries(statuses).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Sort
-          <select name="sort" defaultValue={filters.sort}>
-            {Object.entries(sorts).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
       </SearchForm>
       {!result ? (
         <p role="alert">That didn’t go through. Try again.</p>
@@ -161,4 +149,5 @@ export default async function BrowsePage({
       )}
     </main>
   );
+  return <WatchSession csrf={await watchCsrf()}>{content}</WatchSession>;
 }

@@ -97,9 +97,9 @@ export function Featured({ lots, back, base }: GalleryProps) {
           <Link className="action primary" href={lotHref(current, back)}>
             View auction
           </Link>
-          {/* Keep each lot's pending action and retry available when cycling back. */}
+          {/* Keep retries across cycling until either control changes this lot’s saved state. */}
           {lots.slice(0, count).map((lot) => (
-            <WatchToggle key={lot.id} lot={lot} compact hidden={lot.id !== current.id} />
+            <WatchToggle key={lot.id + String(lot.watching)} lot={lot} compact hidden={lot.id !== current.id} />
           ))}
         </div>
       </div>
@@ -150,7 +150,7 @@ export function Gallery({ lots, back, base }: GalleryProps) {
               {formatCount(lot.bid_count)} bids
             </div>
           </Link>
-          <WatchToggle lot={lot} compact />
+          <WatchToggle key={String(lot.watching)} lot={lot} compact />
         </article>
       ))}
     </div>

@@ -1,32 +1,56 @@
 "use client";
 
-import { useTransition } from "react";
+import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useActionState } from "../lib/action-state";
-import { ApiError, getSessionCsrf, unwatchLot, watchLot, type CatalogLot } from "../lib/api";
+import { getSessionCsrf, unwatchLot, watchLot, type CatalogLot } from "../lib/api";
+import { sessionDenied, watchBidSession } from "../lib/live";
+
+// A visitor can sign in. Withhold personal actions if the session is unavailable.
+const WatchCsrf = createContext<string | null | undefined>(null);
+
+export function WatchSession({ csrf, monitor = true, children }: {
+  csrf: string | null | undefined;
+  monitor?: boolean;
+  children: ReactNode;
+}) {
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (monitor && csrf !== null) {
+      return watchBidSession(csrf, () => {
+        setChanged(true);
+        window.location.reload();
+      });
+    }
+  }, [csrf, monitor]);
+
+  if (changed) return <main role="status">Your session changed. Reloading…</main>;
+  return <WatchCsrf.Provider value={csrf}>{children}</WatchCsrf.Provider>;
+}
 
 type WatchToggleProps = { lot: CatalogLot; compact?: boolean; hidden?: boolean };
 
 export function WatchToggle({ lot, compact = false, hidden = false }: WatchToggleProps) {
+  const csrf = useContext(WatchCsrf);
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
   const { state, run } = useActionState<void>();
-  if (hidden) return null;
+  if (hidden || csrf === null) return null;
   const pending = refreshing || state.phase === "pending";
   const label = lot.watching ? "Unwatch" : "Watch";
 
   function toggle() {
+    if (!csrf) return router.push("/sign-in");
     void run(async (signal) => {
       try {
         const { csrf_token } = await getSessionCsrf({ signal });
+        // A click can beat the cross-tab notification. Never adopt a new session here.
+        if (csrf_token !== csrf) return window.location.reload();
         const update = lot.watching ? unwatchLot : watchLot;
-        await update(lot.id, { signal, headers: { "X-CSRF-Token": csrf_token } });
+        await update(lot.id, { signal, headers: { "X-CSRF-Token": csrf } });
         startTransition(() => router.refresh());
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          router.push("/sign-in");
-          return;
-        }
+        if (sessionDenied(error)) return window.location.reload();
         throw error;
       }
     });
