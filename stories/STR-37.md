@@ -2,7 +2,7 @@
 Requirements: REQ-2, REQ-4, REQ-7, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14
 Visible: yes
 Product: yes
-Files: api/app/notify/messages.py api/tests/test_admin_cancellation.py web/app/admin/listings/** web/app/(public)/verify/** web/components/admin/remove-listing.tsx web/components/verify/** web/e2e/admin-cancellation.spec.ts web/e2e/verify-cancelled.spec.ts
+Files: api/app/notify/messages.py api/tests/test_admin_cancellation.py api/tests/test_preferences_reminders.py web/app/admin/listings/** web/app/(public)/verify/** web/components/admin/remove-listing.tsx web/components/verify/** web/e2e/admin-cancellation.spec.ts web/e2e/verify-cancelled.spec.ts
 
 ## What
 
@@ -10,6 +10,8 @@ Compare the approved [Admin listing removal](../docs/mockup.html#admin-remove), 
 
 - **[BUG-220](BUG-220.md)** The delivered notice identifies the correct lot and links its public cancellation. It keeps the generic wording, omits the private reason and is sent once per eligible bidder.
 - **[BUG-221](BUG-221.md)** Headings, history, receipt controls and inapplicable checks use the drawn presentation. Cancellation shows maximums and salts as permanently sealed without exposing either in public outputs.
+
+- **[BUG-311](BUG-311.md), remaining [BUG-191](BUG-191.md) acceptance.** When a lot is extended during reminder dispatch, use the same deadline and clock sample to determine eligibility and heading. Keep the already verified Settings and ordinary reminder states.
 
 ## Out of scope
 
@@ -21,6 +23,7 @@ Retain the private removal reason, generic public wording, cutoff behavior and p
 | --- | --- | --- |
 | [BUG-220](BUG-220.md) · Remove an open listing with accepted bids as Admin and inspect the local email | works | The delivered notice identifies the correct lot and links its public cancellation. It keeps the generic wording, omits the private reason and is sent once per eligible bidder. |
 | [BUG-221](BUG-221.md) · Compare Admin removal and the cancelled receipt, including failed and standalone cancellation states | edge | Headings, history, receipt controls and inapplicable checks use the drawn presentation. Cancellation shows maximums and salts as permanently sealed without exposing either in public outputs. |
+| [BUG-311](BUG-311.md) · Simulate a late extension after reading the original deadline and before the final eligibility decision. Inspect the local delivered message at 1280 and 390 CSS pixels. | edge | The heading reflects the time remaining under the deadline used for final eligibility. An extension outside the reminder window suppresses this send as before. The eligible case sends one reminder, preserves opt-in and deduplication, and links the correct lot. Capture the delivered concurrent case and compare the ordinary reminder to the approved screenshot at both widths. |
 
 ## Notes
 
@@ -31,3 +34,5 @@ Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379
 Use the approved screen state and preserve the PRD if they differ. Bring a conflict to Allan before changing that bug. If the comparable mockup state for a selected low bug is missing, document the missing reference and leave that bug open.
 
 Write regression coverage for each bug’s applicable Evidence and Acceptance before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. For each bug, verify every applicable item in its Evidence and Acceptance as well as the example in the matrix. Apply the PRD if it conflicts with the mockup. Close the bug after this story merges only when that complete scope has been fixed and checked.
+
+Orca `msg_46d29745a30b` directs this scheduling change. Preserve tests and proofs for BUG-220 and BUG-221. Add the reminder regression first and preserve locked assertions. In independent review and QA, report BUG-311 separately. Close BUG-311 and the remaining BUG-191 timing acceptance after both checks pass and the exact candidate merges. The steps use fictional data and simulated deadline changes, without sending mail outside the local worker.
