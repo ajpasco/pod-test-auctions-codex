@@ -117,6 +117,17 @@ test("a committed extension keeps its receipt, standing and cutoff across recove
   await checkStanding();
   await expect(main.getByText("Accepted bids").locator("+ dd")).toHaveText(String(bid.bid_count));
 
+  // The first reconnect advances the paused browser by at least 251 ms.
+  // Verify the saved bid and let the real database get ahead of that
+  // interval before taking a sample that must advance the projection.
+  const saved: BidTerms = await (await page.request.get(api + "/bid-terms")).json();
+  expect(saved.previous).toEqual(bid);
+  const snapshot: LotDetail = await (await page.request.get(api + "/live")).json();
+  await expect.poll(async () => {
+    const current: LotDetail = await (await page.request.get(api + "/live")).json();
+    return Date.parse(current.as_of) - Date.parse(snapshot.as_of);
+  }).toBeGreaterThan(500);
+
   // Establish the projection with the committed public snapshot. Both
   // recoveries and the continuation use unmodified API responses.
   const refreshed = page.waitForResponse("**" + api + "/live");
