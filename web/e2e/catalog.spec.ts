@@ -294,3 +294,108 @@ for (const width of [1280, 390]) {
     await expect(card).toHaveAttribute("aria-pressed", "false");
   });
 }
+
+for (const width of [1280, 390]) {
+  test("one-hour checkbox shares the Ending soon filter at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/browse");
+    await page.locator("main summary").press("Enter");
+    const hour = page.getByRole("checkbox", { name: "Ends within one hour" });
+    const status = page.getByLabel("Status");
+    const search = page.getByRole("button", { name: "Search", exact: true });
+    await expect(hour).toBeVisible();
+    await expect(hour).not.toBeChecked();
+    await page.getByLabel("Category").selectOption("Cameras");
+    await page.getByLabel("Sort").selectOption("highest");
+    await hour.press("Space");
+    await expect(hour).toBeChecked();
+    await expect(status).toHaveValue("ending");
+    await search.click();
+    await expect(page).toHaveURL(/status=ending/);
+    await expect(hour).toBeChecked();
+    await expect(page.getByLabel("Sort")).toHaveValue("highest");
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await expect(page.getByRole("article")).toContainText("Hasselblad");
+    await hour.uncheck();
+    await expect(status).toHaveValue("live");
+    await page.locator("[name=q]").fill("Nikon");
+    await search.click();
+    await expect(page.getByRole("article")).toContainText("Nikon");
+    await status.selectOption("ending");
+    await expect(hour).toBeChecked();
+    await search.click();
+    await expect(page.getByText(/No auctions match/)).toBeVisible();
+    await expect(page.locator("[name=q]")).toHaveValue("Nikon");
+    await status.selectOption("scheduled");
+    await expect(hour).not.toBeChecked();
+    await page.getByText("Clear filters").click();
+    await expect(page.getByRole("region", { name: "Featured" })).toBeVisible();
+    await page.locator("main summary").press("Enter");
+    await expect(hour).not.toBeChecked();
+    await expect(status).toHaveValue("live");
+  });
+
+  test("ordinary save clears only the matching featured retry at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("catalog-unconfirmed@lotline.test");
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/browse$/);
+    const hero = page.getByRole("region", { name: "Featured" });
+    const heart = hero.getByRole("button", { name: /watch .*Porsche/i });
+    const card = page.getByRole("article").getByRole("button", { name: /watch .*Porsche/i });
+    const failure = hero.getByRole("alert");
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    await page.route("**/api/watchlist/*", route => route.fulfill({ status: 503 }), { times: 2 });
+    await heart.press("Enter");
+    await expect(failure).toContainText("Try again");
+    await hero.getByLabel("Next featured").click();
+    await hero.getByRole("button", { name: /Watch Rolex/ }).click();
+    await expect(failure).toContainText("Try again");
+    await hero.getByLabel("Previous featured").click();
+    await expect(failure).toContainText("Try again");
+    await card.click();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(heart).toHaveAccessibleName(/^Unwatch .*Porsche/);
+    await expect.soft(failure).toHaveCount(0);
+    await hero.getByLabel("Next featured").click();
+    await expect(failure).toContainText("Try again");
+    await page.goto("/watchlist");
+    await expect(page.getByRole("article")).toContainText("Porsche");
+    await page.getByRole("button", { name: /Unwatch .*Porsche/ }).click();
+    await expect(page.getByText(/No saved lots yet/)).toBeVisible();
+  });
+
+  test("watch controls follow a read-only account transition at " + width, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const writes: string[] = [];
+    await context.route("**/api/watchlist/*", route => {
+      writes.push(route.request().method());
+      return route.abort();
+    });
+    const signIn = async (tab: typeof page, account: string) => {
+      await tab.goto("/sign-in");
+      await tab.getByLabel("Email").fill(account + "@lotline.test");
+      await tab.getByLabel("Password").fill("local-lotline-passphrase");
+      await tab.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(tab).toHaveURL(/\/browse$/);
+    };
+    await signIn(page, "watcher");
+    const saved = page.getByRole("button", { name: /watch Hasselblad/i });
+    await expect(saved).toHaveAttribute("aria-pressed", "true");
+    const other = await context.newPage();
+    await other.goto("/browse");
+    await other.getByRole("button", { name: "Sign out" }).click();
+    await expect(other.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+    await signIn(other, "catalog-unconfirmed");
+    await expect(other.getByRole("button", { name: /Watch Hasselblad/ })).toBeVisible();
+    await page.bringToFront();
+    await expect(saved).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Email confirmation")).toBeVisible();
+    await expect(saved).toHaveAccessibleName(/^Watch Hasselblad/);
+    const hero = page.getByRole("region", { name: "Featured" });
+    await expect(hero.getByRole("button", { name: /Watch .*Porsche/ })).toHaveAttribute("aria-pressed", "false");
+    expect(writes).toEqual([]);
+  });
+}
