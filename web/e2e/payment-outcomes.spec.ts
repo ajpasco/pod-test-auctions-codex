@@ -123,10 +123,15 @@ for (const late of [false, true]) {
       await expect(card.getByRole("button", { name: buyer ? "Rate seller" : "Rate buyer" })).toBeEnabled();
       if (late) {
         await expect(card.getByText(/provider confirmed the test payment before/)).toHaveCSS("padding", "12px 16px");
+        await expect(card.locator("dt")).toContainText(["Payment due", "Provider confirmed", "Notification arrived"]);
         const times = await card.locator("time").evaluateAll(nodes => nodes.map(n => Date.parse(n.getAttribute("datetime")!)));
         expect(times[1]).toBeLessThan(times[0]);
         expect(times[2]).toBeGreaterThanOrEqual(times[0]);
       } else {
+        await expect(card.locator("dt")).toHaveText(buyer
+          ? ["Order amount", "Seller", "Payment due"]
+          : ["Final price", "Seller fee", "Seller amount", "Payment due"]);
+        await expect(card.locator("time")).toHaveCount(1);
         await expect(card.getByText("Paid", { exact: true })).toHaveCSS("font-weight", "650");
       }
       if (buyer) {
@@ -151,5 +156,10 @@ for (const late of [false, true]) {
     }).toPass({ timeout: 15000 });
     await check(true, true);
     await check(false, true);
+    await card.getByRole("button", { name: "Rate buyer" }).press("Enter");
+    await expect(main.getByLabel(/Stars/)).toBeFocused();
+    await expect(main).toHaveCSS("max-inline-size", "1024px");
+    await page.keyboard.press("Escape");
+    await expect(card.getByRole("button", { name: "Rate buyer" })).toBeEnabled();
   });
 }

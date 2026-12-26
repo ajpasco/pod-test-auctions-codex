@@ -244,3 +244,37 @@ async def test_unpaid_email_deadline(database, order, deadline, local):
     assert mail["body"].endswith(destination)
     assert f'href="{destination}"' in mail["html_body"]
     assert "View order" in mail["html_body"]
+
+
+@pytest.mark.parametrize(
+    "deadline, local",
+    [
+        (datetime(2026, 12, 26, 0, 32, tzinfo=UTC), "Dec 25, 7:32 PM EST"),
+        (datetime(2027, 7, 4, 4, 5, tzinfo=UTC), "Jul 4, 12:05 AM EDT"),
+    ],
+)
+async def test_won_email_deadline(database, order, deadline, local):
+    row, buyer, _, now = order
+    now[0] = deadline - 2 * DAY
+    async with database.begin() as conn:
+        await conn.execute(
+            db.orders.update()
+            .where(db.orders.c.id == row.id)
+            .values(available_at=now[0], due_at=deadline)
+        )
+    assert not await send(database, row, "won")
+    settings = Settings.load()
+    [mail] = await inbox(settings, database, f"{row.buyer_id}@lotline.test")
+    assert mail["subject"] == "You won Test lamp"
+    destination = f"{settings.app_host}/orders/{row.id}"
+    for content in (mail["body"], mail["html_body"]):
+        assert (
+            f"The final price is $100.00. Complete test checkout by {local}." in content
+        )
+        assert "UTC" not in content
+    assert mail["body"].endswith(destination)
+    assert f'href="{destination}"' in mail["html_body"]
+    assert "Open order" in mail["html_body"]
+    view = (await read(database, row, buyer)).json()
+    assert datetime.fromisoformat(view["due_at"]) == deadline
+    assert view["can_checkout"]
