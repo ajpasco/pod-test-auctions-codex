@@ -42,3 +42,14 @@ Orca `msg_46d29745a30b` directs this scheduling change. Preserve tests and proof
 The `.pod/reports/STR-37-review-20261226T102728Z.md` `changes` verdict found an invalid alteration to a locked reminder test in mixed commit `468e901`. Exact put-back `3af20f7` reverses that full mixed commit, leaving all tests in `917e559` intact. Reapply the independently reviewed app behavior for removal mail, cancelled receipt displays and the shared reminder deadline and clock sample. Use isolated fixture lifecycle and teardown for short-lived reminder tests without dropping or weakening any locked check. If an existing locked test genuinely must change, follow every applicable test-change requirement and explain why correct code cannot legitimately pass the existing checks. Maintain the invitation test byte-for-byte.
 
 For BUG-221, test the manual keyboard submission of a cancelled receipt, then move visible focus to the result when the form disappears. Compare the standalone cancellation failure panel at both widths, keeping the notice and history off this panel as drawn and preserving approved history and publication states elsewhere. Verify all original rows and the dedicated BUG-311 timing proof again. Use only fictional authorized data and existing functional verification.
+
+## Approved third build
+
+Orca decision `msg_371e94b6bd9d` authorizes one final build for the four remaining BUG-221 cases in `.pod/reports/STR-37-qa-20261226T104416Z.md`. Commit tests first and retain every locked check.
+
+- In the published cancellation browser view, show a primary View published copy action after history, as the approved screen draws it. This is the single part of BUG-280 assigned here. Preserve publication behavior and leave the remaining BUG-280 changes to STR-39.
+- After a manual cancelled receipt lookup, Check a receipt returns to the entry form and its keyboard path.
+- After Escape or Keep listing closes the Admin confirmation, return focus to the originating control or the reachable search control.
+- After switching passing and failed examples, visibly focus the new panel or its corresponding action and preserve keyboard navigation.
+
+Use authorized fictional fixtures. Repeat independent review and paired QA at 1280 and 390 CSS pixels for all existing rows and the four corrected cases. BUG-314 remains backlog. Close BUG-220, BUG-221, BUG-311 and the remaining BUG-191 acceptance only after the exact head passes the hosted gate and merges into the launch batch. Stop if review or QA asks for changes again or if hosted CI fails.
