@@ -26,7 +26,9 @@ export function OrderSummary({ initial, csrf, returned, deletionMember }: {
   const [checking, setChecking] = useState(false);
   const { buyer, expired } = order;
   const due = order.status === "due" && !expired;
-  const pending = order.pending || (due && buyer && order.provider_unavailable && returned === "submitted");
+  // A direct order link has no checkout return flag. Keep polling until the
+  // provider can distinguish an open session from a submitted payment.
+  const pending = order.pending || (due && buyer && order.provider_unavailable);
   const canPay = order.can_checkout && !pending;
   const cancelled = buyer && due && !pending && returned === "cancelled";
 
