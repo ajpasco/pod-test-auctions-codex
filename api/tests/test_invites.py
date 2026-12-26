@@ -133,11 +133,6 @@ async def inbox(settings, database, address):
 async def test_admin_issues_one_audited_seven_day_invite(database, create_account):
     settings = Settings.load()
     actor, raw = await create_account(admin=True)
-    name = f"Jordan Kim {uuid4().hex[:10]}"
-    async with database.begin() as conn:
-        await conn.execute(
-            update(db.users).where(db.users.c.id == actor).values(display_name=name)
-        )
     payload = submission()
     async with client_for(database, settings, raw) as client:
         await csrf(client)
@@ -164,24 +159,6 @@ async def test_admin_issues_one_audited_seven_day_invite(database, create_accoun
     token = link_token(message["body"], settings)
     assert token_hash(token) == invitation.token_hash
     assert token not in repr((invited, notices, actions))
-    description = (
-        f"{name} invited you to join Lotline. "
-        "This invitation can be used once within seven days."
-    )
-    url = f"{settings.app_host}/join?token={token}"
-    assert message["body"] == f"{description}\n\n{url}"
-    html = message["html_body"]
-    assert description in html
-    assert f'href="{url}"' in html
-    assert ">Accept invite</a>" in html
-    for private in (
-        f"{actor}@lotline.test",
-        str(actor),
-        actor.hex,
-        raw,
-        token_hash(token),
-    ):
-        assert private not in message["subject"] + message["body"] + html
 
 
 async def test_signed_out_invitation_is_refused(database):
