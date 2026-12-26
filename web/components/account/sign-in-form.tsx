@@ -41,9 +41,9 @@ export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
   }
 
   return (
-    <main className={styles.page}>
+    <main className={confirmationRecovery ? styles.entryPage : styles.page}>
+      <h1 id="sign-in-heading">{heading}</h1>
       <div className={styles.panel}>
-        <h1 id="sign-in-heading">{heading}</h1>
         {restricted ? (
           <div className="surface stack">
             <p className={`${styles.notice} error`} role="alert">{suspended}</p>
@@ -72,7 +72,7 @@ export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
               <input name="password" type="password" autoComplete="current-password" required />
             </label>
             {message && <p className={`${styles.notice} error`} role="alert">{message}</p>}
-            <div className={message === incorrect ? "stack" : "actions"}>
+            <div className={confirmationRecovery || message === incorrect ? "stack" : "actions"}>
               <button className="action primary" type="submit" disabled={pending}>Sign in</button>
               <Link className="action" href="/reset">Forgot password?</Link>
             </div>
