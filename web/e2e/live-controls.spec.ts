@@ -71,9 +71,13 @@ for (const width of [1280, 390]) {
     const log = await (await page.request.get("/api/auctions/" + porsche + "/log")).json();
     const bids = log.entries.filter((entry: { kind: string }) => entry.kind === "bid");
     expect(bids).toHaveLength(47);
-    await expect(rows).toHaveText(bids.slice(-2).reverse().map(
-      (bid: { bidder_number: number }) => new RegExp("^Bidder " + bid.bidder_number + "\\s*Sealed$"),
+    await expect(rows).toHaveText(bids.slice(-3).reverse().map(
+      (bid: { bid_sequence: number; bidder_number: number }) =>
+        new RegExp("^Bid " + bid.bid_sequence + " · Bidder " + bid.bidder_number + "\\s*Sealed$"),
     ));
+    const link = main.locator("details").getByRole("link", { name: earlier });
+    const last = (await rows.last().boundingBox())!;
+    expect((await link.boundingBox())!.y).toBeGreaterThanOrEqual(last.y + last.height);
     await expect(main.locator("#bid")).toHaveValue("131000");
     await review.click();
     await expect(main).toContainText("Your private maximum · $131,000.00");
@@ -89,8 +93,11 @@ for (const width of [1280, 390]) {
     const { main, review, path } = await open(page, leica, width);
     await expect(main).toContainText("19 accepted bids");
     await expect(main.locator(".price")).toHaveText("$2,875.00");
-    const link = main.getByRole("link", { name: earlier });
-    const rows = main.getByRole("listitem");
+    const panel = main.locator("details");
+    await expect(panel).toHaveJSProperty("open", false);
+    await panel.getByText("Bid history", { exact: true }).press("Enter");
+    const link = panel.getByRole("link", { name: earlier });
+    const rows = panel.getByRole("listitem");
     await expect.soft(link).toBeVisible();
     await expect(rows).toHaveText([
       /^Bid 19 · Bidder 24\s*Sealed$/, /^Bid 18 · Bidder 1\s*Sealed$/, /^Bid 17 · Bidder 13\s*Sealed$/,
