@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SearchForm } from "../../../components/catalog/search-form";
-import { Gallery } from "../../../components/catalog/gallery";
+import { Featured, Gallery } from "../../../components/catalog/gallery";
 import { catalogContext } from "../../../components/catalog/viewer";
 import { browseCatalog } from "../../../lib/api";
 import "../../../components/catalog/catalog.css";
@@ -50,6 +50,9 @@ export default async function BrowsePage({
   const invalid = result?.price_error || result?.query_error;
   return (
     <main className="catalog stack">
+      {featured && result && (
+        <Featured lots={result.lots} back={url(page)} base={publicImageUrl} />
+      )}
       <header className="actions">
         <h1>Browse</h1>
         {Object.entries(statuses).map(([key, label]) => (
@@ -71,10 +74,10 @@ export default async function BrowsePage({
           </Link>
         </aside>
       )}
-      <SearchForm key={url(page)}>
-        <label className="query">
+      <SearchForm key={url(page)} expanded={!featured || !result}>
+        <label>
           Search <small>Optional · up to 100 characters</small>
-          <input name="q" defaultValue={filters.q} placeholder="Title, description, lot or location" />
+          <input name="q" defaultValue={filters.q} placeholder="Search auctions" />
           {result?.query_error && (
             <span className="error" role="alert">
               {result.query_error}
@@ -91,6 +94,26 @@ export default async function BrowsePage({
           </select>
         </label>
         <label>
+          Minimum price
+          <input
+            name="minimum"
+            aria-invalid={!!result?.price_error}
+            inputMode="decimal"
+            defaultValue={filters.minimum}
+            aria-describedby="range"
+          />
+        </label>
+        <label>
+          Maximum price
+          <input
+            name="maximum"
+            aria-invalid={!!result?.price_error}
+            inputMode="decimal"
+            defaultValue={filters.maximum}
+            aria-describedby="range"
+          />
+        </label>
+        <label>
           Status
           <select name="status" defaultValue={filters.status}>
             {Object.entries(statuses).map(([k, v]) => (
@@ -101,12 +124,14 @@ export default async function BrowsePage({
           </select>
         </label>
         <label>
-          Minimum price
-          <input name="minimum" inputMode="decimal" defaultValue={filters.minimum} aria-describedby="range" />
-        </label>
-        <label>
-          Maximum price
-          <input name="maximum" inputMode="decimal" defaultValue={filters.maximum} aria-describedby="range" />
+          Sort
+          <select name="sort" defaultValue={filters.sort}>
+            {Object.entries(sorts).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
         </label>
         <small id="range">
           Both USD bounds are optional and nonnegative, with up to two decimal places. If both are entered,
@@ -117,16 +142,6 @@ export default async function BrowsePage({
             </span>
           )}
         </small>
-        <label>
-          Sort
-          <select name="sort" defaultValue={filters.sort}>
-            {Object.entries(sorts).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
       </SearchForm>
       {!result ? (
         <p role="alert">That didn’t go through. Try again.</p>
@@ -134,7 +149,7 @@ export default async function BrowsePage({
         !invalid && (
           <>
             {!result.lots.length && <p>No auctions match. Try fewer words or another category.</p>}
-            <Gallery lots={result.lots} featured={featured} back={url(page)} base={publicImageUrl} />
+            <Gallery lots={result.lots} back={url(page)} base={publicImageUrl} />
             <div className="actions">
               {page > 1 && (
                 <Link className="action" href={url(page - 1)}>

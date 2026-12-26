@@ -36,10 +36,15 @@ export function WatchToggle({ lot, compact = false }: { lot: CatalogLot; compact
         className={"action watch-toggle" + (compact ? " compact" : "")}
         aria-label={label + " " + lot.title}
         aria-pressed={lot.watching}
+        aria-busy={pending}
         disabled={pending}
         onClick={toggle}
       >
-        <span aria-hidden="true">{pending ? "…" : lot.watching ? "♥" : "♡"}</span>
+        {pending ? <span aria-hidden="true">…</span> : (
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-icon">
+            <path d="M12 20s-7.5-4.7-8.7-9.1A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.7 3.9C19.5 15.3 12 20 12 20Z" />
+          </svg>
+        )}
         {!compact && (pending ? "Updating…" : label)}
       </button>
       {state.phase === "failed" && <p className="error" role="alert">{state.message}</p>}
