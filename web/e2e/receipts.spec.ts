@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
-async function login(page: Page) {
+async function login(page: Page, member = "catalog-confirmed") {
   await page.goto("/sign-in");
-  await page.getByLabel("Email").fill("catalog-confirmed@lotline.test");
+  await page.getByLabel("Email").fill(member + "@lotline.test");
   await page.getByLabel("Password").fill("local-lotline-passphrase");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/browse");
@@ -132,15 +132,18 @@ for (const width of [1280, 390]) {
         cwd: "../api", encoding: "utf8",
       }).trim();
     }
-    await login(page);
-    const id = live("porsche");
+    // Parallel bidding and closing tests consume the shared members' bid quotas.
+    const id = live("receipt");
+    await login(page, "receipt-member");
     async function bid(amount: string, review: string) {
       await page.goto("/lots/" + id);
       await page.locator("#bid").fill(amount);
       await page.getByRole("button", { name: review }).press("Enter");
       const response = page.waitForResponse("**/auctions/" + id + "/bids");
       await page.getByRole("button", { name: "Confirm bid" }).press("Enter");
-      return (await response).json();
+      const placed = await response;
+      expect(placed.status()).toBe(200);
+      return placed.json();
     }
     const first = await bid("131000", "Review bid");
     const raise = await bid("131025", "Review increase");
