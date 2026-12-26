@@ -1,0 +1,37 @@
+# STR-32: Match Browse, watch controls and Watchlist
+Requirements: REQ-5, REQ-6, REQ-7, REQ-12, REQ-13, REQ-14
+Visible: yes
+Product: yes
+Files: web/app/(public)/browse/** web/app/(public)/lots/** web/app/(account)/watchlist/** web/components/catalog/** web/components/auction/lot-detail.tsx web/components/watch-toggle.tsx web/e2e/catalog.spec.ts web/e2e/watchlist.spec.ts
+
+## What
+
+Compare the approved [featured Browse](../docs/mockup.html#browse), [filled Watchlist](../docs/mockup.html#watchlist-filled), [Leica lot](../docs/mockup.html#leica-lot), [live lot](../docs/mockup.html#live-lot) states.
+
+- **[BUG-108](BUG-108.md)** The filter disclosure, countdown placement and featured artwork match the approved layouts, including the phone artwork arrangement and accessible price inputs. A regular lot remains reachable in the first phone viewport. Search and filters still return the correct public records.
+- **[BUG-124](BUG-124.md)** The featured card has the drawn watch action and accurately reflects the same saved state in all views.
+- **[BUG-125](BUG-125.md)** The drawn explicit View action opens the correct lot and has keyboard and phone access.
+- **[BUG-126](BUG-126.md)** The matching watch label and back action fit without obscuring the photo, maximum input or Review bid. Retain the open record if the comparable approved state is absent.
+
+## Out of scope
+
+Continue to expose the same public catalog across roles. Keep watch changes authorized and preserve search/filter behavior and the 390 × 844 first-viewport requirements.
+
+## Test matrix
+
+| Case | Kind (works / fails properly / edge) | Expected |
+| --- | --- | --- |
+| [BUG-108](BUG-108.md) · Open Browse on desktop and phone, use the filter disclosure and inspect a timed card | works | The filter disclosure, countdown placement and featured artwork match the approved layouts, including the phone artwork arrangement and accessible price inputs. A regular lot remains reachable in the first phone viewport. Search and filters still return the correct public records. |
+| [BUG-124](BUG-124.md) · Watch and unwatch the featured lot, then check its ordinary card and Watchlist | works | The featured card has the drawn watch action and accurately reflects the same saved state in all views. |
+| [BUG-125](BUG-125.md) · Open a saved lot from the filled Watchlist | works | The drawn explicit View action opens the correct lot and has keyboard and phone access. |
+| [BUG-126](BUG-126.md) · Open the same lot from search in saved and unsaved states at 390 × 844 | edge | The matching watch label and back action fit without obscuring the photo, maximum input or Review bid. Retain the open record if the comparable approved state is absent. |
+
+## Notes
+
+Needs STR-7, STR-13.
+
+Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379`.
+
+Use the approved screen state and preserve the PRD if they differ. Bring a conflict to Allan before changing that bug. If the comparable mockup state for a selected low bug is missing, document the missing reference and leave that bug open.
+
+Write regression coverage for each bug’s applicable Evidence and Acceptance before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. For each bug, verify every applicable item in its Evidence and Acceptance as well as the example in the matrix. Apply the PRD if it conflicts with the mockup. Close the bug after this story merges only when that complete scope has been fixed and checked.
