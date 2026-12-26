@@ -2,7 +2,7 @@
 
 Severity: high
 Category: visual
-Status: open
+Status: fixed
 Owner: STR-6
 
 ## Evidence
@@ -12,3 +12,9 @@ Owner: STR-6
 ## Acceptance
 
 Show the comparison at batch stop. If chosen by the founder, align the recovery actions in STR-6 while preserving keyboard and phone access.
+
+## Closure
+
+Both recovery actions aligned with the field edges. At both widths, keyboard, focus and touch activation worked. [BUG-298](BUG-298.md) tracks the remaining automated input combinations. See [independent STR-30 QA](../.pod/reports/STR-30-qa-20261226T043656Z.md). [PR #77](https://github.com/ajpasco/pod-test-auctions-codex/pull/77) merged at `1e8289e` after all five checks passed on their first hosted run for `1365e33`.
+
+[1280 app](../.pod/screenshots/STR-30/qa-app-confirmation-sign-in-1280.png) · [1280 mockup](../.pod/screenshots/STR-30/qa-mockup-confirmation-sign-in-1280.png) · [390 app](../.pod/screenshots/STR-30/qa-app-confirmation-sign-in-390.png) · [390 mockup](../.pod/screenshots/STR-30/qa-mockup-confirmation-sign-in-390.png)
