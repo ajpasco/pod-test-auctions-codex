@@ -27,7 +27,7 @@ async def seed(settings: Settings, database: AsyncEngine) -> None:
     settings.require_local()
     hashed = await run_in_threadpool(password_hash.hash, PASSPHRASE)
     async with AsyncSession(database) as session:
-        for role in ("clear", "pending", "other", "last"):
+        for role in ("clear", "pending", "other", "last", "targets"):
             await session.execute(
                 insert(db.users)
                 .values(
@@ -41,6 +41,8 @@ async def seed(settings: Settings, database: AsyncEngine) -> None:
         member = await account(session, "delete-pending")
         other = await account(session, "delete-other")
         last = await account(session, "delete-last")
+        targets = await account(session, "delete-targets")
+        duplicate = "Studio lamp " + "W" * 68
         # The snapshot already contains sealed bid 19 by Bidder 24. Attach
         # only a local alias, without inventing a private maximum or salt.
         await session.execute(
@@ -58,11 +60,16 @@ async def seed(settings: Settings, database: AsyncEngine) -> None:
             (member, "Danish Teak Lounge Chair", "Design", 115000, None, True),
             (other, "1989 Porsche 911 Turbo", "Cars", 12902500, member, False),
             (member, "Pioneer SX-780 Receiver", "Audio", 77500, other, False),
+            (targets, duplicate, "Design", 5000, None, False),
+            (targets, duplicate, "Design", 6000, None, True),
+            (targets, "Floor lamp", "Design", 7000, other, False),
             (last, "Desk light", "Design", 2500, None, True),
         ]:
             if await session.scalar(
                 select(db.listings.c.id).where(
-                    db.listings.c.seller_id == seller, db.listings.c.title == title
+                    db.listings.c.seller_id == seller,
+                    db.listings.c.title == title,
+                    db.listings.c.start_price_cents == price,
                 )
             ):
                 continue
@@ -104,6 +111,8 @@ async def seed(settings: Settings, database: AsyncEngine) -> None:
                     BidSubmission(maximum_cents=price + 2500, client_token=uuid4()),
                     settings.seal_key,
                 )
+                if seller == targets:
+                    continue  # Leave this listing live with its first accepted bid.
                 await session.execute(
                     select(db.auctions.c.id)
                     .where(db.auctions.c.id == key)
