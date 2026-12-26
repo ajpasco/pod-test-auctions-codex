@@ -29,7 +29,7 @@
   gap: 10px;
 }
 @media (max-width: 700px) {
-  .catalog.detail {
+  .catalog .detail {
     gap: 8px;
   }
   .detail header {
@@ -64,13 +64,99 @@
   }
 }
 
-.live-notice:empty {
-  display: none;
-}
-.live-notice {
-  color: var(--warning);
+.bid-leading, .bid-outbid {
   font-weight: 650;
 }
-.bid-controls {
-  display: contents;
+.bid-leading { color: var(--success); }
+.bid-outbid { color: var(--warning); }
+
+.bid-panel {
+  font-size: 16px;
+  padding-block: 20px;
+}
+.bid-panel > h2 {
+  font-size: 32px;
+}
+.bid-panel .surface, .bid-footer {
+  width: 100%;
+  max-width: 472px;
+  margin-inline: auto;
+  min-width: 0;
+}
+.bid-panel .surface {
+  padding: 24px;
+}
+.bid-panel h1 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.bid-panel .price {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -.045em;
+}
+.bid-panel dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.bid-panel dt { color: var(--muted); }
+.bid-panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bid-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .bid-panel { padding: 16px 4px; }
+  .bid-panel .surface { padding: 16px; }
+  body .catalog .bid-panel .action { padding: 8px 16px; }
+}
+
+.bid-standing {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px 16px;
+  gap: 8px;
+}
+.bid-standing h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lot-status .bid-panel .surface {
+  grid-area: auto;
+  gap: 16px;
+}
+@media (min-width: 701px) {
+  .lot-status .bid-panel {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    padding: 0;
+  }
+}
+@media (min-width: 1100px) {
+  .detail.lot-status {
+    grid-template-columns: minmax(0, 1fr) 472px minmax(0, 1fr);
+  }
+  .lot-status .bid-panel {
+    display: contents;
+  }
+  .lot-status .bid-panel > h2 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .lot-status .bid-body {
+    grid-column: 2;
+    grid-row: 3;
+  }
 }
