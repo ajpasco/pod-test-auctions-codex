@@ -41,8 +41,10 @@ export function SignInForm({ suspendedSession, confirmationRecovery = false }: {
   }
 
   return (
-    <main className={confirmationRecovery ? styles.entryPage : styles.page}>
-      <h1 id="sign-in-heading">{heading}</h1>
+    <main className={styles.entryPage} style={{ minBlockSize: "100dvh" }}>
+      <h1 id="sign-in-heading" className={confirmationRecovery || message === incorrect ? undefined : styles.panel}>
+        {heading}
+      </h1>
       <div className={styles.panel}>
         {restricted ? (
           <div className="surface stack">
