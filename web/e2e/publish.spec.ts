@@ -93,3 +93,108 @@ test("unconfirmed member cannot create drafts",async({page})=>{
   });
   expect(response.status()).toBe(403);
 });
+
+async function openListing(page: import("@playwright/test").Page) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("catalog-confirmed@lotline.test");
+  await page.getByLabel("Password").fill("local-lotline-passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/browse");
+  await page.goto("/sell");
+  return {
+    field: (name: string) => page.locator('[name="' + name + '"]'),
+    preview: page.getByRole("button", { name: "Preview listing" }),
+  };
+}
+
+test("phone Preview leaves price guidance and invalid photo controls clear", async ({ page }) => {
+  const { field, preview } = await openListing(page);
+  async function clearOfPreview(name: string) {
+    const label = field(name).locator("..");
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    await expect(label).toBeInViewport({ ratio: 1 });
+    const box = (await label.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual((await preview.boundingBox())!.y);
+    await field(name).click({ trial: true });
+  }
+  await expect(field("price").locator("..")).toContainText("Required · $1.00–$10,000.00 in USD");
+  await clearOfPreview("price");
+  await field("title").fill("Print");
+  await field("description").fill("Framed");
+  await field("category").selectOption("Art");
+  await field("price").fill("50");
+  await field("photos").setInputFiles({
+    name: "print.txt", mimeType: "text/plain", buffer: Buffer.from("invalid"),
+  });
+  await preview.press("Enter");
+  await expect(field("photos")).toHaveAccessibleDescription(/Add 1–8 JPEG/);
+  await expect(field("photos")).toBeFocused();
+  await clearOfPreview("photos");
+  await page.keyboard.press("Tab");
+  await expect(field("price")).toBeFocused();
+  await clearOfPreview("price");
+  await field("start").selectOption("scheduled");
+  await field("startTime").focus();
+  await clearOfPreview("startTime");
+});
+
+for (const width of [390, 1280]) {
+  test("scheduled correction and aligned publication details at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { field, preview } = await openListing(page);
+    const main = page.locator("main");
+    const heading = main.getByRole("heading", { level: 1 });
+    const inset = width === 390 ? 16 : 69;
+    expect(Math.round((await heading.boundingBox())!.x)).toBe(inset);
+    expect(Math.round((await main.locator("form").boundingBox())!.width)).toBe(width === 390 ? 358 : 970);
+    await field("description").fill("Teak frame");
+    await field("category").selectOption("Design");
+    await field("price").fill("1150.00");
+    await field("start").selectOption("scheduled");
+    const time = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+    await field("startTime").fill(time);
+    const data = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+    await field("photos").setInputFiles({
+      name: "chair.png", mimeType: "image/png", buffer: Buffer.from(data, "base64"),
+    });
+    await preview.press("Enter");
+    await expect(heading).toHaveText("Listing validation");
+    await expect(field("title")).toBeFocused();
+    await expect(field("title")).toHaveAttribute("aria-invalid", "true");
+    await expect(field("title")).toHaveAccessibleDescription(/Enter a title up to 80 characters/);
+    await expect(field("photos")).toHaveAccessibleDescription(/chair.png.*no need to reselect/i);
+    await expect(field("startTime")).toHaveValue(time);
+    const title = "Danish Teak Lounge Chair";
+    await field("title").fill(title);
+    await expect(field("title")).not.toHaveAttribute("aria-invalid", "true");
+    await preview.press("Enter");
+    await expect(heading).toHaveText("Preview scheduled listing", { timeout: 12000 });
+    await expect(main.locator("img")).toHaveCount(1);
+    await main.getByRole("button", { name: "Publish scheduled listing" }).press("Enter");
+    await expect(heading).toHaveText("Scheduled listing published", { timeout: 12000 });
+    expect(Math.round((await heading.boundingBox())!.x)).toBe(inset);
+    const notice = main.getByRole("status");
+    await expect(notice).toContainText(title);
+    await expect(notice).toHaveCSS("padding", "12px 16px");
+    await expect(main.locator("dt")).toHaveText(["Status", "Bidding opens"]);
+    const values = main.locator("dd");
+    await expect(values.first()).toHaveText("Scheduled");
+    await expect(values.last().locator("time")).toHaveAttribute("datetime", new RegExp("^" + time));
+    const x = (await values.first().boundingBox())!.x;
+    expect(x).toBe((await values.last().boundingBox())!.x);
+    expect(x).toBeCloseTo(width / 2 + 4, 0);
+    await expect(values.last()).toHaveCSS("text-align", "left");
+    const listings = main.getByRole("link", { name: "View your listings" });
+    await expect(listings).toHaveCSS("background-color", "rgb(244, 66, 35)");
+    const link = main.getByRole("link", { name: "View public listing" });
+    const href = await link.getAttribute("href");
+    await expect(main.getByRole("link", { name: "Manage listing" })).toHaveAttribute(
+      "href", href!.replace("/lots/", "/seller-listings/"),
+    );
+    await link.press("Enter");
+    await expect(page).toHaveURL(href!);
+    await expect(main).toContainText(title);
+    await expect(main.locator("img")).toHaveJSProperty("complete", true);
+    await expect(main.locator("img")).not.toHaveJSProperty("naturalWidth", 0);
+  });
+}

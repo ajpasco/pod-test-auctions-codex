@@ -98,6 +98,33 @@ for (const width of [390, 1280]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      const selectedAfterEdit = await read(urls[1]);
+      const rows = main.locator(".surface").filter({ has: card(other) });
+      await expect(rows).toHaveCount(1);
+      await expect(rows.locator("article").filter({ hasText: nikon })).toHaveCount(1);
+      const title = card(other).getByText(other, { exact: true }).first();
+      const status = card(other).getByText("Live · no bids", { exact: true });
+      const titleBox = (await title.boundingBox())!;
+      const statusBox = (await status.boundingBox())!;
+      if (width === 1280) expect(statusBox.y).toBe(titleBox.y);
+      expect(statusBox.x).toBeGreaterThanOrEqual(titleBox.x);
+      const cancel = card(other).getByRole("button", { name: "Cancel", exact: true });
+      await cancel.press("Enter");
+      const keep = main.getByRole("button", { name: "Keep listing" });
+      await expect(keep).toBeFocused();
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText("Cancel a listing with no bids");
+      await expect(main.locator("article")).toHaveCount(1);
+      await expect(main).not.toContainText(nikon);
+      await expect(main.locator("form strong")).toHaveText(other);
+      const panel = (await main.locator(".surface").boundingBox())!;
+      expect(Math.round(panel.width)).toBe(width === 390 ? 358 : 472);
+      expect(panel.x + panel.width / 2).toBeCloseTo(width / 2, 0);
+      await page.keyboard.press("Escape");
+      await expect(cancel).toBeFocused();
+      await cancel.press("Enter");
+      await keep.press("Enter");
+      await expect(cancel).toBeFocused();
+      expect(await read(urls[1])).toEqual(selectedAfterEdit);
       await card(other).getByText("Cancel", { exact: true }).click();
       await expect(card(other)).toContainText("unavailable for bidding");
       await page
