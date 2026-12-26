@@ -43,3 +43,13 @@ The first independent review identifies four corrections within the approved sco
 ## Independent QA guard
 
 Verify watch controls reflect the active authorized member using only local fictional accounts and ordinary UI session changes. For the separate-account review finding, use an isolated mocked request fixture or inspect the read-only state around session changes. Keep writes suppressed during the account-change check. Do not execute a write against a different principal or reproduce an unauthorized modification. Other authorized one-account watch, retry and gallery proofs can use normal local flows. Verify each mapped bug at both required widths. The saved Leica search-return comparison remains open without an approved mockup reference.
+
+## Third build approval
+
+Orca decision `msg_0977fbce66fc` authorizes only the three QA findings below. Put their regression tests before the app changes and preserve locked assertions.
+
+- BUG-108. Show the approved Ends within one hour checkbox at desktop and phone widths. Use the existing one-hour Ending soon behavior and preserve the PRD status controls, inclusive boundary, search and pagination.
+- BUG-124. Clear a stale featured retry when the same lot is saved successfully through the ordinary card. Keep the featured action and saved state consistent with the ordinary card and Watchlist.
+- BUG-124. When the active member changes, refresh or withhold personal watch controls until they match the active member. Use synthetic local session notifications or read-only checks with writes suppressed for transitions. Verify authorized writes with matching fixtures only.
+
+BUG-125 can close if its own approved View action passes, including keyboard and phone access. BUG-126 remains open because the comparable saved search-return mockup state is absent. [BUG-301](BUG-301.md) records the separate closed-label issue for the backlog. Independent review and paired local QA at 1280 and 390 must pass on the candidate. Run all five hosted checks on the exact head. If review or QA asks for changes or hosted CI fails, stop and bring the options back to the founder.
