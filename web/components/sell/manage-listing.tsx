@@ -211,7 +211,9 @@ export function SellerListings({
                       aria-describedby={"lot-" + id}
                       onClick={() => choose("cancel")}
                     >
-                      Cancel
+                      {pendingDeletion
+                        ? `Cancel ${title} listing · Lot ${lot.lot_number}`
+                        : "Cancel"}
                     </button>
                   )}
                 </div>
