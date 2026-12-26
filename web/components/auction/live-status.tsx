@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BidForm } from "./bid-form";
+import { BidForm, type BidDraft } from "./bid-form";
 import { Result } from "./result";
 import { WatchToggle } from "../watch-toggle";
 import { Timing, LocalTime } from "../catalog/gallery";
@@ -39,6 +39,9 @@ export function LiveStatus({
     }),
     [initial, initialTerms],
   );
+  // This view is keyed by lot and account. Keep only the draft across a
+  // scheduled interval, never the previous confirmation.
+  const [draft, setDraft] = useState<BidDraft>();
   const [late, setLate] = useState(false);
   const [view, setView] = useState(start);
   const [changed, setChanged] = useState(false);
@@ -113,6 +116,8 @@ export function LiveStatus({
             key={terms.csrf_token}
             lot={lot}
             initial={terms}
+            draft={draft}
+            setDraft={setDraft}
             reconnecting={reconnecting}
             onLate={() => setLate(true)}
             sessionChanged={sessionChanged}

@@ -125,7 +125,13 @@ export function followLot(
     }
     const lot = publicLot ?? view.lot;
     // Never pair a newer public count with an older private position.
-    if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
+    // A seller edit can leave both the bid count and status unchanged.
+    if (
+      terms &&
+      (terms.bid_count < lot.bid_count ||
+        terms.status !== lot.status ||
+        terms.edit_id !== (lot.edit_id ?? null))
+    ) {
       return false;
     }
     const current = terms

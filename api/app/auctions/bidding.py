@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.quota import consume
 from app.auctions.clock import db_now
-from app.auctions.lifecycle import transition
+from app.auctions.lifecycle import latest_edit, transition
 from app.auctions.my_bids import position_label
 from app.auctions.price import CEILING, competitive_price, deadline, step
 from app.db.features import auction_bidders as people
@@ -34,6 +34,7 @@ from app.routers.contracts import BidSubmission, LotUpdate, PrivateBid
 
 
 class Terms(LotUpdate):
+    edit_id: UUID | None
     deletion_pending: bool = Field(default=False, exclude_if=lambda value: not value)
     status: str
     starts_at: datetime
@@ -80,6 +81,7 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
             select(
                 auctions,
                 latest,
+                latest_edit,
                 listings.c.title,
                 listings.c.seller_id,
                 users.c.deletion_requested_at,
@@ -138,6 +140,7 @@ async def terms(session: AsyncSession, user: UUID, id: UUID) -> Terms:
             )
         )
     return Terms(
+        edit_id=row.edit_id,
         deletion_pending=row.deletion_requested_at is not None,
         seller_order_id=seller_order,
         winning_order_id=winning_order,
@@ -183,24 +186,9 @@ def amount_error(
     return f"Enter at least ${minimum // 100:,}.{minimum % 100:02} in US dollars"
 
 
-async def latest_edit(session: AsyncSession, id: UUID) -> UUID | None:
-    # Seller edits share the auction lock and append an event even when
-    # only the description changes. Bids and extensions leave this ID alone.
-    events = log_entries.c
-    return await session.scalar(
-        select(events.id)
-        .where(events.auction_id == id, events.kind == "edited")
-        .order_by(events.sequence.desc())
-        .limit(1)
-    )
-
-
 async def review(
     session: AsyncSession, user: UUID, id: UUID, body: ReviewRequest
 ) -> Review:
-    # Read the edit first so a concurrent edit can only invalidate this
-    # review, never attach a newer version to terms the bidder already saw.
-    edit_id = await latest_edit(session, id)
     current = await terms(session, user, id)
     try:
         amount = cents(body.amount)
@@ -218,7 +206,7 @@ async def review(
             maximum_cents=amount,
             client_token=uuid4(),
             reviewed_minimum_cents=current.minimum_cents,
-            reviewed_edit_id=edit_id,
+            reviewed_edit_id=current.edit_id,
         )
     return Review(terms=current, error=error, submission=submission)
 
@@ -315,7 +303,9 @@ async def place(
     minimum = price + step(price)
     # Use a fresh statement after acquiring the lock. A seller may have
     # committed while the locking SELECT was waiting.
-    edit_id = await latest_edit(session, id)
+    edit_id = await session.scalar(
+        select(latest_edit).select_from(auctions).where(auctions.c.id == id)
+    )
     # Compute elapsed seconds even across a repeated hour in the session zone.
     now = (await db_now(session)).astimezone(UTC)
     prior_end = lot.ends_at.astimezone(UTC)
