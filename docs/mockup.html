@@ -1333,14 +1333,213 @@ dialog:not([open]) { display: none; }
   </div>
 </section>
 <section id="visitor-results" class="screen" aria-labelledby="visitor-results-heading">
-  <h2 class="screen-heading" id="visitor-results-heading">Signed-out search results</h2>
-  <div class="surface wide">
-    <p id="visitor-query-label">Results for Porsche · Cars</p>
-    <ul class="log" id="visitor-result-items"><li data-visitor-result="porsche" data-category="Cars" data-price="128500" data-status="live ending" data-search="1308 scottsdale guards red sport seats cars">1989 Porsche 911 Turbo · $128,500.00 <a class="button" href="#visitor-porsche">View Porsche</a></li><li data-visitor-result="rolex" data-category="Watches" data-price="10875" data-status="live ending" data-search="1294 brooklyn steel gmt watches" hidden>Rolex GMT-Master II “Pepsi” · $10,875.00 <a class="button" href="#visitor-rolex">View Rolex</a></li><li data-visitor-result data-category="Cameras" data-price="2500" data-status="live ending" data-search="1285 boulder medium format cameras" hidden>Hasselblad 500C/M · $2,500.00 <a class="button" href="#visitor-hasselblad">View Hasselblad</a></li><li data-visitor-result data-category="Design" data-price="1150" data-status="scheduled" data-search="portland teak upholstery design" hidden>Danish Teak Lounge Chair · $1,150.00 <a class="button" href="#scheduled">View scheduled lot</a></li>
-    <li data-visitor-result data-category="Audio" data-price="775" data-status="closed" data-search="turntable audio" hidden>Technics SL-1200 MK2 · $775.00 <a class="button" href="#verify-closed">View closed result</a></li></ul>
+  <style>
+    #visitor-results { scroll-margin-top: 0; min-height: 100vh; padding-top: 12px; border-top: 0; font-variant-numeric: tabular-nums; }
+    #visitor-results nav { margin-bottom: 24px; }
+    #visitor-results .wordmark { font-size: 22px; font-weight: 800; margin-right: auto; }
+    #visitor-results h2 { margin-right: auto; }
+    #visitor-results [aria-current] { background: var(--text); color: var(--page); }
+    #visitor-results .controls { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-bottom: 8px; }
+    #visitor-results small { font-size: revert; line-height: 20px; }
+    #visitor-results .range { grid-column: 3/5; grid-row: 2; align-self: start; }
+    #visitor-results .check { grid-column: 1/3; }
+    #visitor-results .controls .row { grid-column: 1/-1; }
+    #visitor-results article { display: block; position: relative; padding: 0; }
+    #visitor-results .lot { display: block; padding: 8px; color: inherit; text-decoration: none; }
+    #visitor-results .lot:hover strong { text-decoration: underline; }
+    #visitor-results .icon-button { position: absolute; top: 16px; right: 16px; }
+    #visitor-results .card-copy { padding: 8px 4px; overflow-wrap: anywhere; }
+    #visitor-results .card-copy strong { min-height: 44px; line-height: 1.3; }
+    #visitor-results .card-copy b { font-size: 20px; }
+    @media (max-width: 1009px) {
+      #visitor-results .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #visitor-results .range, #visitor-results .check { grid-column: 1/-1; grid-row: auto; }
+    }
+    @media (max-width: 700px) {
+      #visitor-results { font-size: 14px; margin-inline: -4px; padding-top: 8px; }
+      #visitor-results .stack { margin-inline: 4px; }
+      #visitor-results nav { margin-bottom: 16px; font-size: 13px; }
+      #visitor-results .wordmark, #visitor-results details, #visitor-results .card-copy b { font-size: 16px; }
+      #visitor-results h2 { font-size: 22px; }
+      #visitor-results [data-status="ending"] { display: none; }
+      #visitor-results small { font-size: 12px; line-height: 1.5; }
+      #visitor-results select { padding-inline: 4px; }
+      #visitor-results nav .button { padding-inline: 6px; }
+      #visitor-results header button, #visitor-results .controls :is(.button, button) { padding-inline: 9px; }
+    }
+  </style>
+  <nav class="row" aria-label="Signed-out navigation">
+    <strong class="wordmark">Lotline</strong>
+    <a class="button" href="#visitor">Browse</a>
+    <a class="button" href="#verify-receipt">Check a receipt</a>
+    <a class="button" href="#sign-in">Sell</a>
+    <a class="button" href="#sign-in">Sign in</a>
+  </nav>
+  <div class="stack">
+    <header class="row">
+      <h2 id="visitor-results-heading">Browse</h2>
+      <button data-status="live" aria-current="page">Live</button>
+      <button data-status="ending">Ending soon</button>
+      <button data-status="scheduled">Scheduled</button>
+      <button data-status="closed">Closed</button>
+    </header>
+    <form action="#visitor-results">
+      <details open>
+        <summary>Search, filter and sort</summary>
+        <div class="controls">
+          <label>Search <small>Optional · up to 100 characters</small>
+            <input name="q" type="search" maxlength="100" placeholder="Search auctions" value="Leica">
+          </label>
+          <label>Category
+            <select name="category"><option value="">All categories</option></select>
+          </label>
+          <label>Minimum price <small>Optional · nonnegative USD · up to two decimal places</small>
+            <input name="min" type="number" min="0" step="0.01" aria-describedby="visitor-range">
+          </label>
+          <label>Maximum price <small>Optional · nonnegative USD · up to two decimal places</small>
+            <input name="max" type="number" min="0" step="0.01" aria-describedby="visitor-range">
+          </label>
+          <small class="range" id="visitor-range">If both are entered, minimum must not exceed maximum.
+            <span class="error" role="alert" hidden>Enter a valid price range.</span>
+          </small>
+          <label>Status <select name="status"><option value="live">Live</option></select></label>
+          <label>Sort <select name="sort"><option>Ending soon</option></select></label>
+          <label class="check"><input type="checkbox" name="hour">Ends within one hour</label>
+          <div class="row">
+            <button class="primary" type="submit">Search</button>
+            <a class="button" id="visitor-clear-filters" href="#visitor">Clear filters</a>
+          </div>
+        </div>
+      </details>
+    </form>
+    <p id="visitor-query-label" hidden></p>
+    <div class="grid" id="visitor-result-items">
+      <article class="card">
+        <a class="lot" href="#visitor-public-lot" aria-label="Leica M6 Classic">
+          <div class="photo">
+            <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+            <span class="countdown">1h 11m</span>
+          </div>
+          <div class="card-copy">
+            <span class="muted">Live</span>
+            <strong>Leica M6 Classic</strong>
+            <b>$2,875.00</b>
+            <span class="bids">19 bids</span>
+          </div>
+        </a>
+        <a class="button icon-button" href="#sign-in" aria-label="Sign in to watch Leica M6 Classic">
+          <svg class="icon" aria-hidden="true"><use href="#icon-heart"></use></svg>
+        </a>
+      </article>
+    </div>
     <p id="visitor-no-results" hidden>No auctions match. Try fewer words or another category.</p>
-    <a class="button" id="visitor-clear-filters" href="#visitor">Clear filters</a>
   </div>
+  <script>
+    // Keep the offline example as the card template before the shared search initializes.
+    (() => {
+      const section = document.getElementById('visitor-results');
+      const template = section.querySelector('article');
+      document.addEventListener('DOMContentLoaded', () => {
+        const results = byId('visitor-result-items');
+        const form = section.querySelector('form');
+        const panel = form.querySelector('details');
+        const {q, category, min, max, status, sort, hour} = form.elements;
+        const error = form.querySelector('.error');
+        const tabs = section.querySelectorAll('[data-status]');
+        for (const [field, source] of [[category, 'visitor-category'], [status, 'visitor-status'], [sort, 'catalog-sort']]) {
+          field.replaceChildren(...Array.from(byId(source).options, option => option.cloneNode(true)));
+          field.selectedIndex = 0;
+        }
+
+        function card(lot) {
+          const article = template.cloneNode(true);
+          const link = publicLotLink(lot, 'visitor', section.id);
+          const example = article.querySelector('.lot');
+          link.className = 'lot';
+          link.setAttribute('aria-label', lot.title);
+          link.replaceChildren(...example.children);
+          example.replaceWith(link);
+          link.querySelector('figure').replaceWith(lot.art.cloneNode(true));
+          const timer = link.querySelector('.countdown');
+          const live = lot.status.includes('live');
+          if (live) timer.replaceWith(lot.card.querySelector('.countdown').cloneNode(true));
+          else timer.remove();
+          link.querySelector('.muted').textContent = live ? 'Live' : lot.time;
+          link.querySelector('strong').textContent = lot.title;
+          link.querySelector('b').textContent = (lot.status.includes('scheduled') ? 'Start ' : '') + format.format(lot.price);
+          link.querySelector('.bids').textContent = lot.bids === undefined ? '' : lot.bids + ' bids';
+          article.querySelector('.icon-button').setAttribute('aria-label', 'Sign in to watch ' + lot.title);
+          return article;
+        }
+
+        function render() {
+          const low = Number(min.value);
+          const high = max.value === '' ? Infinity : Number(max.value);
+          error.hidden = low <= high;
+          if (!error.hidden) {
+            results.replaceChildren();
+            byId('visitor-no-results').hidden = true;
+            return;
+          }
+          const matches = applyCatalogFilters(publicCatalog(), {
+            search: q.value.trim(), category: category.value, min: low, max: high, status: status.value
+          });
+          const order = {
+            'Newest': (a, b) => Number(b.lot || 0) - Number(a.lot || 0),
+            'Most bids': (a, b) => (b.bids || 0) - (a.bids || 0),
+            'Lowest price': (a, b) => a.price - b.price,
+            'Highest price': (a, b) => b.price - a.price
+          };
+          if (order[sort.value]) matches.sort(order[sort.value]);
+          for (const tab of tabs) {
+            if (tab.dataset.status === status.value) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
+          }
+          hour.checked = status.value === 'ending';
+          byId('visitor-no-results').hidden = matches.length > 0;
+          results.replaceChildren(...matches.map(card));
+        }
+
+        // Reapply the current filters when the shared catalog changes after a listing edit.
+        new MutationObserver(render).observe(byId('visitor-catalog'), {childList: true});
+        byId('visitor-search').addEventListener('submit', () => {
+          if (!byId('visitor-filter-error').hidden) return;
+          q.value = byId('visitor-query').value;
+          for (const field of [category, min, max, status]) field.value = byId('visitor-' + field.name).value;
+          sort.selectedIndex = 0;
+          panel.open = true;
+          render();
+        });
+        byId('visitor-search').addEventListener('reset', () => {
+          form.reset();
+          q.value = '';
+          panel.open = true;
+          render();
+        });
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          render();
+          if (!error.hidden) max.focus();
+        });
+        tabs.forEach(tab => tab.addEventListener('click', () => {
+          form.reset();
+          q.value = '';
+          status.value = tab.dataset.status;
+          render();
+        }));
+        hour.onchange = () => { status.value = hour.checked ? 'ending' : 'live'; };
+        status.onchange = () => { hour.checked = status.value === 'ending'; };
+        panel.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') {
+            panel.open = false;
+            panel.querySelector('summary').focus();
+          }
+        });
+        status.value = 'live';
+        render();
+      });
+    })();
+  </script>
 </section>
 <section id="visitor-public-lot" class="screen" aria-labelledby="visitor-public-lot-heading">
   <h2 class="screen-heading" id="visitor-public-lot-heading">Public lot · Signed out</h2>
