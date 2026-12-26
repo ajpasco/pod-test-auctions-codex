@@ -362,7 +362,7 @@ export function DraftForm() {
                         : "No need to reselect."}
                     </p>
                   )}
-                  <label>
+                  <label className={styles.priceField}>
                     Starting price
                     <small>Required · $1.00–$10,000.00 in USD</small>
                     <input

@@ -86,25 +86,34 @@
   .sell .form {
     min-block-size: 0;
     grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-bottom: 8px;
   }
   .fields {
     position: relative;
     overflow: auto;
-    margin: -6px;
+    margin: -6px -6px 0;
     padding: 6px;
     scroll-padding: 8px;
   }
-  .fields fieldset > div {
+  .fields fieldset > div:last-child {
     gap: 8px;
   }
-  .fields label {
-    gap: 2px;
-  }
   .fields p {
-    margin-block: 8px;
+    line-height: 1.2;
   }
-  .fields [role="alert"] {
-    margin-top: 6px;
+  /* Fit the amount beside its guidance without compressing the photo picker. */
+  .priceField {
+    grid-template-columns: minmax(0, 1fr) 7rem;
+    gap: 0 8px;
+    line-height: 1.25;
+  }
+  .priceField input {
+    grid-area: 1 / 2 / 3;
+    align-self: center;
+  }
+  .priceField [role="alert"] {
+    grid-column: 1 / -1;
   }
   .fields :focus-visible {
     outline-offset: -2px;
@@ -116,6 +125,9 @@
   }
   .draft {
     max-block-size: max(32rem, calc(100dvh - 24px));
+  }
+  .row .live {
+    flex-basis: 100%;
   }
 }
 

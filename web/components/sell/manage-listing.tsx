@@ -43,6 +43,12 @@ export function SellerListings({
   const [result, setResult] = useState<{ id: string; message: string }>();
   const returnTo = useRef("");
   const selected = lots.find((lot) => lot.id === selection?.id);
+  // Keep the pending-deletion watcher mounted while the list actions are hidden.
+  const actions = (
+    <div className={`${styles.wide} ${styles.manage}`} hidden={!!selected}>
+      {children}
+    </div>
+  );
 
   useEffect(() => {
     if (!selection && returnTo.current) {
@@ -60,9 +66,6 @@ export function SellerListings({
         </h1>
         <ListingForm
           lot={selected}
-          duplicateTitle={lots.some(
-            (lot) => lot.id !== id && lot.title === selected.title,
-          )}
           base={base}
           mode={mode}
           close={(message) => {
@@ -74,6 +77,7 @@ export function SellerListings({
             }
           }}
         />
+        {actions}
       </main>
     );
   }
@@ -171,20 +175,18 @@ export function SellerListings({
           );
         })}
       </div>
-      <div className={`${styles.wide} ${styles.manage}`}>{children}</div>
+      {actions}
     </main>
   );
 }
 
 function ListingForm({
   lot,
-  duplicateTitle,
   base,
   mode,
   close,
 }: {
   lot: ManagedLot;
-  duplicateTitle: boolean;
   base: string;
   mode: Action;
   close: (message?: string) => void;
@@ -249,7 +251,7 @@ function ListingForm({
       }}
     >
       <form onSubmit={submit} className="stack" noValidate>
-        {duplicateTitle && <p className="muted">Lot {lot.lot_number}</p>}
+        <p className="muted">Lot {lot.lot_number}</p>
         {mode === "cancel" ? (
           <p>
             Cancel <strong>{lot.title}</strong>? The auction will be unavailable
