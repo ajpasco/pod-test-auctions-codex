@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
   ApiError,
   createDraft,
@@ -35,6 +35,35 @@ export function DraftForm() {
   const [pending, setPending] = useState("");
   const [scheduled, setScheduled] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const fieldsRef = useRef<HTMLDivElement>(null);
+  const hasFieldErrors = Object.keys(errors).some((key) => key !== "general");
+  const photoNote = files.length || remote?.length ? "photo-note" : undefined;
+
+  useEffect(() => {
+    const fields = fieldsRef.current;
+    if (pending || !fields) return;
+    const invalid = fields.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    if (invalid) {
+      invalid.focus({ preventScroll: true });
+      const label = invalid.closest("label");
+      if (label) {
+        fields.scrollTop = label.offsetTop;
+        label.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }, [pending]);
+
+  function feedback(key: string) {
+    const problem = errors[key];
+    const note = key === "photos" ? photoNote : undefined;
+    return {
+      "aria-invalid": problem ? true : undefined,
+      "aria-describedby": problem ? "error-" + key : note,
+    };
+  }
+
   function edit() {
     setReview(undefined);
     window.scrollTo(0, 0);
@@ -42,7 +71,7 @@ export function DraftForm() {
   function error(key: string) {
     return (
       errors[key] && (
-        <span className="error" role="alert">
+        <span id={"error-" + key} className="error" role="alert">
           {errors[key]}
         </span>
       )
@@ -214,153 +243,186 @@ export function DraftForm() {
   return (
     <main className={styles.sell}>
       {!review && (
-        <div>
-          <h1>Create a listing</h1>
+        <div className={styles.draft}>
+          <h1>{hasFieldErrors ? "Listing validation" : "Create a listing"}</h1>
           <form
-            className={"surface stack " + styles.form}
+            className={`surface stack ${styles.wide} ${styles.form}`}
+            onInput={(event) => {
+              const name = (event.target as HTMLInputElement).name;
+              const key = name === "startTime" ? "start" : name;
+              if (errors[key]) {
+                const next = { ...errors };
+                delete next[key];
+                setErrors(next);
+              }
+            }}
             noValidate
             onSubmit={submit}
           >
-            <fieldset disabled={!!pending}>
-              <div className="stack">
-                <label>
-                  Title<small>Required · max 80 characters</small>
-                  <input name="title" defaultValue={values.title} required />
-                  {error("title")}
-                </label>
-                <label>
-                  Description<small>Required · max 2,000 characters</small>
-                  <textarea
-                    rows={4}
-                    name="description"
-                    defaultValue={values.description}
-                    required
-                  />
-                  {error("description")}
-                </label>
-                <label>
-                  Category<small>Required · choose one</small>
-                  <select
-                    name="category"
-                    defaultValue={values.category}
-                    required
-                  >
-                    <option value="">Choose a category</option>
-                    {[
-                      "Cameras",
-                      "Cars",
-                      "Watches",
-                      "Design",
-                      "Audio",
-                      "Art",
-                      "Collectibles",
-                    ].map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                  {error("category")}
-                </label>
-                <label>
-                  Location<small>Optional · max 80 characters</small>
-                  <input name="location" defaultValue={values.location} />
-                  {error("location")}
-                </label>
-              </div>
-              <div className="stack">
-                <label>
-                  Photos
-                  <small>
-                    Required · 1–8 JPEG, PNG or HEIC · up to 10 MB each
-                  </small>
-                  <input
-                    name="photos"
-                    ref={(input) => {
-                      if (input && files.length && !input.files?.length) {
-                        const selection = new DataTransfer();
-                        files.forEach((file) => selection.items.add(file));
-                        input.files = selection.files;
+            <div ref={fieldsRef} className={styles.fields}>
+              <fieldset disabled={!!pending}>
+                <div className="stack">
+                  <label>
+                    Title<small>Required · max 80 characters</small>
+                    <input
+                      name="title"
+                      {...feedback("title")}
+                      defaultValue={values.title}
+                      required
+                    />
+                    {error("title")}
+                  </label>
+                  <label>
+                    Description<small>Required · max 2,000 characters</small>
+                    <textarea
+                      rows={3}
+                      name="description"
+                      {...feedback("description")}
+                      defaultValue={values.description}
+                      required
+                    />
+                    {error("description")}
+                  </label>
+                  <label>
+                    Category<small>Required · choose one</small>
+                    <select
+                      name="category"
+                      {...feedback("category")}
+                      defaultValue={values.category}
+                      required
+                    >
+                      <option value="">Choose a category</option>
+                      {[
+                        "Cameras",
+                        "Cars",
+                        "Watches",
+                        "Design",
+                        "Audio",
+                        "Art",
+                        "Collectibles",
+                      ].map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                    {error("category")}
+                  </label>
+                  <label>
+                    Location<small>Optional · max 80 characters</small>
+                    <input
+                      name="location"
+                      {...feedback("location")}
+                      defaultValue={values.location}
+                    />
+                    {error("location")}
+                  </label>
+                </div>
+                <div className="stack">
+                  <label>
+                    Photos
+                    <small>
+                      Required · 1–8 JPEG, PNG or HEIC · up to 10 MB each
+                    </small>
+                    <input
+                      name="photos"
+                      {...feedback("photos")}
+                      ref={(input) => {
+                        if (input && files.length && !input.files?.length) {
+                          const selection = new DataTransfer();
+                          files.forEach((file) => selection.items.add(file));
+                          input.files = selection.files;
+                        }
+                      }}
+                      type="file"
+                      multiple
+                      required
+                      accept=".jpg,.jpeg,.png,.heic"
+                      onChange={(e) => {
+                        retained.current = [];
+                        setRemote([]);
+                        setFiles(Array.from(e.target.files ?? []));
+                      }}
+                    />
+                    {error("photos")}
+                  </label>
+                  {!!remote?.length && (
+                    <p id={photoNote} className="muted">
+                      {remote.length} saved photos retained. Select files to
+                      replace them.
+                    </p>
+                  )}
+                  {files.length > 0 && (
+                    <p id={photoNote} className="muted">
+                      {!errors.photos &&
+                        (files.length === 1
+                          ? "Retained draft photo · "
+                          : "Retained draft photos · ")}
+                      {files.map((f) => f.name).join(", ")} ·{" "}
+                      {errors.photos
+                        ? "Choose valid photos to replace this selection."
+                        : "No need to reselect."}
+                    </p>
+                  )}
+                  <label>
+                    Starting price
+                    <small>Required · $1.00–$10,000.00 in USD</small>
+                    <input
+                      name="price"
+                      {...feedback("price")}
+                      defaultValue={values.price}
+                      inputMode="decimal"
+                      required
+                    />
+                    {error("price")}
+                  </label>
+                  <label>
+                    Duration<small>Required</small>
+                    <select
+                      name="duration"
+                      {...feedback("duration")}
+                      defaultValue={values.duration ?? "3"}
+                      required
+                    >
+                      {[1, 3, 5, 7].map((n) => (
+                        <option key={n} value={n}>
+                          {n} {n === 1 ? "day" : "days"}
+                        </option>
+                      ))}
+                    </select>
+                    {error("duration")}
+                  </label>
+                  <label>
+                    Start<small>Required</small>
+                    <select
+                      name="start"
+                      defaultValue={values.start}
+                      required
+                      onChange={(e) =>
+                        setScheduled(e.target.value === "scheduled")
                       }
-                    }}
-                    type="file"
-                    multiple
-                    required
-                    accept=".jpg,.jpeg,.png,.heic"
-                    onChange={(e) => {
-                      retained.current = [];
-                      setRemote([]);
-                      setFiles(Array.from(e.target.files ?? []));
-                    }}
-                  />
-                  {error("photos")}
-                </label>
-                {!!remote?.length && (
-                  <p>
-                    {remote.length} saved photos retained. Select files to
-                    replace them.
-                  </p>
-                )}
-                {files.length > 0 && (
-                  <p className="muted">
-                    {files.map((f) => f.name).join(", ")} ·{" "}
-                    {errors.photos
-                      ? "Choose valid photos to replace this selection."
-                      : "Retained, no need to reselect."}
-                  </p>
-                )}
-                <label>
-                  Starting price
-                  <small>Required · $1.00–$10,000.00 in USD</small>
-                  <input
-                    name="price"
-                    defaultValue={values.price}
-                    inputMode="decimal"
-                    required
-                  />
-                  {error("price")}
-                </label>
-                <label>
-                  Duration<small>Required</small>
-                  <select
-                    name="duration"
-                    defaultValue={values.duration ?? "3"}
-                    required
-                  >
-                    {[1, 3, 5, 7].map((n) => (
-                      <option key={n} value={n}>
-                        {n} {n === 1 ? "day" : "days"}
-                      </option>
-                    ))}
-                  </select>
-                  {error("duration")}
-                </label>
-                <label>
-                  Start<small>Required</small>
-                  <select
-                    name="start"
-                    defaultValue={values.start}
-                    required
-                    onChange={(e) =>
-                      setScheduled(e.target.value === "scheduled")
-                    }
-                  >
-                    <option value="now">Start now</option>
-                    <option value="scheduled">Schedule</option>
-                  </select>
-                </label>
-                <label>
-                  Scheduled start
-                  <small>Required when scheduled · within seven days</small>
-                  <input
-                    name="startTime"
-                    defaultValue={values.startTime}
-                    type="datetime-local"
-                    disabled={!scheduled}
-                    required={scheduled}
-                  />
-                  {error("start")}
-                </label>
-              </div>
-            </fieldset>
+                    >
+                      <option value="now">Start now</option>
+                      <option value="scheduled">Schedule</option>
+                    </select>
+                  </label>
+                  <label>
+                    Scheduled start
+                    <small>
+                      Required when scheduled · within seven days in your local
+                      time
+                    </small>
+                    <input
+                      name="startTime"
+                      {...feedback("start")}
+                      defaultValue={values.startTime}
+                      type="datetime-local"
+                      disabled={!scheduled}
+                      required={scheduled}
+                    />
+                    {error("start")}
+                  </label>
+                </div>
+              </fieldset>
+            </div>
             <div className={styles.submit}>
               {error("general")}
               <button
@@ -375,28 +437,31 @@ export function DraftForm() {
         </div>
       )}
       {review && (
-        <section className="surface stack">
-          <Preview review={review} />
-          {error("general")}
-          <div className="actions">
-            <button
-              className="action"
-              disabled={!!pending || uncertain}
-              onClick={edit}
-            >
-              Edit listing
-            </button>
-            <button
-              className="action primary"
-              disabled={!!pending}
-              aria-live="polite"
-              onClick={publish}
-            >
-              {pending ||
-                (scheduled ? "Publish scheduled listing" : "Publish listing")}
-            </button>
-          </div>
-        </section>
+        <>
+          <h1>{scheduled ? "Preview scheduled listing" : "Preview listing"}</h1>
+          <section className={"surface stack " + styles.narrow}>
+            <Preview review={review} />
+            {error("general")}
+            <div className="actions">
+              <button
+                className="action"
+                disabled={!!pending || uncertain}
+                onClick={edit}
+              >
+                Edit listing
+              </button>
+              <button
+                className="action primary"
+                disabled={!!pending}
+                aria-live="polite"
+                onClick={publish}
+              >
+                {pending ||
+                  (scheduled ? "Publish scheduled listing" : "Publish listing")}
+              </button>
+            </div>
+          </section>
+        </>
       )}
     </main>
   );

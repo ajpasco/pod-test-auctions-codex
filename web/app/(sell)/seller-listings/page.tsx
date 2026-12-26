@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { catalogContext } from "../../../components/catalog/viewer";
 import { PolicyLink } from "../../../components/policy-link";
-import { ManageListing } from "../../../components/sell/manage-listing";
+import { SellerListings } from "../../../components/sell/manage-listing";
 import {
   ApiError,
   getSellerListing,
@@ -39,27 +39,17 @@ export default async function Listings({
   }
   const pending = deletion.state === "pending";
   return (
-    <main className="stack">
-      <h1>{lot ? "Manage listing" : "Seller listings"}</h1>
-      {pending && (
-        <p>
-          Deletion pending. You can track existing listings and cancel those
-          with no accepted bids.
-        </p>
-      )}
-      {lots.length === 0 && <p>You have no published listings.</p>}
-      {lots.map((item) => (
-        <ManageListing
-          lastBlocker={
-            pending &&
-            deletion.obligations.length === 1 &&
-            deletion.obligations[0].id === item.id
-          }
-          key={item.id}
-          lot={item}
-          base={publicImageUrl}
-        />
-      ))}
+    <SellerListings
+      lots={lots}
+      base={publicImageUrl}
+      single={!!lot}
+      pendingDeletion={pending}
+      lastBlocker={
+        pending && deletion.obligations.length === 1
+          ? deletion.obligations[0].id
+          : undefined
+      }
+    >
       <div className="actions">
         {lot && (
           <Link href="/seller-listings" className="action">
@@ -86,6 +76,6 @@ export default async function Listings({
           </PolicyLink>
         )}
       </div>
-    </main>
+    </SellerListings>
   );
 }
