@@ -3,6 +3,7 @@ import { catalogContext } from "../../../../components/catalog/viewer";
 import { OrderSummary } from "../../../../components/orders/order-summary";
 import { ApiError, getDeletionStatus, getOrder, getSessionCsrf } from "../../../../lib/api";
 import "../../settings/deletion.css";
+import "../../../(public)/profiles/ratings.css";
 import "./order.css";
 
 export default async function OrderPage({
