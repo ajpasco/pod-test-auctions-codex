@@ -102,18 +102,21 @@
   .fields p {
     line-height: 1.2;
   }
-  /* Fit the amount beside its guidance without compressing the photo picker. */
+  /* Share a line above the full-width amount to keep it clear of Preview. */
   .priceField {
-    grid-template-columns: minmax(0, 1fr) 7rem;
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 0 8px;
+    align-items: baseline;
+    font-size: 14px;
     line-height: 1.25;
   }
-  .priceField input {
-    grid-area: 1 / 2 / 3;
-    align-self: center;
+  .priceField small {
+    font-size: 13px;
   }
+  .priceField input,
   .priceField [role="alert"] {
     grid-column: 1 / -1;
+    font-size: 1rem;
   }
   .fields :focus-visible {
     outline-offset: -2px;

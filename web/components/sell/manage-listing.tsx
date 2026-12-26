@@ -192,6 +192,7 @@ function ListingForm({
   close: (message?: string) => void;
 }) {
   const fields = lot.fields;
+  const cancelIdentity = mode === "cancel" ? "lot-number lot-title" : undefined;
   const [pending, setPending] = useState(false);
   const [scheduled, setScheduled] = useState(fields.start !== "now");
   const [error, setError] = useState("");
@@ -250,12 +251,19 @@ function ListingForm({
         if (e.key === "Escape" && !pending) close();
       }}
     >
-      <form onSubmit={submit} className="stack" noValidate>
-        <p className="muted">Lot {lot.lot_number}</p>
+      <form
+        onSubmit={submit}
+        className="stack"
+        aria-labelledby={cancelIdentity}
+        noValidate
+      >
+        <p className="muted" id="lot-number">
+          Lot {lot.lot_number}
+        </p>
         {mode === "cancel" ? (
           <p>
-            Cancel <strong>{lot.title}</strong>? The auction will be unavailable
-            for bidding.
+            Cancel <strong id="lot-title">{lot.title}</strong>? The auction will
+            be unavailable for bidding.
           </p>
         ) : (
           <>
@@ -360,11 +368,16 @@ function ListingForm({
               className="action"
               disabled={pending}
               autoFocus={mode === "cancel"}
+              aria-describedby={cancelIdentity}
               onClick={() => close()}
             >
               {mode === "cancel" ? "Keep listing" : "Discard changes"}
             </button>
-            <button className="action primary" disabled={pending}>
+            <button
+              className="action primary"
+              disabled={pending}
+              aria-describedby={cancelIdentity}
+            >
               {pending
                 ? "Saving…"
                 : mode === "cancel"
