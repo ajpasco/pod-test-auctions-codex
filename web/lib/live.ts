@@ -1,5 +1,6 @@
 import {
   ApiError,
+  downloadLog,
   getBidTerms,
   getLiveLot,
   getSessionCsrf,
@@ -7,6 +8,17 @@ import {
   type BidTerms,
 } from "./api";
 import { sessionChannel } from "./account-entry";
+
+// A live control can outlast settlement. Only an explicit visit to the
+// public record should fetch the reveals in that case.
+export async function downloadLiveLog(id: string, signal: AbortSignal) {
+  try {
+    return await downloadLog(id, { signal, headers: { "X-Live-Only": "true" } });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return null;
+    throw error;
+  }
+}
 
 // A quiet lot may receive no socket frames while the cookie changes in another
 // tab. Notifications are hints only. Never adopt a new token for an old form.
