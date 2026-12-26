@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { closedOrderLot, orderBuyer } from "./order-fixture";
+import { providerLookup, seasonalOrder } from "./order-fixture";
 import { formatLocalTime } from "../lib/format";
 
 function fixture(...args: string[]) {
@@ -280,4 +281,135 @@ asyncio.run(deliver())`, lot);
     await expect(page.locator("main")).toContainText("Order access unavailable");
     await expect(page.locator("main")).not.toContainText(/Porsche|129,025/);
   });
+});
+
+for (const width of [390, 1280]) {
+  test(`provider outage survives keyboard return and reload until confirmation at ${width}`, async ({ page }) => {
+    test.setTimeout(75000);
+    await page.setViewportSize({ width, height: 844 });
+    const lot = closedOrderLot();
+    await login(page, orderBuyer);
+    await page.goto("/lots/" + lot);
+    await page.getByText("View winning order").click();
+    const pay = page.getByRole("button", { name: "Continue to test checkout" });
+    await expect(pay).toBeEnabled();
+    const order = page.url();
+    const poll = "**/api" + new URL(order).pathname;
+    const heading = page.locator("main h1");
+    async function pending() {
+      await expect(heading).toHaveText("Payment confirmation pending");
+      await expect(page.locator("main").getByRole("status")).toContainText("Waiting for confirmation");
+      await expect(pay).toHaveCount(0);
+    }
+    async function nextRead() {
+      const response = await page.waitForResponse(poll, { timeout: 15000 });
+      return response.json();
+    }
+
+    await pay.click();
+    await page.getByRole("button", { name: /Pay .* in test mode/ }).click();
+    await pending();
+    providerLookup(lot, "offline");
+    await page.reload();
+    await pending();
+    expect(await nextRead()).toMatchObject({ provider_unavailable: true, pending: false });
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Return to order" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(order);
+    await pending();
+    expect((await nextRead()).provider_unavailable).toBe(true);
+    await pending();
+    const reload = await page.reload();
+    const html = await reload!.text();
+    expect(html).toContain("Payment confirmation pending");
+    expect(html).not.toContain("Continue to test checkout");
+    await pending();
+    expect((await nextRead()).provider_unavailable).toBe(true);
+    providerLookup(lot, "complete");
+    expect(await nextRead()).toMatchObject({ provider_unavailable: false, pending: true });
+    await pending();
+    fixture("-m", "app.fixtures.payment_outcomes", "confirm", lot);
+    await expect(heading).toHaveText("Buyer order · Paid", { timeout: 20000 });
+    await expect(pay).toHaveCount(0);
+  });
+}
+
+test("direct order entry waits for an eligible provider result and respects expiry during outage", async ({ page }) => {
+  test.setTimeout(60000);
+  const lot = closedOrderLot();
+  await login(page, orderBuyer);
+  await page.goto("/lots/" + lot);
+  await page.getByText("View winning order").click();
+  const pay = page.getByRole("button", { name: "Continue to test checkout" });
+  await expect(pay).toBeEnabled();
+  const order = page.url();
+  await pay.click();
+  await expect(page.getByText("Cancel and return")).toBeVisible();
+  const hosted = page.url();
+  providerLookup(lot, "offline");
+  await page.goto(order);
+  const heading = page.locator("main h1");
+  await expect(heading).toHaveText("Payment confirmation pending");
+  await expect(pay).toHaveCount(0);
+  providerLookup(lot, "open");
+  await expect(pay).toBeEnabled({ timeout: 15000 });
+  await expect(heading).toHaveText("Winning order");
+  await pay.click();
+  await expect(page).toHaveURL(hosted);
+
+  providerLookup(lot, "offline");
+  try {
+    await page.goto(order);
+    await expect(heading).toHaveText("Payment confirmation pending");
+    fixture("-m", "app.fixtures.payment_outcomes", "expire", lot);
+    await expect(heading).toHaveText("Buyer order · Unpaid", { timeout: 15000 });
+    await expect(pay).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Pay", exact: true })).toBeDisabled();
+  } finally {
+    providerLookup(lot, "open");
+  }
+});
+
+test.describe("Seasonal Won deliveries", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  for (const [instant, eastern, pacific] of [
+    ["2026-12-26T00:32:00Z", "Dec 25, 7:32 PM EST", "Dec 25, 4:32 PM PST"],
+    ["2026-07-04T04:05:00Z", "Jul 4, 12:05 AM EDT", "Jul 3, 9:05 PM PDT"],
+  ]) {
+    test(`${eastern} opens the exact Pacific order at both widths`, async ({ page }) => {
+      test.setTimeout(60000);
+      const order = seasonalOrder(instant);
+      const message = () => {
+        const inbox: { recipient: string; body: string; html_body: string }[] = JSON.parse(fixture("-m", "app.seed", "--mail"));
+        return inbox.find(m => m.body.endsWith(order) && m.body.includes("Complete test checkout"));
+      };
+      await expect.poll(message, { timeout: 30000 }).toBeDefined();
+      const mail = message()!;
+      expect(mail.recipient).toBe(orderBuyer + "@lotline.test");
+      const description = "The final price is $129,025.00. Complete test checkout by " + eastern + ".";
+      expect(mail.body).toBe(description + "\n\n" + order);
+      await login(page, orderBuyer);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("about:blank");
+        await page.setContent(mail.html_body);
+        await expect(page.locator(".card")).toContainText(description);
+        expect((await page.locator(".card").boundingBox())!.width).toBe(width === 390 ? 358 : 472);
+        const link = page.getByRole("link", { name: "Open order" });
+        await expect(link).toHaveAttribute("href", order);
+        await link.press("Enter");
+        await expect(page).toHaveURL(order);
+        const deadline = page.locator("main time");
+        await expect(deadline).toHaveText(pacific);
+        expect(Date.parse((await deadline.getAttribute("datetime"))!)).toBe(Date.parse(instant));
+        await expect(page.locator("main")).toContainText("$129,025.00");
+      }
+      await page.context().clearCookies();
+      await page.goto(order);
+      await expect(page.locator("main")).toContainText("Order access unavailable");
+      await expect(page.locator("main")).not.toContainText(/Porsche|129,025/);
+    });
+  }
 });
