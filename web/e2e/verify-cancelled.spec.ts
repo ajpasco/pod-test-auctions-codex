@@ -6,7 +6,15 @@ import { test, expect, type Page } from "@playwright/test";
 const recorded = "54188c96a8173c1c3b6fe4966f998212dc98bc42a4d636680a52c2a17478dafa";
 const last = "4" + recorded.slice(1);
 
-async function inspect(page: Page, fingerprint: string, failed: boolean, sample = false) {
+async function inspectHistory(page: Page) {
+  const main = page.locator("main");
+  await main.getByText(/event history/i).click();
+  const history = main.getByRole("list", { name: "Event history" });
+  await expect(history).toContainText(/Bidder.*Sealed/);
+  await expect(history).toContainText("Listing removed by an administrator");
+}
+
+async function inspect(page: Page, fingerprint: string, failed: boolean, sample = false, standalone = false) {
   const main = page.locator("main");
   await expect(main).toContainText(fingerprint);
   await expect(main.getByText(/Check failed/)).toHaveCount(failed ? 1 : 0);
@@ -17,10 +25,7 @@ async function inspect(page: Page, fingerprint: string, failed: boolean, sample 
   for (const label of [/reveal/i, /winner/i, /price/i]) {
     await expect(rows.filter({ hasText: label })).toContainText("Not applicable");
   }
-  await main.getByText(/event history/i).click();
-  const history = main.getByRole("list", { name: "Event history" });
-  await expect(history).toContainText(/Bidder.*Sealed/);
-  await expect(history).toContainText("Listing removed by an administrator");
+  if (!standalone) await inspectHistory(page);
   const saving = page.waitForEvent("download");
   await main.getByRole("link", { name: sample ? /save.*sample/i : /Download JSON/ }).click();
   const download = await saving;
@@ -78,8 +83,13 @@ for (const width of [390, 1280]) {
         await expect(main.getByRole("heading", { name: /standalone verifier/i })).toBeVisible();
       }
       await expect(main).toContainText("Leica M6 Classic");
-      await expect(main).toContainText(/Independent copy.*Unavailable/);
-      const failed = await inspect(page, recorded, true, true);
+      if (standalone) {
+        await expect(main).not.toContainText(/Independent copy|event history/i);
+        await expect(main.locator("details")).toHaveCount(0);
+      } else {
+        await expect(main).toContainText(/Independent copy.*Unavailable/);
+      }
+      const failed = await inspect(page, recorded, true, true, standalone);
       expect(failed.name).toBe("leica-cancellation-failed-sample.json");
       expect(createHash("sha256").update(failed.text).digest("hex"))
         .toBe("164a0b4e626d3bb0eefb6f229d17d7e17d1078e81c1ce26a3086fe1042751cf7");
@@ -89,6 +99,8 @@ for (const width of [390, 1280]) {
     }
     await main.getByText("Back to browser checks").click();
     await expect(main.getByText("See standalone result")).toBeVisible();
+    await expect(main).toContainText(/Independent copy.*Unavailable/);
+    await inspectHistory(page);
   });
 }
 
@@ -100,6 +112,25 @@ for (const width of [390, 1280]) {
     await expect(page.locator("main .surface")).toHaveCSS("width", width === 390 ? "358px" : "472px");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+
+  test("keyboard receipt submission moves focus to the cancelled result at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [id, code] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.goto("/verify/receipt");
+    const input = page.getByRole("textbox", { name: /Receipt code/ });
+    await input.focus();
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
+    const link = page.getByRole("link", { name: "View cancellation checks" });
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
+    await expect(link).toHaveCSS("outline-style", "solid");
+    await expect(input).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/verify/lots/" + id);
+  });
 
   test("cancelled receipt has one action and sealed history at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

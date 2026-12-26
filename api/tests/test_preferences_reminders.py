@@ -339,3 +339,25 @@ async def test_extension_during_dispatch(
         assert f">{mail.subject}</h1>" in mail.html_body
         link = f"{settings.app_host}/lots/{lot}"
         assert link in mail.body and f'href="{link}"' in mail.html_body
+
+
+@pytest.fixture(autouse=True)
+async def retire_reminder_lots(database, request, monkeypatch):
+    # The worker sweeps all live lots, even after the test accounts' mail is gone.
+    created = []
+    make_lot = auction
+
+    async def tracked_lot(*args, **kwargs):
+        lot = await make_lot(*args, **kwargs)
+        created.append(lot)
+        return lot
+
+    monkeypatch.setattr(request.module, "auction", tracked_lot)
+    yield
+    if created:
+        async with database.begin() as conn:
+            await conn.execute(
+                db.auctions.update()
+                .where(db.auctions.c.id.in_(created), db.auctions.c.status == "live")
+                .values(status="cancelled")
+            )
