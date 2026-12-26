@@ -11,6 +11,7 @@ export default async function ReceiptPage({
   const code = Array.isArray(query.code) ? query.code[0] : query.code;
   return (
     <main className="stack">
+      <h1>Check a receipt</h1>
       <ReceiptLookup key={code} initial={code} apiHost={webSettings().apiHost} />
     </main>
   );

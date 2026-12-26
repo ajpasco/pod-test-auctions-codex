@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import "./listings.css";
+import Link from "next/link";
 import { ListingSearch } from "../../../components/admin/remove-listing";
 import { listAdminListings } from "../../../lib/api";
 import { webSettings } from "../../../lib/env";
@@ -11,7 +11,13 @@ export default async function ListingsPage() {
     origin: webSettings().apiHost, headers: { Cookie: `${SESSION_COOKIE}=${token}` },
   }).catch(() => null);
   return (
-    <main className="stack admin-listings">
+    <main className="stack">
+      <h1>Administration</h1>
+      <div className="actions">
+        <Link className="action primary" href="/admin/invites">Invite member</Link>
+        <Link className="action" href="/admin/accounts">Accounts</Link>
+        <Link className="action" prefetch={false} href="/admin/audit">Audit log</Link>
+      </div>
       <ListingSearch initial={listings} />
     </main>
   );

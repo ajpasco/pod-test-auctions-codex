@@ -34,11 +34,7 @@ async def account(session: AsyncSession, name: str) -> UUID:
 
 
 async def seed(
-    settings: Settings,
-    database: AsyncEngine,
-    action: str = "porsche",
-    *,
-    bidders: tuple[str, str] = ("close-runner", "catalog-confirmed"),
+    settings: Settings, database: AsyncEngine, action: str = "porsche"
 ) -> UUID:
     settings.require_local()
     hashed = await run_in_threadpool(password_hash.hash, PASSPHRASE)
@@ -47,7 +43,7 @@ async def seed(
     title = "1989 Porsche 911 Turbo" if car else "Danish Teak Lounge Chair"
     price = 12850000 if car else 115000
     async with AsyncSession(database) as session:
-        for name in ("close-seller", *bidders):
+        for name in ("close-seller", "close-runner"):
             await session.execute(
                 insert(users)
                 .values(
@@ -88,8 +84,8 @@ async def seed(
         await opening(session, key, start, title, price, start, end, 0)
         if car:
             for bidder, maximum in [
-                (bidders[0], 12900000),
-                (bidders[1], 13100000),
+                ("close-runner", 12900000),
+                ("catalog-confirmed", 13100000),
             ]:
                 await place(
                     session,
