@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { test, expect, type Page } from "@playwright/test";
+import type { ManagedLot } from "../lib/api";
 import { webSettings } from "../lib/env";
 
 async function settings(page: Page, name: string) {
@@ -68,7 +69,7 @@ test("pending seller cancels only the scheduled chair, tracks Leica and pays", a
   const path = await chair
     .getByRole("link", { name: "View public listing" })
     .getAttribute("href");
-  await chair.getByRole("button", { name: "Cancel", exact: true }).click();
+  await chair.getByRole("button", { name: /^Cancel Danish Teak Lounge Chair listing · Lot \d+$/ }).click();
   await chair.getByRole("button", { name: "Cancel listing" }).click();
   await expect(chair).toContainText("Cancelled");
   await main.getByRole("link", { name: /accepted bids.*Leica/i }).click();
@@ -139,7 +140,7 @@ test("last cancellation signs out automatically without a second request", async
   await page.getByRole("button", { name: "Request deletion" }).click();
   const main = page.locator("main");
   await main.getByText("View listings").click();
-  await main.getByRole("button", { name: "Cancel", exact: true }).click();
+  await main.getByRole("button", { name: /^Cancel Desk light listing · Lot \d+$/ }).click();
   await main.getByRole("button", { name: "Cancel listing" }).click();
   await expect(main).toContainText("signed out", { timeout: 10000 });
   expect((await page.request.get("/api/session")).status()).toBe(401);
@@ -224,7 +225,7 @@ for (const width of [1280, 390]) {
     const cancel = page.getByRole("button", { name: "Cancel listing", exact: true });
     await expect(cancel).toBeEnabled();
     await other.getByRole("link", { name: "View listings" }).click();
-    await other.getByRole("button", { name: "Cancel", exact: true }).click();
+    await other.getByRole("button", { name: new RegExp("^Cancel " + title + " listing · Lot \\d+$") }).click();
     await expect(other.locator("form strong")).toHaveText(title);
     await other.getByRole("button", { name: "Cancel listing", exact: true }).click();
     await expect(other.locator("main")).toContainText("signed out", { timeout: 10000 });
@@ -235,3 +236,48 @@ for (const width of [1280, 390]) {
     expect((await page.request.get("/api/session")).status()).toBe(401);
   });
 }
+
+test("pending cancellation names and opens each same-title lot before its first bid", async ({ page }) => {
+  seed();
+  await settings(page, "delete-targets");
+  await page.getByRole("button", { name: "Request deletion" }).click();
+  await page.getByRole("link", { name: "View listings" }).first().click();
+  const main = page.locator("main");
+  await expect(main.locator("h1")).toHaveText("Seller listings · Deletion pending");
+  const lots: ManagedLot[] = await (await page.request.get("/api/seller/listings")).json();
+  const pair = lots.filter((lot) => !lot.bid_count);
+  expect(pair.map((lot) => lot.status).sort()).toEqual(["live", "scheduled"]);
+  expect(pair[0].title).toBe(pair[1].title);
+  const bid = lots.find((lot) => lot.bid_count === 1)!;
+  expect(bid.status).toBe("live");
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const blocked = main.getByRole("article", { name: bid.title });
+    await expect(blocked).toContainText("This auction has bids and can only be cancelled by an admin.");
+    await expect(blocked.getByRole("button", { name: /cancel/i })).toHaveCount(0);
+    for (const lot of pair) {
+      const number = "Lot " + lot.lot_number;
+      const row = main.locator("article").filter({
+        has: page.getByText(new RegExp("No accepted bids · " + number + "$")),
+      });
+      const link = row.getByRole("link", { name: "View public listing" });
+      await expect(link).toHaveAttribute("href", "/lots/" + lot.id);
+      const label = "Cancel " + lot.title + " listing · " + number;
+      const cancel = row.getByRole("button");
+      await expect(cancel).toHaveText(label);
+      await expect(cancel).toHaveAccessibleName(label);
+      await link.focus();
+      await page.keyboard.press("Tab");
+      await expect(cancel).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await cancel.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
+      await page.keyboard.press("Enter");
+      await expect(main.locator("form strong")).toHaveText(lot.title);
+      await expect(main.locator("#lot-number")).toHaveText(number);
+      await expect(main.getByRole("button", { name: "Keep listing" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(cancel).toBeFocused();
+    }
+  }
+});

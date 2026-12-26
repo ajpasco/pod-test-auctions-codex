@@ -235,11 +235,13 @@ test("automatic deletion reaches an open cancellation when another tab clears th
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByRole("button", { name: "Request deletion" }).click();
   await page.getByText("View listings").click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const status = await page.getByText(/^Live · No accepted bids · Lot \d+$/).innerText();
+  const name = "Cancel " + camera + " listing · " + status.split(" · ").at(-1);
+  await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("button", { name: "Keep listing" })).toBeFocused();
   const other = await context.newPage();
   await other.goto(manage);
-  await other.getByRole("button", { name: "Cancel", exact: true }).click();
+  await other.getByRole("button", { name, exact: true }).click();
   await other.getByRole("button", { name: "Cancel listing", exact: true }).click();
   await expect(other.locator("main")).toContainText("signed out", { timeout: 10000 });
   await expect(page.locator("main")).toContainText("signed out", { timeout: 10000 });
