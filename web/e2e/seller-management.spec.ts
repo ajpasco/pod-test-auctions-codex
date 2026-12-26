@@ -109,9 +109,11 @@ for (const width of [390, 1280]) {
       if (width === 1280) expect(statusBox.y).toBe(titleBox.y);
       expect(statusBox.x).toBeGreaterThanOrEqual(titleBox.x);
       const cancel = card(other).getByRole("button", { name: "Cancel", exact: true });
+      const lotNumber = (await card(other).getByText(/^Lot /).innerText()).split(" · ")[0];
       await cancel.press("Enter");
       const keep = main.getByRole("button", { name: "Keep listing" });
       await expect(keep).toBeFocused();
+      await checkCancellationFocus(page, lotNumber, other);
       await expect(main.getByRole("heading", { level: 1 })).toHaveText("Cancel a listing with no bids");
       await expect(main.locator("article")).toHaveCount(1);
       await expect(main).not.toContainText(nikon);
@@ -161,6 +163,21 @@ async function newSeller(page: import("@playwright/test").Page) {
 
 const camera = "Nikon F3 HP with 50mm Lens";
 
+async function checkCancellationFocus(
+  page: import("@playwright/test").Page, number: string, title: string,
+) {
+  const keep = page.getByRole("button", { name: "Keep listing", exact: true });
+  const confirm = page.getByRole("button", { name: "Cancel listing", exact: true });
+  const identity = number + " " + title;
+  await expect(keep).toBeFocused();
+  await expect.soft(keep).toHaveAccessibleDescription(identity, { timeout: 1000 });
+  await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await expect.soft(confirm).toHaveAccessibleDescription(identity, { timeout: 1000 });
+  await page.keyboard.press("Shift+Tab");
+  await expect(keep).toBeFocused();
+}
+
 async function publishCamera(page: import("@playwright/test").Page) {
   await page.goto("/sell");
   await page.locator('[name="title"]').fill(camera);
@@ -204,6 +221,7 @@ test("phone live status and lot identity survive identical titles and direct man
     await expect(page.getByRole("button", { name: "Keep listing" })).toBeFocused();
     await expect(page.locator("form strong")).toHaveText(camera);
     await expect(page.locator("form").getByText(number, { exact: true })).toBeVisible();
+    await checkCancellationFocus(page, number, camera);
     await page.keyboard.press("Escape");
     await expect(cancel).toBeFocused();
   }

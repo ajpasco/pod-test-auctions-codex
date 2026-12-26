@@ -208,6 +208,15 @@ test("phone photo picker keeps its position in the draft and title correction", 
     expect.soft(Math.abs(box.y - top)).toBeLessThan(4);
     await expect(picker).toBeInViewport({ ratio: 1 });
     expect(box.y + box.height).toBeLessThanOrEqual((await preview.boundingBox())!.y - 8);
+    const price = field("price");
+    const amount = (await price.boundingBox())!;
+    expect.soft(amount.x).toBe(box.x);
+    expect.soft(amount.width).toBe(box.width);
+    await price.locator("..").scrollIntoViewIfNeeded();
+    await expect(price.locator("..")).toBeInViewport({ ratio: 1 });
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    const label = (await price.locator("..").boundingBox())!;
+    expect(label.y + label.height).toBeLessThanOrEqual((await preview.boundingBox())!.y - 8);
   }
   // Measured from the top of each approved 390px screen.
   await checkPicker(670);
@@ -222,4 +231,12 @@ test("phone photo picker keeps its position in the draft and title correction", 
   await expect(field("title")).toBeFocused();
   await expect(page.locator("form").getByRole("alert")).toBeInViewport({ ratio: 1 });
   await checkPicker(697);
+  await field("title").fill("Nikon F3");
+  await field("price").fill("0");
+  await preview.press("Enter");
+  await expect(field("price")).toBeFocused();
+  await expect(field("price")).toHaveAccessibleDescription("Enter $1.00 to $10,000.00");
+  await expect(field("price").locator("..")).toBeInViewport({ ratio: 1 });
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  expect((await field("price").boundingBox())!.x).toBe((await picker.boundingBox())!.x);
 });
