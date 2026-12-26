@@ -1,33 +1,28 @@
-import { cookies } from "next/headers";
 import { PendingDeletion } from "../../../components/account/delete-account";
 import { EmailPreferences } from "../../../components/account/email-preferences";
+import { catalogContext } from "../../../components/catalog/viewer";
 import {
-  getDeletionStatus,
   getPreferences,
   getProfile,
-  getSession,
   getSessionCsrf,
 } from "../../../lib/api";
-import { webSettings } from "../../../lib/env";
-import { SESSION_COOKIE } from "../../../lib/session";
+import { memberDeletionStatus } from "../../../lib/deletion-status";
 import "./settings.css";
 import "./deletion.css";
 
 export default async function SettingsPage() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const options = {
-    origin: webSettings().apiHost,
-    headers: { Cookie: `${SESSION_COOKIE}=${token}` },
-  };
-  // Bind writes to the session that loaded this form, even across tab changes.
-  const data = await Promise.all([
-    getSession(options),
-    getPreferences(options),
-    getSessionCsrf(options),
-    getDeletionStatus(options),
-  ]).catch(() => null);
+  const { viewer, options } = await catalogContext();
+  const member = viewer.state === "member" ? viewer.member : null;
+  // Keep reads and the write token tied to the session that loaded this form.
+  const data =
+    member &&
+    (await Promise.all([
+      getPreferences(options),
+      getSessionCsrf(options),
+      memberDeletionStatus(member.id, options),
+    ]).catch(() => null));
 
-  if (!data)
+  if (!member || !data)
     return (
       <main className="stack">
         <p className="error" role="alert">
@@ -39,12 +34,12 @@ export default async function SettingsPage() {
       </main>
     );
 
-  const [member, preferences, session, deletion] = data;
+  const [preferences, session, deletion] = data;
   if (deletion.state === "pending")
     return (
       <main className="stack deletion-page">
         <h1>Settings · Deletion pending</h1>
-        <PendingDeletion member={member.id} initial={deletion} />
+        <PendingDeletion key={member.id} member={member.id} initial={deletion} />
       </main>
     );
 

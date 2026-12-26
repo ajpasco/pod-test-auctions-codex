@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { notifySessionChange, sessionChannel } from "../../lib/account-entry";
-import { useActionState } from "../../lib/action-state";
+import { ACTION_FAILURE, useActionState } from "../../lib/action-state";
 import {
   ApiError,
-  getDeletionStatus,
   getProfile,
   getSession,
   requestDeletion,
-  type DeletionStatus,
+  type MemberDeletionStatus,
   type Obligation,
 } from "../../lib/api";
+import { memberDeletionStatus } from "../../lib/deletion-status";
 
 function complete() {
   notifySessionChange();
@@ -56,34 +56,45 @@ export function DeleteAccount({ csrf }: { csrf: string }) {
   );
 }
 
+// A session change hides the previous snapshot while checking (undefined).
+// A refused or unbound response clears it and offers a retry (null).
+export type DeletionSnapshot = MemberDeletionStatus | null | undefined;
+
 // An expired session alone does not imply deletion. Confirm that the
 // pending member's public profile is gone before announcing completion.
 export function useDeletionMonitor(
   member: string,
-  onStatus?: (latest: DeletionStatus) => void,
+  onStatus?: (latest: DeletionSnapshot) => void,
 ) {
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
+    let controller: AbortController | undefined;
     let timer: number;
-    let checking = false;
     async function check() {
-      if (checking) return;
-      checking = true;
       clearTimeout(timer);
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+
+      async function stillCurrent() {
+        const current = await getSession({ signal });
+        if (signal.aborted) return false;
+        if (current.id === member) return true;
+        onStatus?.(undefined);
+        window.location.reload();
+        return false;
+      }
+
       try {
-        if ((await getSession({ signal })).id !== member)
-          return window.location.reload();
+        if (!(await stillCurrent())) return;
         if (onStatus) {
-          const latest = await getDeletionStatus({ signal });
-          // A tab can switch accounts while the private read is in flight.
-          if ((await getSession({ signal })).id !== member)
-            return window.location.reload();
+          const latest = await memberDeletionStatus(member, { signal });
+          if (signal.aborted || !(await stillCurrent())) return;
           if (!signal.aborted) onStatus(latest);
         }
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof ApiError && error.status === 401) {
+          onStatus?.(undefined);
           try {
             await getProfile(member, { signal });
           } catch (reason) {
@@ -97,16 +108,20 @@ export function useDeletionMonitor(
           if (!signal.aborted) window.location.replace("/sign-in");
           return;
         }
+        if (error instanceof ApiError && error.status === 403) onStatus?.(null);
       }
-      checking = false;
       if (!signal.aborted) timer = window.setTimeout(check, 2000);
     }
     const channel = sessionChannel();
-    channel?.addEventListener("message", check);
+    channel?.addEventListener("message", () => {
+      // Hide the previous snapshot until the new session is verified.
+      onStatus?.(undefined);
+      void check();
+    });
     timer = window.setTimeout(check, 1500);
     return () => {
       channel?.close();
-      controller.abort();
+      controller?.abort();
       clearTimeout(timer);
     };
   }, [member, onStatus]);
@@ -135,15 +150,24 @@ export function PendingDeletion({
   initial,
 }: {
   member: string;
-  initial?: DeletionStatus;
+  initial?: MemberDeletionStatus;
 }) {
-  const [status, setStatus] = useState(initial);
+  const [status, setStatus] = useState<DeletionSnapshot>(initial);
   useDeletionMonitor(member, initial ? setStatus : undefined);
-  if (!status)
+  if (!initial)
     return (
       <a className="action" href="/settings">
         Back to deletion status
       </a>
+    );
+  if (status === undefined)
+    return <p role="status">Checking deletion status…</p>;
+  if (!status || status.member_id !== member)
+    return (
+      <section className="surface stack">
+        <p className="error" role="alert">{ACTION_FAILURE}</p>
+        <a className="action" href="/settings">Try again</a>
+      </section>
     );
   const directCancel = (item: Obligation) =>
     item.can_cancel && item.status === "live";

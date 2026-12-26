@@ -16,11 +16,10 @@ import {
   cancelSellerListing,
   editSellerListing,
   getSessionCsrf,
-  type DeletionStatus,
   type ManagedLot,
 } from "../../lib/api";
 import { formatUsd, formatCount, localDateInput } from "../../lib/format";
-import { useDeletionMonitor } from "../account/delete-account";
+import { useDeletionMonitor, type DeletionSnapshot } from "../account/delete-account";
 import { LocalTime } from "../catalog/gallery";
 import styles from "./form.module.css";
 
@@ -31,8 +30,8 @@ type Action = "edit" | "cancel";
 function WatchCancellation({ member }: { member: string }) {
   const router = useRouter();
   const update = useCallback(
-    (status: DeletionStatus) => {
-      if (status.state === "pending") router.refresh();
+    (status: DeletionSnapshot) => {
+      if (status?.state === "pending") router.refresh();
     },
     [router],
   );
