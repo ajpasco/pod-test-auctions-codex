@@ -605,7 +605,45 @@ dialog:not([open]) { display: none; }
     <a class="button" id="cancelled-listing-back" href="#deletion-listings">View your listings</a>
   </div>
 </section>
-<section id="seller-bids" class="screen " aria-labelledby="seller-bids-heading"><h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2><div class="surface narrow"><h3>Leica M6 Classic</h3><dl><dt>Current price</dt><dd>$2,875.00</dd><dt>Bids</dt><dd>19</dd></dl><p class="notice ">This auction has bids and can only be cancelled by an admin.</p><a class="button" href="#deletion-leica" data-seller-tracking>View public log</a></div>
+<section id="seller-bids" class="screen" aria-labelledby="seller-bids-heading">
+  <h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2>
+  <div class="surface live-detail">
+    <header class="row" style="display: flex">
+      <button type="button" data-watch="1268" aria-label="Watch Leica M6 Classic" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg><span>Watch</span></button>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1268 · Cameras</span>
+      <h3>Leica M6 Classic</h3>
+      <div>Current price<br><strong class="price">$2,875.00</strong></div>
+      <time>1h 11m</time>
+      <p>Ends <time>Dec 19, 1:14 AM EST</time></p>
+      <p>19 accepted bids</p>
+      <p>Bidding unavailable. You can’t bid on your own lot.</p>
+      <details class="item-details" id="seller-tracking">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 19 · Bidder 24</span><span>Sealed</span></li>
+          <li><span>Bid 18 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 17 · Bidder 13</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#receipt-match">Check an earlier live receipt</a>
+        <div><a class="button" href="../idea/lotline-1268.json" download>Save live log</a></div>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>This auction has bids and can only be cancelled by an admin.</p>
+      <a class="button" href="#seller-listings">Manage listing</a>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
+  </div>
 </section>
 <section id="seller-own-bid" class="screen " aria-labelledby="seller-own-bid-heading"><h2 class="screen-heading" id="seller-own-bid-heading">Seller tries to bid on their listing</h2><div class="surface narrow"><p class="notice error">You can’t bid on your own listing.</p><a class="button" href="#seller-listings">Back to your listings</a></div>
 </section>
@@ -2241,6 +2279,11 @@ try { saved = new Set(JSON.parse(localStorage.getItem('lotline-preview-watches')
 function updateWatchlist() {
   document.querySelectorAll('[data-watch]').forEach((control) => {
     control.setAttribute('aria-pressed', String(saved.has(control.dataset.watch)));
+    if (control.closest('#seller-bids')) {
+      const label = saved.has(control.dataset.watch) ? 'Unwatch' : 'Watch';
+      control.querySelector('span').textContent = label;
+      control.setAttribute('aria-label', label + ' Leica M6 Classic');
+    }
   });
   const items = byId('watch-items');
   items.replaceChildren();
@@ -2682,14 +2725,10 @@ byId('confirm-cancel-listing').addEventListener('click', () => {
 });
 document.querySelectorAll('a[href="#deletion-leica"]').forEach((action) => {
   action.addEventListener('click', () => {
-    const sellerTracking = action.hasAttribute('data-seller-tracking');
-    byId('leica-tracking-notice').textContent = sellerTracking ?
-      'This auction has accepted bids. Only an admin can cancel it.' :
-      'Deletion pending. You can follow this auction and complete any order if you win.';
-    byId('deletion-leica-heading').textContent = sellerTracking ? 'Leica · Public bid history' : 'Leica · Tracking during deletion';
     const back = byId('leica-tracking-back');
-    back.href = sellerTracking ? '#seller-bids' : '#' + (action.closest('section')?.id === 'deletion-listings' ? 'deletion-listings' : 'deletion-pending');
-    back.textContent = sellerTracking ? 'Back to seller view' : (back.hash === '#deletion-listings' ? 'Back to listings' : 'Back to deletion status');
+    const fromListings = action.closest('section')?.id === 'deletion-listings';
+    back.href = fromListings ? '#deletion-listings' : '#deletion-pending';
+    back.textContent = fromListings ? 'Back to listings' : 'Back to deletion status';
   });
 });
 document.querySelectorAll('[data-listing-form]').forEach((form) => {
