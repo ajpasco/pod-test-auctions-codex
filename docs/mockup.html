@@ -248,7 +248,58 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="scheduled" class="screen " aria-labelledby="scheduled-heading"><h2 class="screen-heading" id="scheduled-heading">Scheduled lot</h2><div class="surface narrow"><div data-public-listing="photos" class="stack"><figure class="art design" role="img" aria-label="Original placeholder illustration of Danish Teak Lounge Chair"><span></span></figure></div><h3 data-public-listing="title">Danish Teak Lounge Chair</h3><p data-public-listing="description">Solid teak frame with refinished arms and new oatmeal upholstery. Light wear on the rear legs.</p><dl><dt>Status</dt><dd id="public-scheduled-status">Scheduled</dd><dt>Location</dt><dd data-public-listing="location">Portland, OR</dd><dt>Category</dt><dd data-public-listing="category">Design</dd><dt>Starting price</dt><dd data-public-listing="price">$1,150.00</dd><dt>Starts</dt><dd data-public-listing="start">Dec 24, 7:00 PM EST</dd><dt>Duration</dt><dd data-public-listing="duration">3 days</dd></dl><p class="notice" id="public-scheduled-notice">Bidding opens at the scheduled start.</p><a class="button" href="#scheduled-results">Back to Browse</a></div>
 </section>
-<section id="other-featured" class="screen " aria-labelledby="other-featured-heading"><h2 class="screen-heading" id="other-featured-heading">Rolex auction</h2><div class="surface wide"><div class="split"><figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II"><span></span></figure><div class="stack"><h3>Rolex GMT-Master II “Pepsi”</h3><div class="row space"><div><small>Current price</small><p class="price">$10,875.00</p></div><div><small>Time left</small><p class="lead"><time>28m 42s</time></p></div></div><dl><dt>Accepted bids</dt><dd>29</dd><dt>Location</dt><dd>Brooklyn, NY</dd></dl><label for="rolex-max">Your maximum <small>Required · USD · $10,900.00–$1,000,000.00 · up to two decimals</small></label><input id="rolex-max" type="text" inputmode="decimal" value="10925.00" required aria-describedby="rolex-error"><p class="error" id="rolex-error" role="alert" hidden></p><div class="row"><button type="button" class="icon-button" data-watch="1294" aria-label="Watch Rolex GMT-Master II" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button primary" href="#rolex-review">Review Rolex bid</a></div></div></div></div>
+<section id="other-featured" class="screen " aria-labelledby="other-featured-heading"><h2 class="screen-heading" id="other-featured-heading">Rolex auction</h2>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1294" aria-label="Watch Rolex GMT-Master II" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#rolex-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II"><span></span></figure>
+      <button type="button" commandfor="other-featured-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1294 · Watches</span>
+      <h3>Rolex GMT-Master II “Pepsi”</h3>
+      <div>Current price · <strong class="price">$10,875.00</strong></div>
+      <div><time class="warning">28m 42s · Ending soon</time> · 29 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:48:42 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="rolex-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="rolex-max">−</button>
+          <input id="rolex-max" type="text" data-minimum="10900" maxlength="10" inputmode="decimal" value="10925.00" required aria-describedby="rolex-max-help rolex-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="rolex-max">+</button>
+        </div>
+        <small id="rolex-max-help">Required · $10,900.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="rolex-error" role="alert" hidden></p>
+        <a class="button primary" href="#rolex-review">Review Rolex bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 29 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 28 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 27 · Bidder 3</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Stainless steel GMT with a red and blue bezel and original bracelet.</p>
+      <p>Condition · Used</p>
+      <p>Location · Brooklyn, NY</p>
+      <p>Seller · Alex Chen</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:48 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="other-featured-zoom" aria-label="Rolex GMT-Master II “Pepsi” image preview">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II"><span></span></figure>
+      <button type="button" commandfor="other-featured-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="live-lot" class="screen " aria-labelledby="live-lot-heading"><h2 class="screen-heading" id="live-lot-heading">Live lot and maximum bid</h2>
   <div class="surface live-detail">
@@ -408,35 +459,81 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="porsche-leading-48" class="screen" aria-labelledby="porsche-leading-48-heading">
   <h2 class="screen-heading" id="porsche-leading-48-heading">Porsche · Leading after bid 48</h2>
-  <div class="surface narrow">
-    <h3>1989 Porsche 911 Turbo</h3>
-    <p class="pass">You’re leading</p>
-    <dl><dt>Public price</dt><dd data-porsche-price>$129,025.00</dd><dt>Your private maximum</dt><dd id="porsche-current-max">$131,000.00</dd><dt>Accepted bids</dt><dd>48</dd><dt>Time left</dt><dd class="warning">1m 30s</dd></dl>
-    <label for="porsche-raise-max">Raise your maximum<small id="porsche-raise-hint">Required · USD · up to two decimals · more than your previous maximum · up to $1,000,000.00</small></label>
-    <div class="money-step">
-      <button type="button" data-step="-25" data-step-field="porsche-raise-max" aria-label="Subtract $25">−</button>
-      <input id="porsche-raise-max" inputmode="decimal" value="131025.00" data-minimum="131000.01" required aria-describedby="porsche-raise-hint porsche-raise-error">
-      <button type="button" data-step="25" data-step-field="porsche-raise-max" aria-label="Add $25">+</button>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#porsche-raise-max">Bid</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
     </div>
-    <p class="error" id="porsche-raise-error" role="alert" hidden></p>
-    <a class="button primary" href="#porsche-raise-review">Review increase</a>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1308 · Cars</span>
+      <h3>1989 Porsche 911 Turbo</h3>
+      <div>Current price · <strong class="price" data-porsche-price>$129,025.00</strong></div>
+      <div><time class="warning">1m 30s · Ending soon</time> · 48 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:30:00 PM EST</time></small>
+      <p class="pass">You’re leading</p>
+      <p>Your private maximum · <span id="porsche-current-max">$131,000.00</span></p>
+      <div class="stack compact bid-entry">
+        <label for="porsche-raise-max">Raise your maximum<small id="porsche-raise-hint">Required · USD · up to two decimals · more than your previous maximum · up to $1,000,000.00</small></label>
+        <div class="money-step">
+          <button type="button" data-step="-25" data-step-field="porsche-raise-max" aria-label="Subtract $25">−</button>
+          <input id="porsche-raise-max" inputmode="decimal" value="131025.00" data-minimum="131000.01" required aria-describedby="porsche-raise-hint porsche-raise-error">
+          <button type="button" data-step="25" data-step-field="porsche-raise-max" aria-label="Add $25">+</button>
+        </div>
+        <p class="error" id="porsche-raise-error" role="alert" hidden></p>
+        <a class="button primary" href="#porsche-raise-review">Review increase</a>
+      </div>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
+      <p>Condition · Used</p>
+      <p>Location · Scottsdale, AZ</p>
+      <p>Seller · Mateo Alvarez</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:30 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="porsche-leading-49" class="screen" aria-labelledby="porsche-leading-49-heading">
   <h2 class="screen-heading" id="porsche-leading-49-heading">Porsche · Leading after bid <span data-extension-count>49</span></h2>
-  <div class="surface narrow">
-    <h3>1989 Porsche 911 Turbo</h3>
-    <p class="notice pass" role="status">Bidding extended · You’re still leading</p>
-    <dl><dt>Public price</dt><dd data-porsche-price>$129,025.00</dd><dt>Your private maximum</dt><dd id="porsche-extended-max">$131,025.00</dd><dt>Accepted bids</dt><dd data-extension-count>49</dd><dt>Closes</dt><dd data-extension-deadline>Dec 23, 7:32 PM EST</dd><dt>Time left</dt><dd class="warning">2m 00s</dd></dl>
-    <label for="porsche-extension-max">Raise your maximum<small id="porsche-extension-hint">Required · USD · up to two decimals · more than your previous maximum · up to $1,000,000.00</small></label>
-    <div class="money-step">
-      <button type="button" data-step="-25" data-step-field="porsche-extension-max" aria-label="Subtract $25">−</button>
-      <input id="porsche-extension-max" inputmode="decimal" value="131050.00" data-minimum="131025.01" required aria-describedby="porsche-extension-hint porsche-extension-error">
-      <button type="button" data-step="25" data-step-field="porsche-extension-max" aria-label="Add $25">+</button>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#porsche-extension-max">Bid</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
     </div>
-    <p class="error" id="porsche-extension-error" role="alert" hidden></p>
-    <a class="button primary" href="#porsche-raise-review">Review increase</a>
-    <div class="row"><a class="button" data-latest-porsche-receipt href="#porsche-live-receipt-49">Check receipt</a><a class="button primary" id="porsche-final-example" href="#sold">Continue to the winning result at close</a></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1308 · Cars</span>
+      <h3>1989 Porsche 911 Turbo</h3>
+      <div>Current price · <strong class="price" data-porsche-price>$129,025.00</strong></div>
+      <div><time class="warning">2m 00s · Ending soon</time> · <span data-extension-count>49</span> accepted bids</div>
+      <small>Ends <time data-extension-deadline>Dec 23, 7:32 PM EST</time></small>
+      <p class="notice pass" role="status">Bidding extended · You’re still leading</p>
+      <p>Your private maximum · <span id="porsche-extended-max">$131,025.00</span></p>
+      <div class="stack compact bid-entry">
+        <label for="porsche-extension-max">Raise your maximum<small id="porsche-extension-hint">Required · USD · up to two decimals · more than your previous maximum · up to $1,000,000.00</small></label>
+        <div class="money-step">
+          <button type="button" data-step="-25" data-step-field="porsche-extension-max" aria-label="Subtract $25">−</button>
+          <input id="porsche-extension-max" inputmode="decimal" value="131050.00" data-minimum="131025.01" required aria-describedby="porsche-extension-hint porsche-extension-error">
+          <button type="button" data-step="25" data-step-field="porsche-extension-max" aria-label="Add $25">+</button>
+        </div>
+        <p class="error" id="porsche-extension-error" role="alert" hidden></p>
+        <a class="button primary" href="#porsche-raise-review">Review increase</a>
+      </div>
+      <div class="row"><a class="button" data-latest-porsche-receipt href="#porsche-live-receipt-49">Check receipt</a><a class="button primary" id="porsche-final-example" href="#sold">Continue to the winning result at close</a></div>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
+      <p>Condition · Used</p>
+      <p>Location · Scottsdale, AZ</p>
+      <p>Seller · Mateo Alvarez</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:30 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="reconnecting" class="screen " aria-labelledby="reconnecting-heading"><h2 class="screen-heading" id="reconnecting-heading">Live connection interrupted</h2><div class="surface narrow"><p class="notice warning">Reconnecting</p><dl><dt>Last known price</dt><dd>$129,025.00</dd><dt>Last known bid count</dt><dd>48</dd></dl><button type="button" disabled>Confirm bid</button></div>
@@ -519,13 +616,32 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="deletion-leica" class="screen" aria-labelledby="deletion-leica-heading">
   <h2 class="screen-heading" id="deletion-leica-heading">Leica · Tracking during deletion</h2>
-  <div class="surface narrow">
-    <h3>Leica M6 Classic</h3>
-    <p class="notice warning" id="leica-tracking-notice">Deletion pending. You can follow this auction and complete any order if you win.</p>
-    <dl><dt>Lot</dt><dd>1268</dd><dt>Current price</dt><dd>$2,875.00</dd><dt>Accepted bids</dt><dd>19</dd><dt>Time left</dt><dd>1h 11m</dd></dl>
-    <details class="item-details"><summary>Public bid history</summary><ul class="log"><li><span>Bid 19 · Bidder 24</span><span>Sealed</span></li><li><span>Bid 18 · Bidder 1</span><span>Sealed</span></li><li><span>Bid 17 · Bidder 13</span><span>Sealed</span></li></ul></details>
-    <div class="row"><button type="button" disabled>Place bid</button><button type="button" disabled>Raise maximum</button></div>
-    <div class="row"><a class="button" href="../idea/lotline-1268.json" download>Save live log</a><a class="button" id="leica-tracking-back" href="#deletion-pending">Back to deletion status</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="../idea/lotline-1268.json" download>Save live log</a>
+      <a class="button" id="leica-tracking-back" href="#deletion-pending">Back to deletion status</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1268 · Cameras</span>
+      <h3>Leica M6 Classic</h3>
+      <div>Current price · <strong class="price">$2,875.00</strong></div>
+      <div><time>1h 11m</time> · 19 accepted bids</div>
+      <small>Ends <time>Dec 19, 1:14:00 AM EST</time></small>
+      <p class="notice warning" id="leica-tracking-notice">Deletion pending. You can follow this auction and complete any order if you win.</p>
+      <details class="item-details"><summary>Public bid history</summary><ul class="log"><li><span>Bid 19 · Bidder 24</span><span>Sealed</span></li><li><span>Bid 18 · Bidder 1</span><span>Sealed</span></li><li><span>Bid 17 · Bidder 13</span><span>Sealed</span></li></ul></details>
+      <div class="row"><button type="button" disabled>Place bid</button><button type="button" disabled>Raise maximum</button></div>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Seller · Casey Rivera</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="deletion-complete" class="screen" aria-labelledby="deletion-complete-heading">
@@ -605,7 +721,31 @@ dialog:not([open]) { display: none; }
     <a class="button" id="cancelled-listing-back" href="#deletion-listings">View your listings</a>
   </div>
 </section>
-<section id="seller-bids" class="screen " aria-labelledby="seller-bids-heading"><h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2><div class="surface narrow"><h3>Leica M6 Classic</h3><dl><dt>Current price</dt><dd>$2,875.00</dd><dt>Bids</dt><dd>19</dd></dl><p class="notice ">This auction has bids and can only be cancelled by an admin.</p><a class="button" href="#deletion-leica" data-seller-tracking>View public log</a></div>
+<section id="seller-bids" class="screen " aria-labelledby="seller-bids-heading"><h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#deletion-leica" data-seller-tracking>View public log</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1268 · Cameras</span>
+      <h3>Leica M6 Classic</h3>
+      <div>Current price · <strong class="price">$2,875.00</strong></div>
+      <div><time>1h 11m</time> · 19 accepted bids</div>
+      <small>Ends <time>Dec 19, 1:14:00 AM EST</time></small>
+      <p class="notice ">This auction has bids and can only be cancelled by an admin.</p>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Seller · Casey Rivera</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
+  </div>
 </section>
 <section id="seller-own-bid" class="screen " aria-labelledby="seller-own-bid-heading"><h2 class="screen-heading" id="seller-own-bid-heading">Seller tries to bid on their listing</h2><div class="surface narrow"><p class="notice error">You can’t bid on your own listing.</p><a class="button" href="#seller-listings">Back to your listings</a></div>
 </section>
@@ -887,15 +1027,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1291" class="screen" aria-labelledby="lot-1291-heading">
   <h2 class="screen-heading" id="lot-1291-heading">Eames Lounge Chair and Ottoman in Santos Palisander</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art design" role="img" aria-label="Original placeholder illustration of Eames Lounge Chair and Ottoman in Santos Palisander"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1291</dd><dt>Category</dt><dd>Design</dd><dt>Current price</dt><dd>$3,650.00</dd><dt>Accepted bids</dt><dd>17</dd><dt>Time left</dt><dd>43m 10s</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1291-max">−</button><label for="bid-1291-max">Your maximum <small>Required · USD · $3,675.00–$1,000,000.00 · up to two decimals</small><input id="bid-1291-max" inputmode="decimal" maxlength="10" value="3675.00" required aria-describedby="bid-1291-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1291-max">+</button></div>
-    <p class="error" id="bid-1291-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1291-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1291" aria-label="Watch Eames Lounge Chair and Ottoman in Santos Palisander" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1291" aria-label="Watch Eames Lounge Chair and Ottoman in Santos Palisander" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1291-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art design" role="img" aria-label="Original placeholder illustration of Eames Lounge Chair and Ottoman in Santos Palisander"><span></span></figure>
+      <button type="button" commandfor="lot-1291-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1291 · Design</span>
+      <h3>Eames Lounge Chair and Ottoman in Santos Palisander</h3>
+      <div>Current price · <strong class="price">$3,650.00</strong></div>
+      <div><time class="warning">43m 10s · Ending soon</time> · 17 accepted bids</div>
+      <small>Ends <time>Dec 23, 8:03:10 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1291-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1291-max">−</button>
+          <input id="bid-1291-max" inputmode="decimal" maxlength="10" value="3675.00" required aria-describedby="bid-1291-max-help bid-1291-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1291-max">+</button>
+        </div>
+        <small id="bid-1291-max-help">Required · $3,675.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1291-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1291-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 17 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 16 · Bidder 3</span><span>Sealed</span></li>
+          <li><span>Bid 15 · Bidder 1</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Matched Santos Palisander shells with black leather cushions.</p>
+      <p>Condition · Used</p>
+      <p>Location · Portland, OR</p>
+      <p>Seller · June Park</p>
+      <p>Starting price $3,000.00 · Starts <time>Dec 20, 8:03 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1291-zoom" aria-label="Eames Lounge Chair and Ottoman in Santos Palisander image preview">
+      <figure class="art design" role="img" aria-label="Original placeholder illustration of Eames Lounge Chair and Ottoman in Santos Palisander"><span></span></figure>
+      <button type="button" commandfor="lot-1291-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1291-review" class="screen" aria-labelledby="bid-1291-review-heading">
   <h2 class="screen-heading" id="bid-1291-review-heading">Review bid · Lot 1291</h2>
@@ -928,15 +1110,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1285" class="screen" aria-labelledby="lot-1285-heading">
   <h2 class="screen-heading" id="lot-1285-heading">Hasselblad 500C/M</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1285</dd><dt>Category</dt><dd>Cameras</dd><dt>Current price</dt><dd>$2,500.00</dd><dt>Accepted bids</dt><dd>22</dd><dt>Time left</dt><dd>58m 12s</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1285-max">−</button><label for="bid-1285-max">Your maximum <small>Required · USD · $2,525.00–$1,000,000.00 · up to two decimals</small><input id="bid-1285-max" inputmode="decimal" maxlength="10" value="2525.00" required aria-describedby="bid-1285-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1285-max">+</button></div>
-    <p class="error" id="bid-1285-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1285-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1285" aria-label="Watch Hasselblad 500C/M" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1285" aria-label="Watch Hasselblad 500C/M" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1285-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
+      <button type="button" commandfor="lot-1285-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1285 · Cameras</span>
+      <h3>Hasselblad 500C/M</h3>
+      <div>Current price · <strong class="price">$2,500.00</strong></div>
+      <div><time class="warning">58m 12s · Ending soon</time> · 22 accepted bids</div>
+      <small>Ends <time>Dec 23, 8:18:12 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1285-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1285-max">−</button>
+          <input id="bid-1285-max" inputmode="decimal" maxlength="10" value="2525.00" required aria-describedby="bid-1285-max-help bid-1285-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1285-max">+</button>
+        </div>
+        <small id="bid-1285-max-help">Required · $2,525.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1285-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1285-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 22 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 21 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 20 · Bidder 3</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Medium format camera with waist-level finder and A12 film back.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boulder, CO</p>
+      <p>Seller · Morgan Lee</p>
+      <p>Starting price $2,000.00 · Starts <time>Dec 20, 8:18 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1285-zoom" aria-label="Hasselblad 500C/M image preview">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
+      <button type="button" commandfor="lot-1285-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1285-review" class="screen" aria-labelledby="bid-1285-review-heading">
   <h2 class="screen-heading" id="bid-1285-review-heading">Review bid · Lot 1285</h2>
@@ -969,15 +1193,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1262" class="screen" aria-labelledby="lot-1262-heading">
   <h2 class="screen-heading" id="lot-1262-heading">Pioneer SX-1250 Receiver</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art audio" role="img" aria-label="Original placeholder illustration of Pioneer SX-1250 Receiver"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1262</dd><dt>Category</dt><dd>Audio</dd><dt>Current price</dt><dd>$1,925.00</dd><dt>Accepted bids</dt><dd>13</dd><dt>Time left</dt><dd>2h 04m</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1262-max">−</button><label for="bid-1262-max">Your maximum <small>Required · USD · $1,950.00–$1,000,000.00 · up to two decimals</small><input id="bid-1262-max" inputmode="decimal" maxlength="10" value="1950.00" required aria-describedby="bid-1262-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1262-max">+</button></div>
-    <p class="error" id="bid-1262-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1262-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1262" aria-label="Watch Pioneer SX-1250 Receiver" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1262" aria-label="Watch Pioneer SX-1250 Receiver" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1262-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art audio" role="img" aria-label="Original placeholder illustration of Pioneer SX-1250 Receiver"><span></span></figure>
+      <button type="button" commandfor="lot-1262-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1262 · Audio</span>
+      <h3>Pioneer SX-1250 Receiver</h3>
+      <div>Current price · <strong class="price">$1,925.00</strong></div>
+      <div><time>2h 04m</time> · 13 accepted bids</div>
+      <small>Ends <time>Dec 23, 9:24:00 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1262-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1262-max">−</button>
+          <input id="bid-1262-max" inputmode="decimal" maxlength="10" value="1950.00" required aria-describedby="bid-1262-max-help bid-1262-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1262-max">+</button>
+        </div>
+        <small id="bid-1262-max-help">Required · $1,950.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1262-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1262-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 13 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 12 · Bidder 3</span><span>Sealed</span></li>
+          <li><span>Bid 11 · Bidder 1</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Silver face stereo receiver with walnut case and original knobs.</p>
+      <p>Condition · Used</p>
+      <p>Location · Chicago, IL</p>
+      <p>Seller · Andre Davis</p>
+      <p>Starting price $1,500.00 · Starts <time>Dec 20, 9:24 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1262-zoom" aria-label="Pioneer SX-1250 Receiver image preview">
+      <figure class="art audio" role="img" aria-label="Original placeholder illustration of Pioneer SX-1250 Receiver"><span></span></figure>
+      <button type="button" commandfor="lot-1262-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1262-review" class="screen" aria-labelledby="bid-1262-review-heading">
   <h2 class="screen-heading" id="bid-1262-review-heading">Review bid · Lot 1262</h2>
@@ -1010,15 +1276,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1254" class="screen" aria-labelledby="lot-1254-heading">
   <h2 class="screen-heading" id="lot-1254-heading">Omega Speedmaster Professional</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art watch" role="img" aria-label="Original placeholder illustration of Omega Speedmaster Professional"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1254</dd><dt>Category</dt><dd>Watches</dd><dt>Current price</dt><dd>$4,350.00</dd><dt>Accepted bids</dt><dd>8</dd><dt>Time left</dt><dd>3h 20m</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1254-max">−</button><label for="bid-1254-max">Your maximum <small>Required · USD · $4,375.00–$1,000,000.00 · up to two decimals</small><input id="bid-1254-max" inputmode="decimal" maxlength="10" value="4375.00" required aria-describedby="bid-1254-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1254-max">+</button></div>
-    <p class="error" id="bid-1254-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1254-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1254" aria-label="Watch Omega Speedmaster Professional" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1254" aria-label="Watch Omega Speedmaster Professional" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1254-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Omega Speedmaster Professional"><span></span></figure>
+      <button type="button" commandfor="lot-1254-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1254 · Watches</span>
+      <h3>Omega Speedmaster Professional</h3>
+      <div>Current price · <strong class="price">$4,350.00</strong></div>
+      <div><time>3h 20m</time> · 8 accepted bids</div>
+      <small>Ends <time>Dec 23, 10:40:00 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1254-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1254-max">−</button>
+          <input id="bid-1254-max" inputmode="decimal" maxlength="10" value="4375.00" required aria-describedby="bid-1254-max-help bid-1254-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1254-max">+</button>
+        </div>
+        <small id="bid-1254-max-help">Required · $4,375.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1254-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1254-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 8 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 7 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 6 · Bidder 3</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Hand-wound chronograph with a black dial and hesalite crystal.</p>
+      <p>Condition · Used</p>
+      <p>Location · Austin, TX</p>
+      <p>Seller · Riley Ross</p>
+      <p>Starting price $4,000.00 · Starts <time>Dec 20, 10:40 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1254-zoom" aria-label="Omega Speedmaster Professional image preview">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Omega Speedmaster Professional"><span></span></figure>
+      <button type="button" commandfor="lot-1254-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1254-review" class="screen" aria-labelledby="bid-1254-review-heading">
   <h2 class="screen-heading" id="bid-1254-review-heading">Review bid · Lot 1254</h2>
@@ -1051,15 +1359,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1252" class="screen" aria-labelledby="lot-1252-heading">
   <h2 class="screen-heading" id="lot-1252-heading">1967 Alfa Romeo Giulia Sprint GT</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art car" role="img" aria-label="Original placeholder illustration of 1967 Alfa Romeo Giulia Sprint GT"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1252</dd><dt>Category</dt><dd>Cars</dd><dt>Current price</dt><dd>$48,250.00</dd><dt>Accepted bids</dt><dd>23</dd><dt>Time left</dt><dd>4h 10m</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1252-max">−</button><label for="bid-1252-max">Your maximum <small>Required · USD · $48,275.00–$1,000,000.00 · up to two decimals</small><input id="bid-1252-max" inputmode="decimal" maxlength="10" value="48275.00" required aria-describedby="bid-1252-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1252-max">+</button></div>
-    <p class="error" id="bid-1252-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1252-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1252" aria-label="Watch 1967 Alfa Romeo Giulia Sprint GT" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1252" aria-label="Watch 1967 Alfa Romeo Giulia Sprint GT" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1252-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1967 Alfa Romeo Giulia Sprint GT"><span></span></figure>
+      <button type="button" commandfor="lot-1252-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1252 · Cars</span>
+      <h3>1967 Alfa Romeo Giulia Sprint GT</h3>
+      <div>Current price · <strong class="price">$48,250.00</strong></div>
+      <div><time>4h 10m</time> · 23 accepted bids</div>
+      <small>Ends <time>Dec 23, 11:30:00 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1252-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1252-max">−</button>
+          <input id="bid-1252-max" inputmode="decimal" maxlength="10" value="48275.00" required aria-describedby="bid-1252-max-help bid-1252-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1252-max">+</button>
+        </div>
+        <small id="bid-1252-max-help">Required · $48,275.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1252-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1252-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 23 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 22 · Bidder 3</span><span>Sealed</span></li>
+          <li><span>Bid 21 · Bidder 1</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Twin-cam coupe with period wheels and a five-speed gearbox.</p>
+      <p>Condition · Used</p>
+      <p>Location · San Diego, CA</p>
+      <p>Seller · Camila Cruz</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 11:30 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1252-zoom" aria-label="1967 Alfa Romeo Giulia Sprint GT image preview">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1967 Alfa Romeo Giulia Sprint GT"><span></span></figure>
+      <button type="button" commandfor="lot-1252-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1252-review" class="screen" aria-labelledby="bid-1252-review-heading">
   <h2 class="screen-heading" id="bid-1252-review-heading">Review bid · Lot 1252</h2>
@@ -1092,15 +1442,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1248" class="screen" aria-labelledby="lot-1248-heading">
   <h2 class="screen-heading" id="lot-1248-heading">Danish Teak Lounge Chair</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art design" role="img" aria-label="Original placeholder illustration of Danish Teak Lounge Chair"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1248</dd><dt>Category</dt><dd>Design</dd><dt>Current price</dt><dd>$1,150.00</dd><dt>Accepted bids</dt><dd>5</dd><dt>Time left</dt><dd>6h 30m</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1248-max">−</button><label for="bid-1248-max">Your maximum <small>Required · USD · $1,175.00–$1,000,000.00 · up to two decimals</small><input id="bid-1248-max" inputmode="decimal" maxlength="10" value="1175.00" required aria-describedby="bid-1248-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1248-max">+</button></div>
-    <p class="error" id="bid-1248-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1248-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1248" aria-label="Watch Danish Teak Lounge Chair" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1248" aria-label="Watch Danish Teak Lounge Chair" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1248-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art design" role="img" aria-label="Original placeholder illustration of Danish Teak Lounge Chair"><span></span></figure>
+      <button type="button" commandfor="lot-1248-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1248 · Design</span>
+      <h3>Danish Teak Lounge Chair</h3>
+      <div>Current price · <strong class="price">$1,150.00</strong></div>
+      <div><time>6h 30m</time> · 5 accepted bids</div>
+      <small>Ends <time>Dec 24, 1:50:00 AM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1248-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1248-max">−</button>
+          <input id="bid-1248-max" inputmode="decimal" maxlength="10" value="1175.00" required aria-describedby="bid-1248-max-help bid-1248-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1248-max">+</button>
+        </div>
+        <small id="bid-1248-max-help">Required · $1,175.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1248-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1248-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 5 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 4 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 3 · Bidder 3</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Oiled teak frame with blue wool cushions.</p>
+      <p>Condition · Used</p>
+      <p>Location · Denver, CO</p>
+      <p>Seller · Sam Ellis</p>
+      <p>Starting price $1,000.00 · Starts <time>Dec 21, 1:50 AM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1248-zoom" aria-label="Danish Teak Lounge Chair image preview">
+      <figure class="art design" role="img" aria-label="Original placeholder illustration of Danish Teak Lounge Chair"><span></span></figure>
+      <button type="button" commandfor="lot-1248-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1248-review" class="screen" aria-labelledby="bid-1248-review-heading">
   <h2 class="screen-heading" id="bid-1248-review-heading">Review bid · Lot 1248</h2>
@@ -1133,15 +1525,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1242" class="screen" aria-labelledby="lot-1242-heading">
   <h2 class="screen-heading" id="lot-1242-heading">Nikon F3 HP with 50mm Lens</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art camera" role="img" aria-label="Original placeholder illustration of Nikon F3 HP with 50mm Lens"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1242</dd><dt>Category</dt><dd>Cameras</dd><dt>Current price</dt><dd>$2,625.00</dd><dt>Accepted bids</dt><dd>14</dd><dt>Time left</dt><dd>1d 2h</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1242-max">−</button><label for="bid-1242-max">Your maximum <small>Required · USD · $2,650.00–$1,000,000.00 · up to two decimals</small><input id="bid-1242-max" inputmode="decimal" maxlength="10" value="2650.00" required aria-describedby="bid-1242-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1242-max">+</button></div>
-    <p class="error" id="bid-1242-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1242-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1242" aria-label="Watch Nikon F3 HP with 50mm Lens" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1242" aria-label="Watch Nikon F3 HP with 50mm Lens" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1242-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Nikon F3 HP with 50mm Lens"><span></span></figure>
+      <button type="button" commandfor="lot-1242-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1242 · Cameras</span>
+      <h3>Nikon F3 HP with 50mm Lens</h3>
+      <div>Current price · <strong class="price">$2,625.00</strong></div>
+      <div><time>1d 2h</time> · 14 accepted bids</div>
+      <small>Ends <time>Dec 24, 9:20:00 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1242-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1242-max">−</button>
+          <input id="bid-1242-max" inputmode="decimal" maxlength="10" value="2650.00" required aria-describedby="bid-1242-max-help bid-1242-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1242-max">+</button>
+        </div>
+        <small id="bid-1242-max-help">Required · $2,650.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1242-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1242-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 14 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 13 · Bidder 3</span><span>Sealed</span></li>
+          <li><span>Bid 12 · Bidder 1</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Late-serial Nikon F3 HP, tested with fresh batteries. Includes an AI-S Nikkor 50mm f/1.4 and original strap.</p>
+      <p>Condition · Used</p>
+      <p>Location · Seattle, WA</p>
+      <p>Seller · Mina Patel</p>
+      <p>Starting price $2,300.00 · Starts <time>Dec 21, 9:20 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1242-zoom" aria-label="Nikon F3 HP with 50mm Lens image preview">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Nikon F3 HP with 50mm Lens"><span></span></figure>
+      <button type="button" commandfor="lot-1242-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1242-review" class="screen" aria-labelledby="bid-1242-review-heading">
   <h2 class="screen-heading" id="bid-1242-review-heading">Review bid · Lot 1242</h2>
@@ -1174,15 +1608,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1237" class="screen" aria-labelledby="lot-1237-heading">
   <h2 class="screen-heading" id="lot-1237-heading">Marantz 2270 Receiver</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art audio" role="img" aria-label="Original placeholder illustration of Marantz 2270 Receiver"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1237</dd><dt>Category</dt><dd>Audio</dd><dt>Current price</dt><dd>$1,450.00</dd><dt>Accepted bids</dt><dd>12</dd><dt>Time left</dt><dd>1d 8h</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1237-max">−</button><label for="bid-1237-max">Your maximum <small>Required · USD · $1,475.00–$1,000,000.00 · up to two decimals</small><input id="bid-1237-max" inputmode="decimal" maxlength="10" value="1475.00" required aria-describedby="bid-1237-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1237-max">+</button></div>
-    <p class="error" id="bid-1237-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1237-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1237" aria-label="Watch Marantz 2270 Receiver" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1237" aria-label="Watch Marantz 2270 Receiver" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1237-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art audio" role="img" aria-label="Original placeholder illustration of Marantz 2270 Receiver"><span></span></figure>
+      <button type="button" commandfor="lot-1237-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1237 · Audio</span>
+      <h3>Marantz 2270 Receiver</h3>
+      <div>Current price · <strong class="price">$1,450.00</strong></div>
+      <div><time>1d 8h</time> · 12 accepted bids</div>
+      <small>Ends <time>Dec 25, 3:20:00 AM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1237-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1237-max">−</button>
+          <input id="bid-1237-max" inputmode="decimal" maxlength="10" value="1475.00" required aria-describedby="bid-1237-max-help bid-1237-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1237-max">+</button>
+        </div>
+        <small id="bid-1237-max-help">Required · $1,475.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1237-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1237-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 12 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 11 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 10 · Bidder 3</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Restored stereo receiver with blue dial illumination.</p>
+      <p>Condition · Used</p>
+      <p>Location · Detroit, MI</p>
+      <p>Seller · Eli Bell</p>
+      <p>Starting price $1,100.00 · Starts <time>Dec 22, 3:20 AM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1237-zoom" aria-label="Marantz 2270 Receiver image preview">
+      <figure class="art audio" role="img" aria-label="Original placeholder illustration of Marantz 2270 Receiver"><span></span></figure>
+      <button type="button" commandfor="lot-1237-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1237-review" class="screen" aria-labelledby="bid-1237-review-heading">
   <h2 class="screen-heading" id="bid-1237-review-heading">Review bid · Lot 1237</h2>
@@ -1215,15 +1691,57 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lot-1233" class="screen" aria-labelledby="lot-1233-heading">
   <h2 class="screen-heading" id="lot-1233-heading">Heuer Carrera 1153</h2>
-  <div class="surface wide"><div class="split supporting-lot">
-    <figure class="art watch" role="img" aria-label="Original placeholder illustration of Heuer Carrera 1153"><span></span></figure>
-    <div class="stack compact"><dl><dt>Lot</dt><dd>1233</dd><dt>Category</dt><dd>Watches</dd><dt>Current price</dt><dd>$5,700.00</dd><dt>Accepted bids</dt><dd>6</dd><dt>Time left</dt><dd>2d 4h</dd></dl>
-    <div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1233-max">−</button><label for="bid-1233-max">Your maximum <small>Required · USD · $5,725.00–$1,000,000.00 · up to two decimals</small><input id="bid-1233-max" inputmode="decimal" maxlength="10" value="5725.00" required aria-describedby="bid-1233-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1233-max">+</button></div>
-    <p class="error" id="bid-1233-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1233-review">Review bid</a>
-    <div class="row"><button class="icon-button" type="button" data-watch="1233" aria-label="Watch Heuer Carrera 1153" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button" href="#browse">Back to live auctions</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1233" aria-label="Watch Heuer Carrera 1153" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1233-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Heuer Carrera 1153"><span></span></figure>
+      <button type="button" commandfor="lot-1233-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
     </div>
-  </div></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1233 · Watches</span>
+      <h3>Heuer Carrera 1153</h3>
+      <div>Current price · <strong class="price">$5,700.00</strong></div>
+      <div><time>2d 4h</time> · 6 accepted bids</div>
+      <small>Ends <time>Dec 25, 11:20:00 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1233-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1233-max">−</button>
+          <input id="bid-1233-max" inputmode="decimal" maxlength="10" value="5725.00" required aria-describedby="bid-1233-max-help bid-1233-error">
+          <button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1233-max">+</button>
+        </div>
+        <small id="bid-1233-max-help">Required · $5,725.00–$1,000,000.00 · $25.00 increment · up to two decimals</small>
+        <p class="error" id="bid-1233-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1233-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 6 · Bidder 2</span><span>Sealed</span></li>
+          <li><span>Bid 5 · Bidder 3</span><span>Sealed</span></li>
+          <li><span>Bid 4 · Bidder 1</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Automatic chronograph with contrasting registers and a racing strap.</p>
+      <p>Condition · Used</p>
+      <p>Location · Oakland, CA</p>
+      <p>Seller · Robin Cole</p>
+      <p>Starting price $5,500.00 · Starts <time>Dec 22, 11:20 PM EST</time></p>
+    </div>
+    <dialog class="surface" id="lot-1233-zoom" aria-label="Heuer Carrera 1153 image preview">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Heuer Carrera 1153"><span></span></figure>
+      <button type="button" commandfor="lot-1233-zoom" command="close">Close image</button>
+    </dialog>
+  </div>
 </section>
 <section id="bid-1233-review" class="screen" aria-labelledby="bid-1233-review-heading">
   <h2 class="screen-heading" id="bid-1233-review-heading">Review bid · Lot 1233</h2>
@@ -1317,21 +1835,53 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="lamp-live" class="screen" aria-labelledby="lamp-live-heading">
   <h2 class="screen-heading" id="lamp-live-heading">Vintage Studio Desk Lamp · Live</h2>
-  <div class="surface narrow">
-    <h3>Vintage Studio Desk Lamp</h3>
-    <p class="pass">You’re leading</p>
-    <dl><dt>Public price</dt><dd>$105.00</dd><dt>Accepted bids</dt><dd>3</dd><dt>Your private maximum</dt><dd>$110.00</dd><dt>Time left</dt><dd>2h 15m</dd></dl>
-    <div class="stack compact">
-      <label for="lamp-raise-max">Raise your maximum<small id="lamp-raise-hint">Required · USD · up to two decimals · $110.01–$1,000,000.00</small></label>
-      <div class="money-step">
-        <button type="button" data-step="-5" data-step-field="lamp-raise-max" aria-label="Subtract $5">−</button>
-        <input id="lamp-raise-max" inputmode="decimal" value="115.00" data-minimum="110.01" required aria-describedby="lamp-raise-hint lamp-raise-error">
-        <button type="button" data-step="5" data-step-field="lamp-raise-max" aria-label="Add $5">+</button>
-      </div>
-      <p class="error" id="lamp-raise-error" role="alert" hidden></p>
-      <a class="button primary" href="#lamp-raise-review">Review increase</a>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#lamp-raise-max">Bid</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art" role="img" aria-label="Vintage Studio Desk Lamp">
+        <svg viewBox="0 0 400 300" height="100%" style="position:absolute" aria-hidden="true">
+          <path fill="none" stroke="var(--metal)" stroke-width="12" stroke-linecap="round" d="M170 243 121 125 224 70"/>
+          <circle cx="121" cy="125" r="12" fill="var(--rubber)"/>
+          <path fill="var(--rubber)" d="M100 255q0-24 70-24t70 24Z"/>
+          <g transform="rotate(-28 230 96)">
+            <rect x="215" y="44" width="30" height="40" rx="8" fill="var(--metal)"/>
+            <circle cx="230" cy="134" r="18" fill="var(--metal-light)"/>
+            <path fill="var(--warn)" d="M163 134a67 67 0 0 1 134 0Z"/>
+          </g>
+        </svg>
+      </figure>
     </div>
-    <div class="row"><a class="button" href="#leader-raised">View accepted bid</a><a class="button" href="#leader-settled">Preview original closed result</a></div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1220 · Design</span>
+      <h3>Vintage Studio Desk Lamp</h3>
+      <div>Current price · <strong class="price">$105.00</strong></div>
+      <div><time>2h 15m</time> · 3 accepted bids</div>
+      <small>Ends <time>Dec 23, 9:45:00 PM EST</time></small>
+      <p class="pass">You’re leading</p>
+      <p>Your private maximum · <span>$110.00</span></p>
+      <div class="stack compact bid-entry">
+        <label for="lamp-raise-max">Raise your maximum<small id="lamp-raise-hint">Required · USD · up to two decimals · $110.01–$1,000,000.00</small></label>
+        <div class="money-step">
+          <button type="button" data-step="-5" data-step-field="lamp-raise-max" aria-label="Subtract $5">−</button>
+          <input id="lamp-raise-max" inputmode="decimal" value="115.00" data-minimum="110.01" required aria-describedby="lamp-raise-hint lamp-raise-error">
+          <button type="button" data-step="5" data-step-field="lamp-raise-max" aria-label="Add $5">+</button>
+        </div>
+        <p class="error" id="lamp-raise-error" role="alert" hidden></p>
+        <a class="button primary" href="#lamp-raise-review">Review increase</a>
+      </div>
+      <div class="row"><a class="button" href="#leader-raised">View accepted bid</a><a class="button" href="#leader-settled">Preview original closed result</a></div>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Adjustable brass shade and weighted base.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Seller · Jordan Brooks</p>
+      <p>Starting price $100.00 · Starts <time>Dec 20, 9:45 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="lamp-raise-review" class="screen" aria-labelledby="lamp-raise-review-heading">
@@ -1392,21 +1942,42 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="observer-extended" class="screen" aria-labelledby="observer-extended-heading">
   <h2 class="screen-heading" id="observer-extended-heading">Porsche · Updated lot view</h2>
-  <div class="surface narrow">
-    <h3>1989 Porsche 911 Turbo</h3>
-    <p class="notice warning" role="status">Bidding extended · You’re outbid</p>
-    <dl><dt>Public price</dt><dd>$129,025.00</dd><dt>Accepted bids</dt><dd>49</dd><dt>Closes</dt><dd>Dec 23, 7:32 PM EST</dd><dt>Time left</dt><dd class="warning"><time>2m 00s</time></dd><dt>Your position</dt><dd>Outbid</dd></dl>
-    <div class="stack compact">
-      <label for="observer-raise-max">Raise your maximum<small id="observer-raise-hint">Required · USD · up to two decimals · $129,050.00–$1,000,000.00</small></label>
-      <div class="money-step">
-        <button type="button" data-step="-25" data-step-field="observer-raise-max" aria-label="Subtract $25">−</button>
-        <input id="observer-raise-max" inputmode="decimal" value="129050.00" required aria-describedby="observer-raise-hint observer-raise-error">
-        <button type="button" data-step="25" data-step-field="observer-raise-max" aria-label="Add $25">+</button>
-      </div>
-      <p class="error" id="observer-raise-error" role="alert" hidden></p>
-      <a class="button primary" href="#observer-raise-review">Review increase</a>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#observer-raise-max">Bid</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
     </div>
-    <a class="button" href="#verify-porsche">Preview original closed result</a>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1308 · Cars</span>
+      <h3>1989 Porsche 911 Turbo</h3>
+      <div>Current price · <strong class="price">$129,025.00</strong></div>
+      <div><time class="warning">2m 00s · Ending soon</time> · 49 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:32 PM EST</time></small>
+      <p class="notice warning" role="status">Bidding extended · You’re outbid</p>
+      <p>Your position · <span>Outbid</span></p>
+      <div class="stack compact bid-entry">
+        <label for="observer-raise-max">Raise your maximum<small id="observer-raise-hint">Required · USD · up to two decimals · $129,050.00–$1,000,000.00</small></label>
+        <div class="money-step">
+          <button type="button" data-step="-25" data-step-field="observer-raise-max" aria-label="Subtract $25">−</button>
+          <input id="observer-raise-max" inputmode="decimal" value="129050.00" required aria-describedby="observer-raise-hint observer-raise-error">
+          <button type="button" data-step="25" data-step-field="observer-raise-max" aria-label="Add $25">+</button>
+        </div>
+        <p class="error" id="observer-raise-error" role="alert" hidden></p>
+        <a class="button primary" href="#observer-raise-review">Review increase</a>
+      </div>
+      <a class="button" href="#verify-porsche">Preview original closed result</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
+      <p>Condition · Used</p>
+      <p>Location · Scottsdale, AZ</p>
+      <p>Seller · Mateo Alvarez</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:30 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="observer-raise-review" class="screen" aria-labelledby="observer-raise-review-heading">
@@ -1682,36 +2253,110 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="visitor-public-lot" class="screen" aria-labelledby="visitor-public-lot-heading">
   <h2 class="screen-heading" id="visitor-public-lot-heading">Public lot · Signed out</h2>
-  <div class="surface narrow">
-    <div data-lot-picture><figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure></div>
-    <h3 data-lot-title>Leica M6 Classic</h3>
-    <dl><dt>Lot</dt><dd data-lot-number>1268</dd><dt>Category</dt><dd data-lot-category>Cameras</dd><dt>Current price</dt><dd data-lot-price>$2,875.00</dd><dt>Accepted bids</dt><dd data-lot-bids>19</dd><dt>Time left</dt><dd data-lot-time>1h 11m</dd></dl>
-    <div class="row"><a class="button primary" href="#sign-in">Sign in to bid</a><a class="button" data-lot-back href="#visitor-results">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" data-lot-back href="#visitor-results">Back to Browse</a>
+    </header>
+    <div class="live-picture" data-lot-picture>
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot <span data-lot-number>1268</span> · <span data-lot-category>Cameras</span></span>
+      <h3 data-lot-title>Leica M6 Classic</h3>
+      <div>Current price · <strong class="price" data-lot-price>$2,875.00</strong></div>
+      <div><time data-lot-time>1h 11m</time> · <span data-lot-bids>19</span> accepted bids</div>
+      <small>Ends <time>Dec 19, 1:14:00 AM EST</time></small>
+      <a class="button primary" href="#sign-in">Sign in to bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Seller · Casey Rivera</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="visitor-porsche" class="screen" aria-labelledby="visitor-porsche-heading">
   <h2 class="screen-heading" id="visitor-porsche-heading">1989 Porsche 911 Turbo · Signed out</h2>
-  <div class="surface narrow">
-    <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
-    <dl><dt>Current price</dt><dd>$128,500.00</dd><dt>Bid count</dt><dd>47</dd><dt>Time left</dt><dd>12m 30s</dd></dl>
-    <div class="row"><a class="button primary" href="#sign-in">Sign in to bid</a><a class="button" href="#visitor">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#visitor">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1308 · Cars</span>
+      <h3>1989 Porsche 911 Turbo</h3>
+      <div>Current price · <strong class="price">$128,500.00</strong></div>
+      <div><time class="warning">12m 30s · Ending soon</time> · 47 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:30:00 PM EST</time></small>
+      <a class="button primary" href="#sign-in">Sign in to bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
+      <p>Condition · Used</p>
+      <p>Location · Scottsdale, AZ</p>
+      <p>Seller · Mateo Alvarez</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:30 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="visitor-rolex" class="screen" aria-labelledby="visitor-rolex-heading">
   <h2 class="screen-heading" id="visitor-rolex-heading">Rolex GMT-Master II “Pepsi” · Signed out</h2>
-  <div class="surface narrow">
-    <figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II “Pepsi”"><span></span></figure>
-    <dl><dt>Current price</dt><dd>$10,875.00</dd><dt>Bid count</dt><dd>29</dd><dt>Time left</dt><dd>28m 42s</dd></dl>
-    <div class="row"><a class="button primary" href="#sign-in">Sign in to bid</a><a class="button" href="#visitor">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#visitor">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II “Pepsi”"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1294 · Watches</span>
+      <h3>Rolex GMT-Master II “Pepsi”</h3>
+      <div>Current price · <strong class="price">$10,875.00</strong></div>
+      <div><time class="warning">28m 42s · Ending soon</time> · 29 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:48:42 PM EST</time></small>
+      <a class="button primary" href="#sign-in">Sign in to bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Stainless steel GMT with a red and blue bezel and original bracelet.</p>
+      <p>Condition · Used</p>
+      <p>Location · Brooklyn, NY</p>
+      <p>Seller · Alex Chen</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:48 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="visitor-hasselblad" class="screen" aria-labelledby="visitor-hasselblad-heading">
   <h2 class="screen-heading" id="visitor-hasselblad-heading">Hasselblad 500C/M · Signed out</h2>
-  <div class="surface narrow">
-    <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
-    <h3>Hasselblad 500C/M</h3>
-    <dl><dt>Lot</dt><dd>1285</dd><dt>Current price</dt><dd>$2,500.00</dd><dt>Accepted bids</dt><dd>22</dd><dt>Time left</dt><dd>58m 12s</dd></dl>
-    <div class="row"><a class="button primary" href="#sign-in">Sign in to bid</a><a class="button" href="#visitor-results">Back to results</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#visitor-results">Back to results</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1285 · Cameras</span>
+      <h3>Hasselblad 500C/M</h3>
+      <div>Current price · <strong class="price">$2,500.00</strong></div>
+      <div><time class="warning">58m 12s · Ending soon</time> · 22 accepted bids</div>
+      <small>Ends <time>Dec 23, 8:18:12 PM EST</time></small>
+      <a class="button primary" href="#sign-in">Sign in to bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Medium format camera with waist-level finder and A12 film back.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boulder, CO</p>
+      <p>Seller · Morgan Lee</p>
+      <p>Starting price $2,000.00 · Starts <time>Dec 20, 8:18 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="unconfirmed-browse" class="screen" aria-labelledby="unconfirmed-browse-heading">
@@ -1760,39 +2405,127 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="unconfirmed-public-lot" class="screen" aria-labelledby="unconfirmed-public-lot-heading">
   <h2 class="screen-heading" id="unconfirmed-public-lot-heading">Public lot · Email unconfirmed</h2>
-  <div class="surface narrow">
-    <div data-lot-picture><figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure></div>
-    <h3 data-lot-title>Leica M6 Classic</h3>
-    <dl><dt>Lot</dt><dd data-lot-number>1268</dd><dt>Category</dt><dd data-lot-category>Cameras</dd><dt>Current price</dt><dd data-lot-price>$2,875.00</dd><dt>Accepted bids</dt><dd data-lot-bids>19</dd><dt>Time left</dt><dd data-lot-time>1h 11m</dd></dl>
-    <div class="row"><a class="button primary" href="#unconfirmed-action">Bid</a><a class="button" data-lot-back href="#unconfirmed-browse">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" data-lot-back href="#unconfirmed-browse">Back to Browse</a>
+    </header>
+    <div class="live-picture" data-lot-picture>
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot <span data-lot-number>1268</span> · <span data-lot-category>Cameras</span></span>
+      <h3 data-lot-title>Leica M6 Classic</h3>
+      <div>Current price · <strong class="price" data-lot-price>$2,875.00</strong></div>
+      <div><time data-lot-time>1h 11m</time> · <span data-lot-bids>19</span> accepted bids</div>
+      <small>Ends <time>Dec 19, 1:14:00 AM EST</time></small>
+      <a class="button primary" href="#unconfirmed-action">Bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Seller · Casey Rivera</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
   </div>
+  <script>
+    // Search reuses these two public panels for lots without a dedicated screen.
+    for (const panel of document.querySelectorAll('#visitor-public-lot, #unconfirmed-public-lot')) {
+      const number = panel.querySelector('[data-lot-number]');
+      new MutationObserver(() => {
+        const source = document.getElementById(number.textContent === '1268' ? 'deletion-leica' : 'lot-' + number.textContent);
+        const countdown = panel.querySelector('[data-lot-time]');
+        const time = source.querySelector('.live-panel time');
+        countdown.classList.toggle('warning', time.classList.contains('warning'));
+        countdown.textContent = time.textContent;
+        const cutoff = '.live-panel > small time';
+        panel.querySelector(cutoff).textContent = source.querySelector(cutoff).textContent;
+        const about = '.live-detail > .stack';
+        panel.querySelector(about).replaceWith(source.querySelector(about).cloneNode(true));
+      }).observe(number, {childList: true});
+    }
+  </script>
 </section>
 <section id="unconfirmed-porsche" class="screen" aria-labelledby="unconfirmed-porsche-heading">
   <h2 class="screen-heading" id="unconfirmed-porsche-heading">Live lot · Email unconfirmed</h2>
-  <div class="surface narrow">
-    <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
-    <h3>1989 Porsche 911 Turbo</h3>
-    <dl><dt>Lot</dt><dd>1308</dd><dt>Current price</dt><dd>$128,500.00</dd><dt>Time left</dt><dd>12m 30s</dd><dt>Accepted bids</dt><dd>47</dd></dl>
-    <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
-    <div class="row"><a class="button primary" href="#unconfirmed-action">Bid</a><a class="button" href="#unconfirmed-browse">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#unconfirmed-browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1308 · Cars</span>
+      <h3>1989 Porsche 911 Turbo</h3>
+      <div>Current price · <strong class="price">$128,500.00</strong></div>
+      <div><time class="warning">12m 30s · Ending soon</time> · 47 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:30:00 PM EST</time></small>
+      <a class="button primary" href="#unconfirmed-action">Bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
+      <p>Condition · Used</p>
+      <p>Location · Scottsdale, AZ</p>
+      <p>Seller · Mateo Alvarez</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:30 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="unconfirmed-rolex" class="screen" aria-labelledby="unconfirmed-rolex-heading">
   <h2 class="screen-heading" id="unconfirmed-rolex-heading">Rolex · Email unconfirmed</h2>
-  <div class="surface narrow">
-    <figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II Pepsi"><span></span></figure>
-    <h3>Rolex GMT-Master II “Pepsi”</h3>
-    <dl><dt>Current price</dt><dd>$10,875.00</dd><dt>Time left</dt><dd>28m 42s</dd><dt>Accepted bids</dt><dd>29</dd></dl>
-    <div class="row"><a class="button primary" href="#unconfirmed-action">Bid</a><a class="button" href="#unconfirmed-browse">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#unconfirmed-browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II Pepsi"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1294 · Watches</span>
+      <h3>Rolex GMT-Master II “Pepsi”</h3>
+      <div>Current price · <strong class="price">$10,875.00</strong></div>
+      <div><time class="warning">28m 42s · Ending soon</time> · 29 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:48:42 PM EST</time></small>
+      <a class="button primary" href="#unconfirmed-action">Bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Stainless steel GMT with a red and blue bezel and original bracelet.</p>
+      <p>Condition · Used</p>
+      <p>Location · Brooklyn, NY</p>
+      <p>Seller · Alex Chen</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:48 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="unconfirmed-hasselblad" class="screen" aria-labelledby="unconfirmed-hasselblad-heading">
   <h2 class="screen-heading" id="unconfirmed-hasselblad-heading">Hasselblad · Email unconfirmed</h2>
-  <div class="surface narrow">
-    <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
-    <h3>Hasselblad 500C/M</h3>
-    <dl><dt>Current price</dt><dd>$2,500.00</dd><dt>Time left</dt><dd>58m 12s</dd><dt>Accepted bids</dt><dd>22</dd></dl>
-    <div class="row"><a class="button primary" href="#unconfirmed-action">Bid</a><a class="button" href="#unconfirmed-browse">Back to Browse</a></div>
+  <div class="surface live-detail">
+    <header class="row">
+      <a class="button" href="#unconfirmed-browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Hasselblad 500C/M"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1285 · Cameras</span>
+      <h3>Hasselblad 500C/M</h3>
+      <div>Current price · <strong class="price">$2,500.00</strong></div>
+      <div><time class="warning">58m 12s · Ending soon</time> · 22 accepted bids</div>
+      <small>Ends <time>Dec 23, 8:18:12 PM EST</time></small>
+      <a class="button primary" href="#unconfirmed-action">Bid</a>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Medium format camera with waist-level finder and A12 film back.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boulder, CO</p>
+      <p>Seller · Morgan Lee</p>
+      <p>Starting price $2,000.00 · Starts <time>Dec 20, 8:18 PM EST</time></p>
+    </div>
   </div>
 </section>
 <section id="unconfirmed-action" class="screen" aria-labelledby="unconfirmed-action-heading">
