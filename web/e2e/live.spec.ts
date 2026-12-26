@@ -274,3 +274,119 @@ test("a fast clock cannot cut off an eligible bid or a slow clock extend bidding
     await observer.close();
   }
 });
+
+async function stateCard(page: Page, heading: string, width: number) {
+  const title = page.getByRole("heading", { name: heading, exact: true });
+  await expect(title).toBeVisible();
+  const card = page.locator("main .surface:visible");
+  await expect(card).toHaveCount(1);
+  const box = (await card.boundingBox())!;
+  expect(box.y).toBeGreaterThan((await title.boundingBox())!.y);
+  expect(Math.abs(box.width - Math.min(472, width - 32))).toBeLessThan(4);
+  expect(Math.abs(box.x * 2 + box.width - width)).toBeLessThan(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  return card;
+}
+
+async function inset(notice: ReturnType<Page["locator"]>) {
+  await expect(notice).toHaveCSS("background-color", "rgb(241, 238, 233)");
+  await expect(notice).toHaveCSS("border-radius", "8px");
+  await expect(notice).toHaveCSS("padding", "12px 16px");
+}
+
+for (const width of [390, 1280]) {
+  for (const leading of [true, false]) {
+    const position = leading ? "Leading" : "Outbid";
+    test(`review and copy the ${position} Porsche receipt at ${width}px`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await login(page, "catalog-confirmed");
+      const id = fixture("porsche");
+      await page.goto("/lots/" + id);
+      const amount = leading ? "131000" : "128975";
+      const maximum = leading ? "$131,000.00" : "$128,975.00";
+      const price = leading ? "$129,025.00" : "$129,000.00";
+      await page.locator("#bid").fill(amount);
+      await page.getByRole("button", { name: "Review bid" }).press("Enter");
+      const review = await stateCard(page, "Review your bid", width);
+      await expect(review.locator("h1")).toHaveText("1989 Porsche 911 Turbo");
+      await expect(review.locator("dl")).toContainText("$128,500.00");
+      await expect(review.locator("dl strong")).toHaveText(maximum);
+      await expect(review.locator("dl time")).toBeVisible();
+      await inset(review.getByText(/We keep your maximum sealed/));
+      const response = page.waitForResponse("**/auctions/" + id + "/bids");
+      await review.getByRole("button", { name: "Confirm bid" }).press("Enter");
+      const bid = await (await response).json();
+      expect(bid.receipt_code).toMatch(/^48-[a-f0-9]{12}$/);
+      const card = await stateCard(page, "Bid accepted · " + position, width);
+      await expect(card).toContainText("1989 Porsche 911 Turbo");
+      await expect(card.getByText(leading ? "You’re winning" : "You’re outbid")).toHaveCSS(
+        "color", leading ? "rgb(23, 100, 65)" : "rgb(138, 56, 9)",
+      );
+      await expect(card.getByText(/Alternate bid 48/)).toHaveCount(leading ? 0 : 1);
+      await expect(card.locator("dl")).toContainText(maximum);
+      await expect(card.locator("dl")).toContainText(price);
+      await expect(card.locator("dt")).toContainText(["Accepted bids", "Receipt"]);
+      await expect(card.locator("dd").getByText("48", { exact: true })).toBeVisible();
+      await expect(card.locator("code")).toHaveText(bid.receipt_code);
+      await expect(card.locator("time").first()).toHaveAttribute("datetime", bid.ends_at);
+      await expect(card.getByRole("link", { name: "Check receipt" })).toHaveAttribute(
+        "href", "/verify/receipt?code=" + bid.receipt_code,
+      );
+      const copy = card.getByRole("button", { name: "Copy receipt" });
+      await copy.focus();
+      await page.keyboard.press("Enter");
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(bid.receipt_code);
+      await card.getByRole("button", { name: "View updated lot" }).press("Enter");
+      const main = page.locator("main");
+      await expect(main.locator("#bid")).toBeEnabled();
+      await expect(main.locator("code")).toHaveText(bid.receipt_code);
+      await expect(main).toContainText(maximum);
+      await expect(main).toContainText(price);
+      await expect(main).toContainText("48 accepted bids");
+      await expect(main.locator("time").first()).toHaveAttribute("datetime", bid.ends_at);
+      await inset(main.getByText("Bidding extended", { exact: true }));
+    });
+  }
+
+  test(`interrupted lot, pending cutoff and Unsold hierarchy at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await observeSockets(page);
+    const id = fixture("empty");
+    await page.goto("/lots/" + id);
+    await expect.poll(() => page.evaluate(() => window.sockets[0]?.readyState)).toBe(1);
+    await page.context().setOffline(true);
+    await page.evaluate(() => window.sockets[0].close());
+    const stale = await stateCard(page, "Live connection interrupted", width);
+    await inset(stale.getByText("Reconnecting", { exact: true }));
+    await expect(stale.locator("dt")).toHaveText(["Last known price", "Last known bid count"]);
+    await expect(stale.locator("dd")).toHaveText(["$100.00", "0"]);
+    const [left, right] = await stale.locator("dd").evaluateAll(rows =>
+      rows.map(row => row.getBoundingClientRect().left),
+    );
+    expect(Math.abs(left - right)).toBeLessThan(4);
+    await expect(stale.getByRole("button", { name: "Confirm bid" })).toBeDisabled();
+    fixture("cutoff", id);
+    await page.context().setOffline(false);
+    await expect(page.locator("main")).not.toContainText("Reconnecting");
+    const pending = await stateCard(page, "Deadline reached", width);
+    await inset(pending.getByText("Bidding ended. Result pending.", { exact: true }));
+    await expect(pending.locator("dt")).toHaveText("Final deadline");
+    await expect(pending.locator("dd time")).toBeVisible();
+    await expect(pending.getByRole("button", { name: "Confirm bid" })).toBeDisabled();
+    await expect(pending.getByRole("link")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "View public result" })).toHaveAttribute(
+      "href", "/verify/lots/" + id,
+    );
+    fixture("unsold", id);
+    const unsold = await stateCard(page, "Unsold lot", width);
+    await expect(unsold).toContainText("Danish Teak Lounge Chair");
+    await expect(unsold.locator("dt")).toHaveText(["Status", "Accepted bids"]);
+    await expect(unsold.locator("dd")).toHaveText(["Unsold", "0"]);
+    await expect(unsold).not.toContainText(/price|\$/i);
+    const log = unsold.getByRole("link", { name: "Check log" });
+    await expect(log).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await log.press("Enter");
+    await expect(page).toHaveURL("/verify/lots/" + id);
+  });
+}
