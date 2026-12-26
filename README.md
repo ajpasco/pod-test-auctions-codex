@@ -45,7 +45,7 @@ As `catalog-confirmed@lotline.test`, open **Receipts** to select an accepted lam
 
 ### Verify a closed result
 
-In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unsold chair (1196). Choose **Verify result** or **Check log**, then **Inspect bid log**. The lamp closes at $105.00 after the earlier bidder raises a tied maximum. Independent publication can remain pending while the local checks run.
+In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unsold chair (1196). For sold lots, choose **Verify result**, then **Inspect bid log**. For the unsold chair, choose **Check log**, then **Inspect local event history**. The lamp closes at $105.00 after the earlier bidder raises a tied maximum. Independent publication can remain pending while the local checks run.
 
 Choose **Download JSON** and run `node tools/verifier/verify.mjs path/to/download.json` from the repository root. See the [offline verifier guide](tools/verifier/README.md) for check results and exit codes. The separate accelerated cutoff walkthrough below deliberately shortens the original deadline, so its cutoff check fails.
 

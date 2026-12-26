@@ -32,12 +32,12 @@ export function useIndependentCopy(id: string | undefined, cancelled: boolean) {
   const notice = id && (
     <div className="publication" role="status">
       {!copy ? "Checking publication…" :
-        published ? <>Independent copy {cancelled ? "· Published" : link}</> :
+        published ? "Independent copy · Published" :
         <span className="notice">{copy.status === "pending" ?
           "Independent copy pending publication." : "Independent copy · Unavailable. Try again later."}</span>}
     </div>
   );
-  return { notice, action: cancelled && link };
+  return { notice, action: link, pending: copy?.status === "pending" };
 }
 
 export function PublishedDownload({ log }: { log: PublicEvidence }) {
@@ -47,7 +47,7 @@ export function PublishedDownload({ log }: { log: PublicEvidence }) {
     if (link.current) link.current.href = file;
     return () => URL.revokeObjectURL(file);
   }, [log]);
-  return <a ref={link} className="action primary" download={"published-" + log.auction_id + ".json"}>
+  return <a ref={link} className={log.status === "cancelled" ? "action primary" : "action"} download={"published-" + log.auction_id + ".json"}>
     Download JSON
   </a>;
 }
