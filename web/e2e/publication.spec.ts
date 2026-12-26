@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PublicEvidence } from "../lib/api";
+import { formatUsd } from "../lib/format";
 
 function fixture(name: string, ...args: string[]) {
   return execFileSync(".venv/bin/python", ["-m", "app.fixtures." + name, ...args], {
@@ -111,3 +112,61 @@ test("sealed cancellation and the published record compare at desktop and phone 
     expect(await download(page)).toEqual(data);
   }
 });
+
+for (const cancelled of [false, true]) {
+  test("STR-39 published " + (cancelled ? "cancellation" : "sale") + " shares value columns and keyboard controls", async ({ page, request }) => {
+    const id = cancelled ? fixture("cancellation_verification") : fixture("live", "receipt");
+    if (!cancelled) fixture("live", "sold", id);
+    await ready(request, id);
+    const data: PublicEvidence = await (await request.get("/api/auctions/" + id + "/log")).json();
+    const close = data.entries.find(event => event.kind === "closed");
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/verify/lots/" + id);
+      const main = page.locator("main");
+      const copy = main.getByRole("link", { name: "View published copy" });
+      await expect(copy).toBeVisible();
+      await copy.focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp("/verify/lots/" + id + "/published/"));
+      await readable(page, data.fingerprint);
+      const panel = main.locator(".surface");
+      await expect(panel).toHaveCSS("width", width === 390 ? "358px" : "472px");
+      const values = panel.locator("dd");
+      await expect(values).toHaveCount(cancelled ? 2 : 4);
+      await expect(values.first()).toHaveText(cancelled ? "Cancelled" : "Published");
+      const center = width / 2 + 4;
+      for (const value of await values.all()) {
+        const fingerprint = (await value.innerText()).includes(data.fingerprint);
+        const x = fingerprint && !cancelled ? (await panel.locator("dt").first().boundingBox())!.x : center;
+        expect((await value.boundingBox())!.x).toBeCloseTo(x, 0);
+        await expect(value).toHaveCSS("text-align", /left|start/);
+      }
+      if (cancelled) {
+        await expect(panel).toContainText("permanently sealed");
+        await expect(panel).not.toContainText(/Recorded price|Recorded winner|Private decision/);
+      } else {
+        await expect(values.nth(2)).toHaveText("Bidder " + close!.winner_number);
+        await expect(values.nth(3)).toHaveText(formatUsd(Number(close!.final_price_cents)));
+      }
+      const save = panel.getByRole("link", { name: "Download JSON" });
+      await save.focus();
+      const saving = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      const json = readFileSync(await (await saving).path(), "utf8");
+      expect(JSON.parse(json)).toEqual(data);
+      if (cancelled) expect(json).not.toMatch(/maximum|salt|reveal|Private decision|@|user_id/i);
+      await page.keyboard.press("Tab");
+      await expect(panel.getByRole("link", { name: /Back to/ })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL("/verify/lots/" + id);
+      await expect(copy).toBeVisible();
+      await expect(main.getByRole("status")).toContainText("Independent copy · Published");
+      await expect(main.getByRole("status").getByRole("link")).toHaveCount(0);
+      await expect(main.getByRole("list", { name: "Local checks" })).not.toContainText("Fail");
+      await copy.focus();
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: "Standalone verifier" })).toBeFocused();
+    }
+  });
+}

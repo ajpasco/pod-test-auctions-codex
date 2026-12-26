@@ -93,3 +93,98 @@ for (const number of [1200,1198]) {
       .filter({hasText:"Bid " + bid})).toContainText(number===1200 ? "$795.00" : "$111.00");
   });
 }
+
+for (const width of [390, 1280]) {
+  test("STR-39 sold summary uses the recorded close and separates evidence actions at " + width, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const id = lot(1197);
+    const log: PublicEvidence = await (await request.get("/api/auctions/" + id + "/log")).json();
+    const close = log.entries.find(event => event.kind === "closed")!;
+    await page.goto("/verify/lots/" + id);
+    const main = page.locator("main");
+    const summary = main.locator("p").filter({ hasText: "Winner · Bidder 16 · Closed" });
+    await expect(summary.locator("time")).toHaveAttribute("datetime", String(close.occurred_at));
+    await expect(summary).toContainText(/\w+ \d+, \d+:\d\d [AP]M \S+/);
+    await expect(main.getByRole("list", { name: "Local checks" }).getByText("Pass")).toHaveCount(6);
+    const history = main.locator("summary").filter({ hasText: "Inspect local event history" });
+    await history.press("Enter");
+    await expect(main.getByRole("list", { name: "Event history" })).toContainText("Bid 49");
+    await history.press("Space");
+    const standalone = main.getByRole("button", { name: "Standalone verifier" });
+    await page.keyboard.press("Tab");
+    await expect(standalone).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("heading", { name: "Standalone verifier" })).toBeFocused();
+    await expect(main).toContainText("node tools/verifier/verify.mjs");
+    await expect(main).toContainText(log.fingerprint);
+    await expect(main.getByRole("list", { name: "Local checks" }).getByText("Pass")).toHaveCount(6);
+    await main.getByRole("button", { name: "Back to verification" }).press("Enter");
+    await expect(standalone).toBeFocused();
+    await expect(summary).toBeVisible();
+  });
+
+  test("STR-39 compact Unsold keeps six separate results and evidence at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/verify/lots/" + lot(1196));
+    const main = page.locator("main");
+    await expect(main.locator("h1")).toHaveText("Verify an unsold result");
+    await expect(main.locator(".surface")).toHaveCSS("width", width === 390 ? "358px" : "472px");
+    await expect(main.locator(".price")).toHaveCount(0);
+    const checks = main.getByRole("list", { name: "Local checks" });
+    await expect(checks.getByRole("listitem")).toHaveCount(6);
+    await expect(checks).toContainText(/Not applicable · No bids/);
+    await expect(checks).toContainText(/Unsold.*Pass/);
+    await expect(checks).toContainText(/Not applicable · No sale/);
+    await expect(checks).toContainText("Pass · 0 bids");
+    await main.locator("summary").filter({ hasText: "Inspect local event history" }).press("Enter");
+    await expect(main.getByRole("list", { name: "Event history" })).toContainText("Closed without bids");
+    await expect(main.getByRole("link", { name: "Download JSON" })).toBeVisible();
+  });
+
+  for (const [number, bid, maximum] of [[1200, 7, 79500], [1198, 3, 11100]]) {
+    for (const failed of [false, true]) {
+      test("STR-39 " + (failed ? "failing" : "revealed") + " log panel for " + number + " at " + width, async ({ page, request }) => {
+        await page.setViewportSize({ width, height: 844 });
+        const id = lot(number);
+        const log: PublicEvidence = await (await request.get("/api/auctions/" + id + "/log")).json();
+        const reveals = log.entries.filter(event => event.kind === "reveal");
+        const main = page.locator("main");
+        if (failed) {
+          reveals[bid - 1].maximum_cents = maximum;
+          await page.route("**/api/verify/lots/" + id, route => route.fulfill({ json: log }));
+        }
+        await page.goto("/verify/lots/" + id);
+        const checks = main.getByRole("list", { name: "Local checks" });
+        await expect(checks.getByRole("listitem")).toHaveCount(6);
+        if (failed) {
+          await expect(main.locator("h1")).toHaveText("Verification mismatch");
+          await expect(main.locator(".surface")).toHaveCSS("width", width === 390 ? "358px" : "472px");
+          await expect(main.getByRole("alert")).toContainText("Check failed");
+          await expect(checks).toContainText("Fail · bid " + bid);
+          if (number === 1200) {
+            await expect(checks).toContainText("Bidder 3 instead of Bidder 1");
+            await expect(checks).toContainText("$795.00 instead of $775.00");
+          }
+        }
+        const inspect = main.getByRole("button", { name: failed ? "Inspect failing log" : "Inspect bid log" });
+        await inspect.press("Enter");
+        const panel = main.getByRole("region", { name: failed ? "Bid log · Check failed" : "Revealed bid log" });
+        await expect(panel.getByRole("heading").first()).toBeFocused();
+        await expect(panel).toHaveCSS("width", width === 390 ? "358px" : "970px");
+        const bids = panel.getByRole("list", { name: "Revealed bids" }).getByRole("listitem");
+        await expect(bids).toHaveCount(reveals.length);
+        await expect(bids.first()).toContainText("Bid " + reveals.length + " · Bidder");
+        await expect(bids.last()).toContainText("Bid 1 · Bidder");
+        if (failed) {
+          await expect(panel).toContainText(log.fingerprint);
+          await expect(bids.filter({ hasText: "Bid " + bid })).toContainText("Failed reveal check");
+        }
+        await expect(main.getByRole("list", { name: "Event history" }).getByRole("listitem")).toHaveCount(log.entries.length);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await panel.getByRole("button", { name: failed ? "Back to failed checks" : "Back to result" }).press("Enter");
+        await expect(inspect).toBeFocused();
+        await expect(panel).not.toBeVisible();
+      });
+    }
+  }
+}

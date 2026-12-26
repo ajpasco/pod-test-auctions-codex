@@ -251,3 +251,33 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+for (const width of [390, 1280]) {
+  test("STR-39 sealed verification has a standalone action after history and publication at " + width, async ({ page }) => {
+    const [id] = execFileSync(".venv/bin/python", ["-m", "app.fixtures.cancellation_verification"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim().split(" ");
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/verify/lots/" + id);
+    const main = page.locator("main");
+    const copy = main.getByRole("link", { name: "View published copy" });
+    await expect(copy).toBeVisible({ timeout: 15000 });
+    const history = main.getByRole("button", { name: "Public event history" });
+    await history.focus();
+    await page.keyboard.press("Tab");
+    await expect(copy).toBeFocused();
+    await page.keyboard.press("Tab");
+    const standalone = main.getByRole("button", { name: "Standalone verifier" });
+    await expect(standalone).toBeFocused();
+    await expect(standalone).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(main.getByRole("heading", { name: "Standalone verifier" })).toBeFocused();
+    await expect(main).toContainText("node tools/verifier/verify.mjs");
+    await expect(main.getByText("Not applicable", { exact: true })).toHaveCount(3);
+    await expect(main).not.toContainText(/129,000|131,000|Private decision/);
+    await page.keyboard.press("Escape");
+    await expect(standalone).toBeFocused();
+    await expect(copy).toBeVisible();
+    await expect(main).toContainText("Permanently sealed");
+  });
+}
