@@ -39,7 +39,9 @@ export function BidOutcome({ bid }: { bid: PrivateBid }) {
 function TimeLeft({ end, clock }: { end: string; clock: () => number }) {
   const [now, setNow] = useState(clock);
   useEffect(() => {
-    const timer = setInterval(() => setNow(clock()), 1000);
+    const tick = () => setNow(clock());
+    tick();
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [clock]);
   const seconds = (Date.parse(end) - now) / 1000;

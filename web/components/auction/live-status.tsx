@@ -16,6 +16,7 @@ import { Timing, LocalTime } from "../catalog/gallery";
 import type { LotDetail, BidTerms } from "../../lib/api";
 import {
   followLot,
+  lotClock,
   resultPending,
   watchBidSession,
   type LiveView,
@@ -45,6 +46,7 @@ export function LiveStatus({
 }) {
   const start = useMemo<LiveView>(
     () => ({
+      clock: lotClock(initial.as_of),
       lot: initial,
       terms: initialTerms,
       reconnecting: false,
@@ -257,6 +259,7 @@ export function LiveStatus({
       {bidding && terms ? (
         <BidForm
           key={terms.csrf_token}
+          clock={view.clock}
           lot={lot}
           initial={terms}
           draft={draft}
@@ -289,7 +292,7 @@ export function LiveStatus({
                 )}
               </strong>
             </div>
-            {!cancelled && <Timing lot={lot} />}
+            {!cancelled && <Timing lot={lot} clock={view.clock} />}
             {live && (
               <p>
                 Ends <LocalTime instant={lot.ends_at} />

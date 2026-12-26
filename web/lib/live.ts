@@ -61,6 +61,7 @@ type Snapshot = Pick<
 >;
 
 export type LiveView = {
+  clock: () => number;
   lot: LotDetail;
   terms: BidTerms | null;
   reconnecting: boolean;
@@ -94,19 +95,20 @@ export function followLot(
 ) {
   const id = initial.lot.id;
   let view = initial;
-  let now = lotClock(initial.lot.as_of);
   let boundary: number | undefined;
   let disposed = false;
   let updates: ReturnType<typeof followUpdates> | undefined;
 
   function update(lot: LotDetail, terms: BidTerms | null) {
-    if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
+    // A terms update or reconnect can reuse a sample. Keep its original
+    // monotonic origin for both the cutoff read and every screen.
+    const clock = lot.as_of === view.lot.as_of ? view.clock : lotClock(lot.as_of);
     const pending = resultPending(lot);
     const extended =
       view.extended ||
       (lot.bid_count > view.lot.bid_count &&
         Date.parse(lot.ends_at) > Date.parse(view.lot.ends_at));
-    view = { lot, terms, extended, pending, reconnecting: false };
+    view = { clock, lot, terms, extended, pending, reconnecting: false };
     render(view);
     clearTimeout(boundary);
     if (!open(lot)) {
@@ -116,7 +118,7 @@ export function followLot(
     const scheduled = lot.status === "scheduled";
     const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
     if (!pending && (!scheduled || target > Date.parse(lot.as_of))) {
-      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - now()));
+      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - clock()));
     }
   }
 

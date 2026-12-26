@@ -6,7 +6,7 @@ import { type AcceptedReceipt, ApiError, checkReceipt, downloadLog } from "../..
 import { useActionState } from "../../lib/action-state";
 import { features } from "../../lib/feature-availability";
 import { formatCount } from "../../lib/format";
-import { followLot, resultPending, type LiveView } from "../../lib/live";
+import { followLot, lotClock, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime, Timing } from "../catalog/gallery";
 
 const malformedMessage = "Enter a receipt code such as 19-539e8ce3500c.";
@@ -36,6 +36,7 @@ function SaveLog({ id, live }: { id: string; live: boolean }) {
 
 function useReceiptView(record: AcceptedReceipt | undefined, apiHost: string) {
   const start = useMemo<LiveView | undefined>(() => record && ({
+    clock: lotClock(record.lot.as_of),
     lot: record.lot, terms: null, pending: resultPending(record.lot),
     extended: record.extended, reconnecting: false,
   }), [record]);
@@ -111,7 +112,7 @@ function Match({ record, view, focusResult, onAnother }: {
               {view.extended && <>
                 <dt>Extended deadline</dt><dd><LocalTime instant={lot.ends_at} /></dd>
               </>}
-              <dt>Time left</dt><dd><Timing lot={lot} /></dd>
+              <dt>Time left</dt><dd><Timing lot={lot} clock={view.clock} /></dd>
             </>
           ) : (
             <><dt>Status</dt><dd>{pending ? "Bidding ended. Result pending." :
