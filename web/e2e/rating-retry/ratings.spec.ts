@@ -5,13 +5,18 @@ import { expect, test } from "@playwright/test";
 function paidOrder() {
   return execFileSync(".venv/bin/python", ["-c", `
 import asyncio
+from uuid import uuid4
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.accounts.login import password_hash
 from app.auctions.clock import db_now
 from app.auctions.closing import close
 from app.auctions.lifecycle import transition
 from app.db.engine import create_database
-from app.db.features import orders
-from app.fixtures.closing import seed
+from app.db.features import listings, orders, users
+from app.fixtures.closing import account, seed
+from app.fixtures.login import PASSPHRASE
 from app.settings import Settings
 
 async def sale():
@@ -20,7 +25,14 @@ async def sale():
     database = create_database(settings)
     try:
         lot = await seed(settings, database, bidders=("retry-runner", "retry-buyer"))
+        hashed = await asyncio.to_thread(password_hash.hash, PASSPHRASE)
         async with AsyncSession(database) as session, session.begin():
+            # Closing takes the order seller from this listing. Keep ratings off the shared profile.
+            await session.execute(insert(users).values(
+                id=uuid4(), email="retry-seller@lotline.test", password_hash=hashed, confirmed_at=func.now()
+            ).on_conflict_do_nothing())
+            seller = await account(session, "retry-seller")
+            await session.execute(listings.update().where(listings.c.id == lot).values(seller_id=seller))
             await transition(session, lot, ends_at=await db_now(session))
             assert await close(session, lot, settings.seal_key)
             print(await session.scalar(orders.update().where(orders.c.auction_id == lot)
@@ -36,7 +48,7 @@ for (const width of [1280, 390]) {
   for (const party of ["seller", "buyer"]) {
     test(`rating the ${party} refocuses the private comment on retry at ${width}px`, async ({ page }) => {
       const order = paidOrder();
-      const member = party === "seller" ? "retry-buyer" : "close-seller";
+      const member = party === "seller" ? "retry-buyer" : "retry-seller";
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/sign-in");
       await page.getByLabel("Email").fill(member + "@lotline.test");
