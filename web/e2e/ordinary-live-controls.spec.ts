@@ -21,7 +21,7 @@ for (const width of [1280, 390]) {
   test.describe("ordinary live lots at " + width, () => {
     test.use({ viewport: { width, height: 844 } });
 
-    test("camera rows and receipt are inline without uploaded images", async ({ page, request }) => {
+    test("camera rows and receipt expand without uploaded images", async ({ page, request }) => {
       await signIn(page, lots.viewer);
       const path = "/lots/" + lots.Cameras;
       const api = "/api/auctions/" + lots.Cameras;
@@ -32,11 +32,14 @@ for (const width of [1280, 390]) {
       await expect(main.locator(".price")).toHaveText("$2,875.00");
       const review = main.getByRole("button", { name: "Review bid" });
       await expect(review).toBeInViewport({ ratio: 1 });
-      const rows = main.getByRole("listitem");
+      const panel = main.locator("details");
+      await expect(panel).toHaveJSProperty("open", false);
+      await panel.getByText("Bid history", { exact: true }).press("Enter");
+      const rows = panel.getByRole("listitem");
       await expect(rows).toHaveText([
         /^Bid 3 · Bidder 1\s*Sealed$/, /^Bid 2 · Bidder 2\s*Sealed$/, /^Bid 1 · Bidder 1\s*Sealed$/,
       ]);
-      const link = main.getByRole("link", { name: earlier });
+      const link = panel.getByRole("link", { name: earlier });
       const submit = (await review.boundingBox())!;
       const last = (await rows.last().boundingBox())!;
       expect((await rows.first().boundingBox())!.y).toBeGreaterThanOrEqual(submit.y + submit.height);
@@ -71,8 +74,15 @@ for (const width of [1280, 390]) {
       expect(image.width / image.height).toBeCloseTo(4 / 3, 2);
       await page.keyboard.press("Escape");
       await expect(zoom).toBeFocused();
-      await main.getByText("Bid history", { exact: true }).press("Enter");
-      await expect(main.locator("details li")).toHaveText([/^Bidder 1\s*Sealed$/, /^Bidder 2\s*Sealed$/]);
+      const panel = main.locator("details");
+      await expect(panel).toHaveJSProperty("open", false);
+      await panel.getByText("Bid history", { exact: true }).press("Enter");
+      await expect(main.locator("details li")).toHaveText([
+        /^Bid 3 · Bidder 1\s*Sealed$/, /^Bid 2 · Bidder 2\s*Sealed$/, /^Bid 1 · Bidder 1\s*Sealed$/,
+      ]);
+      const last = (await panel.locator("li").last().boundingBox())!;
+      const link = panel.getByRole("link", { name: earlier });
+      expect((await link.boundingBox())!.y).toBeGreaterThanOrEqual(last.y + last.height);
     });
 
     test("Porsche preview preserves 4:3 within the viewport", async ({ page }) => {
