@@ -1,0 +1,36 @@
+.order-page:has(> .order-card) { max-inline-size: 1440px; }
+.order-card, .order-links {
+  inline-size: 100%;
+  max-inline-size: 472px;
+  margin-inline: auto;
+}
+.order-card h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.order-card .price {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+.order-card dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.order-card dt { color: var(--muted); }
+.order-card dd { margin: 0; overflow-wrap: anywhere; }
+.order-notice {
+  padding: 12px 16px;
+  background: var(--tint);
+  border-radius: 8px;
+}
+.order-success { color: var(--success); font-weight: 650; }
+.order-warning { color: var(--warning); font-weight: 650; }
+@media (max-width: 670px) {
+  .order-page:has(> .order-card) { padding: 24px 16px; }
+  .order-card { padding: 16px; }
+}

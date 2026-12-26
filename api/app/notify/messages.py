@@ -1,9 +1,11 @@
 """Recheck current state and render links using trusted identifiers."""
 
+from datetime import datetime
 from html import escape
 from typing import Any
 from urllib.parse import urlencode
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.engine import Row
@@ -58,6 +60,7 @@ async def eligible_message(
     kind = notice.kind
     invitation: str | None = None
     heading = None
+    card_heading = None
     action = None
     if kind in ACCOUNT_MESSAGES:
         token = account_token(settings, kind, notice.id)
@@ -131,6 +134,9 @@ async def eligible_message(
             subject, description, action = await close_message(
                 conn, kind, notice.target_id
             )
+            if kind == "unpaid":
+                card_heading = subject
+                subject = "Your order is unpaid"
 
     # Read access and preferences together after the last awaited event lookup.
     member: str | None
@@ -151,21 +157,34 @@ async def eligible_message(
         return None
     destination = f"{settings.app_host}{path}"
     body = f"{description}\n\n{destination}"
-    if heading:
-        body = f"{heading}\n\n{body}"
+    if heading or card_heading:
+        body = f"{heading or card_heading}\n\n{body}"
     if action:
         sender = settings.mail_from or "notifications@lotline.test"
         return Message(
             recipient,
             subject[:120],
             body,
-            message_html(heading or subject, description, destination, sender, action),
+            message_html(
+                heading or subject,
+                description,
+                destination,
+                sender,
+                action,
+                card_heading=card_heading,
+            ),
         )
     return Message(recipient, subject, body)
 
 
 def dollars(price: int) -> str:
     return f"${price // 100:,}.{price % 100:02}"
+
+
+def mail_deadline(instant: datetime, separator: str = ", ") -> str:
+    # Static mail has no viewer time zone. Label the Eastern offset for this date.
+    local = instant.astimezone(ZoneInfo("America/New_York"))
+    return local.strftime("%b %-d") + separator + local.strftime("%-I:%M %p %Z")
 
 
 async def close_message(
@@ -190,10 +209,10 @@ async def close_message(
                 "View paid order",
             )
         if kind == "unpaid":
-            deadline = order.due_at.strftime("%b %d, %I:%M:%S %p %Z")
+            deadline = mail_deadline(order.due_at, " at ")
             return (
-                "Your order is unpaid",
-                f"The test payment window for {order.title} ({price}) ended on {deadline}.",
+                f"The {order.title} order is unpaid",
+                f"The test payment window for {price} ended on {deadline}.",
                 "View order",
             )
         if kind == "sold":
@@ -202,7 +221,7 @@ async def close_message(
                 f"The accepted winning price is {price}. The test payment window is 48 hours.",
                 "View seller order",
             )
-        deadline = order.due_at.strftime("%b %d, %I:%M:%S %p %Z")
+        deadline = mail_deadline(order.due_at)
         return (
             f"You won {order.title}",
             f"The final price is {price}. Complete test checkout by {deadline}.",
@@ -223,8 +242,20 @@ async def close_message(
 
 
 def message_html(
-    subject: str, description: str, destination: str, sender: str, action: str
+    subject: str,
+    description: str,
+    destination: str,
+    sender: str,
+    action: str,
+    card_heading: str | None = None,
 ) -> str:
+    title = ""
+    if card_heading:
+        title = (
+            '<h2 style="margin:0 0 16px;font-size:20px;line-height:1.25;'
+            'letter-spacing:-.02em;overflow-wrap:anywhere">'
+            f"{escape(card_heading)}</h2>"
+        )
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -251,7 +282,7 @@ def message_html(
     <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;letter-spacing:-.045em;overflow-wrap:anywhere">{escape(subject)}</h1>
     <div class="card" style="box-sizing:border-box;max-width:472px;margin:0 auto;padding:24px;background:#fff;border:1px solid #d5d2ce;border-radius:16px">
       <p class="sender" style="margin:0 0 16px;color:#69696e;font-size:14px;overflow-wrap:anywhere">From Lotline · {escape(sender)}</p>
-      <p style="margin:0 0 16px;overflow-wrap:anywhere">{escape(description)}</p>
+      {title}<p style="margin:0 0 16px;overflow-wrap:anywhere">{escape(description)}</p>
       <a href="{escape(destination)}"
          style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:650;line-height:44px;text-align:center;text-decoration:none">{escape(action)}</a>
     </div>

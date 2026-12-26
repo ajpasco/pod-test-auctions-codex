@@ -3,6 +3,7 @@ import { catalogContext } from "../../../../components/catalog/viewer";
 import { OrderSummary } from "../../../../components/orders/order-summary";
 import { ApiError, getDeletionStatus, getOrder, getSessionCsrf } from "../../../../lib/api";
 import "../../settings/deletion.css";
+import "./order.css";
 
 export default async function OrderPage({
   params, searchParams,
@@ -39,7 +40,7 @@ export default async function OrderPage({
   const deletion = await getDeletionStatus(options).catch(() => null);
   const pending = deletion?.state === "pending";
   return (
-    <main className={pending && !order.buyer ? "stack deletion-page" : "stack"}>
+    <main className={pending && !order.buyer ? "stack deletion-page" : "stack order-page"}>
       <OrderSummary
         key={order.id + csrf.csrf_token}
         initial={order}
