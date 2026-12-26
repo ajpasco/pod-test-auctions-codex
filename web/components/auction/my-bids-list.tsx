@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { sessionChannel } from "../../lib/account-entry";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { ApiError, getBidPosition, getSession, listMyBids, type BidPosition } from "../../lib/api";
 import { followUpdates } from "../../lib/live";
 
 type State = "loading" | "failed" | "signed-out" | BidPosition[];
 
+// Pin the read to the page member, then check again for changes in flight.
+function memberRead(member: string, signal: AbortSignal) {
+  return { signal, headers: { "X-Expected-Member": member } };
+}
+
 async function checkMember(member: string, signal: AbortSignal) {
-  // The session cookie can change in another tab during a private read.
   const current = await getSession({ signal });
   if (current.id !== member) throw new ApiError(401);
 }
@@ -32,7 +37,7 @@ export function MyBidsList({ member, apiHost }: { member: string; apiHost: strin
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
       setState("loading");
       try {
-        const bids = await listMyBids({ signal });
+        const bids = await listMyBids(memberRead(member, signal));
         await checkMember(member, signal);
         if (!signal.aborted) setState(bids);
       } catch (error) {
@@ -43,17 +48,35 @@ export function MyBidsList({ member, apiHost }: { member: string; apiHost: strin
     function restore() {
       if (document.visibilityState === "visible") void load();
     }
+    const channel = sessionChannel();
+    channel?.addEventListener("message", load);
     void load();
     window.addEventListener("focus", load);
     document.addEventListener("visibilitychange", restore);
     return () => {
       request.abort();
+      channel?.close();
       window.removeEventListener("focus", load);
       document.removeEventListener("visibilitychange", restore);
     };
   }, [member, attempt]);
 
-  const retry = () => setAttempt(value => value + 1);
+  return (
+    <>
+      <h1>{Array.isArray(state) && !state.length ? "My bids before a first bid" : "My bids"}</h1>
+      <Collection state={state} member={member} apiHost={apiHost} change={setState}
+        retry={() => setAttempt(value => value + 1)} />
+    </>
+  );
+}
+
+function Collection({ state, member, apiHost, change, retry }: {
+  state: State;
+  member: string;
+  apiHost: string;
+  change: (state: State) => void;
+  retry: () => void;
+}) {
   if (state === "loading") return <p role="status">Loading your bids…</p>;
   if (state === "signed-out") return (
     <section className="surface stack my-bids-message">
@@ -75,14 +98,19 @@ export function MyBidsList({ member, apiHost }: { member: string; apiHost: strin
     </section>
   );
   return (
-    <ul className="surface my-bids">
-      {state.map(bid => (
-        <li key={bid.auction_id}>
-          <Link className="action" href={"/lots/" + bid.auction_id}>{bid.title}</Link>
-          <Position bid={bid} apiHost={apiHost} member={member} change={setState} />
-        </li>
-      ))}
-    </ul>
+    <section className="surface stack my-bids">
+      <ul>
+        {state.map(bid => (
+          <li key={bid.auction_id}>
+            <Link className="action" href={"/lots/" + bid.auction_id}>{bid.title}</Link>
+            <Position bid={bid} apiHost={apiHost} member={member} change={change} />
+          </li>
+        ))}
+      </ul>
+      <div className="actions">
+        <Link className="action" href="/receipts" prefetch={false}>Your saved receipts</Link>
+      </div>
+    </section>
   );
 }
 
@@ -99,7 +127,7 @@ function Position({ bid, apiHost, member, change }: {
     if (position !== "Leading" && position !== "Outbid") return;
     const id = bid.auction_id;
     const updates = followUpdates(apiHost, id, async signal => {
-      const latest = await getBidPosition(id, { signal });
+      const latest = await getBidPosition(id, memberRead(member, signal));
       await checkMember(member, signal);
       if (signal.aborted) return false;
       setPosition(latest.position);

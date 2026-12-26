@@ -3,25 +3,26 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { catalogContext } from "../../../components/catalog/viewer";
 import { PolicyLink } from "../../../components/policy-link";
-import { ManageListing } from "../../../components/sell/manage-listing";
+import { SellerListings } from "../../../components/sell/manage-listing";
 import {
   ApiError,
   getSellerListing,
-  getDeletionStatus,
   listSellerListings,
 } from "../../../lib/api";
+import { memberDeletionStatus } from "../../../lib/deletion-status";
+import "./pending.css";
 
 export default async function Listings({
   searchParams,
 }: {
-  searchParams: Promise<{ lot?: string }>;
+  searchParams: Promise<{ lot?: string; cancel?: string }>;
 }) {
-  const { lot } = await searchParams;
+  const { lot, cancel } = await searchParams;
   const { viewer, options, publicImageUrl } = await catalogContext();
   if (viewer.state !== "member") redirect("/sign-in");
   let lots, deletion;
   try {
-    deletion = await getDeletionStatus(options);
+    deletion = await memberDeletionStatus(viewer.member.id, options);
     lots = lot
       ? [await getSellerListing(lot, options)]
       : await listSellerListings(options);
@@ -39,27 +40,20 @@ export default async function Listings({
   }
   const pending = deletion.state === "pending";
   return (
-    <main className="stack">
-      <h1>{lot ? "Manage listing" : "Seller listings"}</h1>
-      {pending && (
-        <p>
-          Deletion pending. You can track existing listings and cancel those
-          with no accepted bids.
-        </p>
-      )}
-      {lots.length === 0 && <p>You have no published listings.</p>}
-      {lots.map((item) => (
-        <ManageListing
-          lastBlocker={
-            pending &&
-            deletion.obligations.length === 1 &&
-            deletion.obligations[0].id === item.id
-          }
-          key={item.id}
-          lot={item}
-          base={publicImageUrl}
-        />
-      ))}
+    <SellerListings
+      key={viewer.member.id}
+      member={viewer.member.id}
+      initialCancel={pending ? cancel : undefined}
+      lots={lots}
+      base={publicImageUrl}
+      single={!!lot}
+      pendingDeletion={pending}
+      lastBlocker={
+        pending && deletion.obligations.length === 1
+          ? deletion.obligations[0].id
+          : undefined
+      }
+    >
       <div className="actions">
         {lot && (
           <Link href="/seller-listings" className="action">
@@ -74,7 +68,7 @@ export default async function Listings({
             {deletion.obligations
               .filter((item) => item.kind === "bid")
               .map((item) => (
-                <a className="action" key={item.id} href={"/lots/" + item.id}>
+                <a className="action" key={item.id} href={"/lots/" + item.id + "?back=%2Fseller-listings"}>
                   With accepted bids · Track {item.title}
                 </a>
               ))}
@@ -86,6 +80,6 @@ export default async function Listings({
           </PolicyLink>
         )}
       </div>
-    </main>
+    </SellerListings>
   );
 }

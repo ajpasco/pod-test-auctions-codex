@@ -35,7 +35,7 @@ async def detail(
     session: AsyncSession, viewer: Principal | None, key: UUID
 ) -> LotDetail | None:
     now = await db_now(session)
-    lots = await read(session, viewer, [key], now=now)
+    lots = await read(session, viewer, [key], now=now, include_edit=True)
     if not lots:
         return None
     lot = lots[0]

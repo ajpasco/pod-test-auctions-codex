@@ -98,6 +98,35 @@ for (const width of [390, 1280]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      const selectedAfterEdit = await read(urls[1]);
+      const rows = main.locator(".surface").filter({ has: card(other) });
+      await expect(rows).toHaveCount(1);
+      await expect(rows.locator("article").filter({ hasText: nikon })).toHaveCount(1);
+      const title = card(other).getByText(other, { exact: true }).first();
+      const status = card(other).getByText("Live · no bids", { exact: true });
+      const titleBox = (await title.boundingBox())!;
+      const statusBox = (await status.boundingBox())!;
+      if (width === 1280) expect(statusBox.y).toBe(titleBox.y);
+      expect(statusBox.x).toBeGreaterThanOrEqual(titleBox.x);
+      const cancel = card(other).getByRole("button", { name: "Cancel", exact: true });
+      const lotNumber = (await card(other).getByText(/^Lot /).innerText()).split(" · ")[0];
+      await cancel.press("Enter");
+      const keep = main.getByRole("button", { name: "Keep listing" });
+      await expect(keep).toBeFocused();
+      await checkCancellationFocus(page, lotNumber, other);
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText("Cancel a listing with no bids");
+      await expect(main.locator("article")).toHaveCount(1);
+      await expect(main).not.toContainText(nikon);
+      await expect(main.locator("form strong")).toHaveText(other);
+      const panel = (await main.locator(".surface").boundingBox())!;
+      expect(Math.round(panel.width)).toBe(width === 390 ? 358 : 472);
+      expect(panel.x + panel.width / 2).toBeCloseTo(width / 2, 0);
+      await page.keyboard.press("Escape");
+      await expect(cancel).toBeFocused();
+      await cancel.press("Enter");
+      await keep.press("Enter");
+      await expect(cancel).toBeFocused();
+      expect(await read(urls[1])).toEqual(selectedAfterEdit);
       await card(other).getByText("Cancel", { exact: true }).click();
       await expect(card(other)).toContainText("unavailable for bidding");
       await page
@@ -120,3 +149,101 @@ for (const width of [390, 1280]) {
     },
   );
 }
+
+async function newSeller(page: import("@playwright/test").Page) {
+  const email = execFileSync(".venv/bin/python", ["-m", "app.fixtures.password_reset"], {
+    cwd: "../api", encoding: "utf8",
+  }).trim();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("local-lotline-passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/browse");
+}
+
+const camera = "Nikon F3 HP with 50mm Lens";
+
+async function checkCancellationFocus(
+  page: import("@playwright/test").Page, number: string, title: string,
+) {
+  const keep = page.getByRole("button", { name: "Keep listing", exact: true });
+  const confirm = page.getByRole("button", { name: "Cancel listing", exact: true });
+  const identity = number + " " + title;
+  await expect(keep).toBeFocused();
+  await expect.soft(keep).toHaveAccessibleDescription(identity, { timeout: 1000 });
+  await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await expect.soft(confirm).toHaveAccessibleDescription(identity, { timeout: 1000 });
+  await page.keyboard.press("Shift+Tab");
+  await expect(keep).toBeFocused();
+}
+
+async function publishCamera(page: import("@playwright/test").Page) {
+  await page.goto("/sell");
+  await page.locator('[name="title"]').fill(camera);
+  await page.locator('[name="description"]').fill("With original strap");
+  await page.locator('[name="category"]').selectOption("Cameras");
+  await page.locator('[name="price"]').fill("2625.00");
+  const photo = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+  await page.locator('[name="photos"]').setInputFiles({
+    name: "nikon.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64"),
+  });
+  await page.getByRole("button", { name: "Preview listing" }).click();
+  await page.getByRole("button", { name: /Publish/ }).click({ timeout: 12000 });
+  const manage = page.getByRole("link", { name: "Manage listing" });
+  await expect(manage).toBeVisible({ timeout: 12000 });
+  return (await manage.getAttribute("href"))!;
+}
+
+test("phone live status and lot identity survive identical titles and direct management", async ({ page }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await newSeller(page);
+  const first = await publishCamera(page);
+  const second = await publishCamera(page);
+  expect(first).not.toBe(second);
+  await page.getByRole("link", { name: "View your listings" }).click();
+  const row = page.locator("article").filter({
+    has: page.locator('a[href="' + second.replace("/seller-listings/", "/lots/") + '"]'),
+  });
+  await expect(page.getByText(camera, { exact: true })).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  const title = (await row.getByText(camera, { exact: true }).boundingBox())!;
+  const status = (await row.getByText("Live · no bids").boundingBox())!;
+  expect.soft(status.x).toBe(title.x);
+  expect.soft(status.y).toBeGreaterThanOrEqual(title.y + title.height);
+  const number = (await row.getByText(/^Lot /).innerText()).split(" · ")[0];
+  expect(number).toMatch(/^Lot \d+$/);
+  for (const direct of [false, true]) {
+    if (direct) await page.goto(second);
+    const cancel = (direct ? page : row).getByRole("button", { name: "Cancel", exact: true });
+    await cancel.press("Enter");
+    await expect(page.getByRole("button", { name: "Keep listing" })).toBeFocused();
+    await expect(page.locator("form strong")).toHaveText(camera);
+    await expect(page.locator("form").getByText(number, { exact: true })).toBeVisible();
+    await checkCancellationFocus(page, number, camera);
+    await page.keyboard.press("Escape");
+    await expect(cancel).toBeFocused();
+  }
+});
+
+test("automatic deletion reaches an open cancellation when another tab clears the last lot", async ({ page, context }) => {
+  test.setTimeout(60000);
+  await newSeller(page);
+  const manage = await publishCamera(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.getByRole("button", { name: "Request deletion" }).click();
+  await page.getByText("View listings").click();
+  const status = await page.getByText(/^Live · No accepted bids · Lot \d+$/).innerText();
+  const name = "Cancel " + camera + " listing · " + status.split(" · ").at(-1);
+  await page.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Keep listing" })).toBeFocused();
+  const other = await context.newPage();
+  await other.goto(manage);
+  await other.getByRole("button", { name, exact: true }).click();
+  await other.getByRole("button", { name: "Cancel listing", exact: true }).click();
+  await expect(other.locator("main")).toContainText("signed out", { timeout: 10000 });
+  await expect(page.locator("main")).toContainText("signed out", { timeout: 10000 });
+  await expect(page.getByRole("button", { name: "Cancel listing" })).toHaveCount(0);
+});

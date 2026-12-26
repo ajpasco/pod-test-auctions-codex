@@ -46,6 +46,15 @@ export function sessionDenied(error: unknown) {
   return error instanceof ApiError && [401, 403].includes(error.status);
 }
 
+// The previous API omits edit IDs. An absent ID matches only another
+// absent ID, never a recorded seller edit.
+export function sameListingEdit(
+  a: string | null | undefined,
+  b: string | null | undefined,
+) {
+  return (a ?? null) === (b ?? null);
+}
+
 type Snapshot = Pick<
   LotDetail,
   "bid_count" | "current_price_cents" | "ends_at"
@@ -125,7 +134,13 @@ export function followLot(
     }
     const lot = publicLot ?? view.lot;
     // Never pair a newer public count with an older private position.
-    if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
+    // A seller edit can leave both the bid count and status unchanged.
+    if (
+      terms &&
+      (terms.bid_count < lot.bid_count ||
+        terms.status !== lot.status ||
+        !sameListingEdit(terms.edit_id, lot.edit_id))
+    ) {
       return false;
     }
     const current = terms

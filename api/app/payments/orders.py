@@ -18,6 +18,7 @@ from app.db.features import (
     users,
 )
 from app.db.features import checkout_sessions as sessions
+from app.fixtures.checkout import LocalCheckout
 from app.payments.order_creation import checkout_open
 from app.payments.stripe_client import Attempt, StripeCheckout
 from app.routers.contracts import PrivateOrder
@@ -130,15 +131,15 @@ async def view(
     last = await latest(session, key)
     submitted = last is not None and last["status"] == "complete"
     unavailable = False
-    if (
-        settings.production
-        and last
-        and last["status"] == "open"
-        and row["status"] == "due"
-    ):
+    if last and last["status"] == "open" and row["status"] == "due":
         # Cache only a provider-observed submission. A redirect never settles an order.
         try:
-            hosted = await StripeCheckout(settings).retrieve(parameters(row, last))
+            provider = (
+                StripeCheckout(settings)
+                if settings.production
+                else LocalCheckout(settings, session)
+            )
+            hosted = await provider.retrieve(parameters(row, last))
             if hosted.status == "complete":
                 submitted = True
                 await session.execute(

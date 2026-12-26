@@ -11,7 +11,8 @@ export default async function VerifyAuctionPage({ params }: { params: Promise<{ 
   );
   return (
     <main className="verification stack">
-      <h1>{lot?.status === "cancelled" ? "Cancelled auction" : lot && ["sold", "unsold"].includes(lot.status) ? "Verify closed result" : "Verify an auction"}</h1>
+      {(!lot || !["sold", "unsold", "cancelled"].includes(lot.status)) &&
+        <h1 className="verification-title">Verify an auction</h1>}
       {lot && <PublicResult key={lot.id} initial={lot} apiHost={webSettings().apiHost} />}
       {lot === null && <p>Auction verification is unavailable.</p>}
       {lot === undefined && <p role="alert">That didn’t go through. Try again.</p>}

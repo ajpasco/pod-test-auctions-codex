@@ -88,16 +88,16 @@ async function request<T>(path: string, method: string, options: RequestOptions,
   }
 }
 
-export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
+export type AcceptedReceipt = { "auction_id": string; "bidder_number": number; "extended": boolean; "fingerprint": string; "lot": LotDetail; "recorded_at": string; "sequence": number; "status": string; };
 export type AccountModeration = { "revision": number; "suspended": boolean; };
 export type AdminAccount = { "display_name": string | null; "email": string; "id": string; "revision": number; "suspended": boolean; };
 export type AdminListing = { "auction_id": string; "bid_count": number; "id": string; "lot_number": number; "status": string; "title": string; };
 export type AdminRating = { "comment": string | null; "created_at": string; "id": string; "rated": string; "rater": string; "stars": number; };
 export type AuditAction = { "action": string; "actor": string; "id": string; "occurred_at": string; "reason": string | null; "target": string; };
 export type BidPosition = { "auction_id": string; "position": string; "title": string; };
-export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_minimum_cents"?: number | null; };
-export type BidTerms = { "bid_count": number; "ceiling_cents": number; "csrf_token": string; "current_price_cents": number; "deletion_pending"?: boolean; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "seller_order_id"?: string | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
-export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type BidSubmission = { "client_token": string; "maximum_cents": number; "reviewed_edit_id"?: string | null; "reviewed_minimum_cents"?: number | null; };
+export type BidTerms = { "bid_count": number; "ceiling_cents": number; "csrf_token": string; "current_price_cents": number; "deletion_pending"?: boolean; "edit_id": string | null; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "seller_order_id"?: string | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
+export type CatalogLot = { "bid_count": number; "can_bid": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type CheckoutLink = { "url": string; };
 export type ConfirmationLink = { "auto_confirm": boolean; };
 export type ConfirmationRecipient = { "email": string; "id": string; };
@@ -112,8 +112,9 @@ export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unava
 export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
-export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
-export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type MemberDeletionStatus = { "member_id": string; "obligations": Array<Obligation>; "state": "active" | "pending" | "deleted"; };
 export type Obligation = { "can_cancel": boolean; "id": string; "kind": "listing" | "bid" | "buyer" | "seller"; "lot_number": number; "status": "scheduled" | "live" | "pending_result" | "due"; "title": string; };
 export type OrderView = { "auction_id": string; "available_at": string; "buyer": boolean; "can_checkout": boolean; "confirmed_at": string | null; "due_at": string; "expired": boolean; "fee_cents": number | null; "final_price_cents": number; "id": string; "pending": boolean; "provider_unavailable": boolean; "rating": RatingTarget | null; "received_at": string | null; "reported_late": boolean; "seller_amount_cents": number | null; "seller_name": string | null; "server_time": string; "status": string; "title": string; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
@@ -136,11 +137,11 @@ export type Results = { "has_next": boolean; "lots": Array<CatalogLot>; "price_e
 export type Review = { "error": string | null; "submission": BidSubmission | null; "terms": Terms; };
 export type ReviewRequest = { "amount": string; "displayed_minimum_cents": number; };
 export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
-export type SavedReceipt = { "auction_id": string; "code": string; "sequence": number; "title": string; };
+export type SavedReceipt = { "auction_id": string; "code": string; "is_increase": boolean; "sequence": number; "title": string; };
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
-export type Terms = { "bid_count": number; "ceiling_cents": number; "current_price_cents": number; "deletion_pending"?: boolean; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "seller_order_id"?: string | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
+export type Terms = { "bid_count": number; "ceiling_cents": number; "current_price_cents": number; "deletion_pending"?: boolean; "edit_id": string | null; "ends_at": string; "minimum_cents": number; "previous": PrivateBid | null; "seller_order_id"?: string | null; "starts_at": string; "status": string; "step_cents": number; "suggested_cents": number; "title": string; "unavailable": string | null; "winning_order_id"?: string | null; };
 export type TokenInput = { "token": string; };
 export type UpdateDraft = { "category"?: string; "description"?: string; "duration"?: string; "location"?: string; "photos"?: Array<Upload>; "price"?: string; "retained"?: Array<string>; "start"?: string; "title"?: string; };
 export type Upload = { "content_type"?: string; "size_bytes"?: number; };
@@ -355,8 +356,8 @@ export function signOut(options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/session/sign-out`, "POST", options);
 }
 
-export function getDeletionStatus(options: RequestOptions = {}): Promise<DeletionStatus> {
-  return request<DeletionStatus>(`/api/settings/deletion`, "GET", options);
+export function getDeletionStatus(options: RequestOptions = {}): Promise<MemberDeletionStatus> {
+  return request<MemberDeletionStatus>(`/api/settings/deletion`, "GET", options);
 }
 
 export function requestDeletion(options: RequestOptions = {}): Promise<DeletionStatus> {

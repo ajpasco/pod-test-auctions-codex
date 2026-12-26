@@ -1,3 +1,4 @@
+import styles from "./form.module.css";
 import Image from "next/image";
 import { PolicyLink } from "../policy-link";
 import { formatUsd, formatLocalTime } from "../../lib/format";
@@ -15,7 +16,6 @@ export function Preview({ review }: { review: Review }) {
   const scheduled = draft.start && draft.start !== "now";
   return (
     <>
-      <h1>{scheduled ? "Preview scheduled listing" : "Preview listing"}</h1>
       {images.map((url, i) => (
         <Image
           key={url}
@@ -67,29 +67,36 @@ export function Confirmation({
 }) {
   const scheduled = lot.status === "scheduled";
   return (
-    <main className="stack">
+    <main className={styles.sell}>
       <h1>{scheduled ? "Scheduled listing published" : "Listing published"}</h1>
-      <section className="surface stack">
-        <p role="status" style={{ color: "var(--success)" }}>
+      <section className={"surface stack " + styles.narrow}>
+        <p role="status" className={styles.notice}>
           Your {title} listing was published.
         </p>
-        <p>Status · {scheduled ? "Scheduled" : "Live"}</p>
-        <p>
-          {scheduled ? "Bidding opens" : "Started"} ·{" "}
-          {formatLocalTime(lot.starts_at)}
-        </p>
+        <dl>
+          <dt>Status</dt>
+          <dd>{scheduled ? "Scheduled" : "Live"}</dd>
+          <dt>{scheduled ? "Bidding opens" : "Started"}</dt>
+          <dd>
+            <time dateTime={lot.starts_at}>
+              {formatLocalTime(lot.starts_at)}
+            </time>
+          </dd>
+        </dl>
         <div className="actions">
           <PolicyLink className="action" href={"/lots/" + lot.id}>
             View public listing
           </PolicyLink>
-          <PolicyLink className="action primary" href={"/seller-listings/" + lot.id}>
-            Manage listing
-          </PolicyLink>
-          <PolicyLink className="action" href="/seller-listings">
+          <PolicyLink className="action primary" href="/seller-listings">
             View your listings
           </PolicyLink>
         </div>
       </section>
+      <div className={`${styles.narrow} ${styles.manage}`}>
+        <PolicyLink className="action" href={"/seller-listings/" + lot.id}>
+          Manage listing
+        </PolicyLink>
+      </div>
     </main>
   );
 }

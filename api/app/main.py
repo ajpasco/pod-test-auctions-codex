@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import iter_route_contexts
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -226,6 +227,9 @@ def create_app(
             raise HTTPException(404, "Unavailable")
         raise AlertProbe("Synthetic error")
 
+    # Resolve lazy included routes before concurrent requests start database
+    # handshakes. Synchronous route compilation can starve the event loop.
+    tuple(iter_route_contexts(app.routes))
     return app
 
 

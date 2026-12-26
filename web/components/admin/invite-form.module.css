@@ -1,5 +1,10 @@
 .page {
+  max-inline-size: 1440px;
   padding-inline: clamp(16px, 5.4vw, 78px);
+}
+
+@media (max-width: 670px) {
+  .page { padding: 24px 16px; }
 }
 
 .panel {
@@ -7,7 +12,7 @@
   margin-inline: auto;
 }
 
-.panel h1 {
+.page h1 {
   margin-block-end: 16px;
 }
 
@@ -19,6 +24,8 @@
 
 .panel input[aria-invalid="true"] {
   border-color: var(--link);
+  margin-block-start: 12px;
+  font-weight: 400;
 }
 
 .success {

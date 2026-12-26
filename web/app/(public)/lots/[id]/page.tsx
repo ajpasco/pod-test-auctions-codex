@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
+import { webSettings } from "../../../../lib/env";
 import { LiveStatus } from "../../../../components/auction/live-status";
+import { WatchSession } from "../../../../components/watch-toggle";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import { Photo } from "../../../../components/catalog/gallery";
 import { ApiError, getLiveLot, getBidTerms } from "../../../../lib/api";
@@ -16,7 +18,7 @@ export default async function LotPage({
 }) {
   const { id } = await params;
   const { back } = await searchParams;
-  const { viewer, options, publicImageUrl } = await catalogContext();
+  const { viewer, options, publicImageUrl, watchCsrf } = await catalogContext();
   const lot = await getLiveLot(id, options).catch((error: unknown) =>
     error instanceof ApiError && [404, 422].includes(error.status)
       ? null
@@ -58,10 +60,15 @@ export default async function LotPage({
       : viewer.state === "member" && viewer.member.is_admin
         ? "Administrators cannot bid."
         : "Check the deadline or your account status.";
-  return (
+  const detail = (
     <LiveStatus
       key={id + (viewer.state === "member" ? viewer.member.id : viewer.state)}
       initial={lot}
+      samplePorsche={
+        !webSettings().production &&
+        (lot.lot_number === 1308 ||
+          (lot.description === "Local live auction fixture" && lot.category === "Cars"))
+      }
       terms={terms}
       bidder={bidder}
       apiHost={options.origin}
@@ -93,5 +100,11 @@ export default async function LotPage({
         <Photo lot={lot} base={publicImageUrl} />
       )}
     </LiveStatus>
+  );
+  // LiveStatus already monitors bidder and visitor sessions.
+  return (
+    <WatchSession csrf={terms?.csrf_token ?? (await watchCsrf())} monitor={!terms && gate !== "/sign-in"}>
+      {detail}
+    </WatchSession>
   );
 }

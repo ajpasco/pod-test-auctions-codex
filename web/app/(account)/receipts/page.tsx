@@ -25,15 +25,13 @@ export default async function SavedReceipts() {
           <ul>
             {receipts.map(item => (
               <li key={item.auction_id + item.code}>
-                {item.title}
+                <span>{item.title}{item.is_increase && " · Maximum increase"}</span>
                 <Link className="action" href={"/verify/receipt?code=" + item.code}>{item.code}</Link>
               </li>
             ))}
           </ul>
         )}
-        <div className="actions">
-          <Link className="action" href="/verify/receipt">Enter a code</Link>
-        </div>
+        <Link className="action" href="/verify/receipt">Enter a code</Link>
       </section>
     </main>
   );

@@ -2,7 +2,7 @@
 
 Severity: low
 Category: visual
-Status: open
+Status: fixed
 Owner: STR-7
 
 ## Evidence
@@ -12,3 +12,9 @@ Owner: STR-7
 ## Acceptance
 
 Show the comparison at batch stop. If chosen by the founder, apply the agreed status emphasis during STR-7 confirmation notice integration and retain the existing success message and status semantics.
+
+## Closure
+
+The resend acknowledgment kept its accessible status and message with the approved success emphasis. One local email arrived and the link opened signed-in Browse. See [independent STR-30 QA](../.pod/reports/STR-30-qa-20261226T043656Z.md). [PR #77](https://github.com/ajpasco/pod-test-auctions-codex/pull/77) merged at `1e8289e` after all five checks passed on their first hosted run for `1365e33`.
+
+[1280 app](../.pod/screenshots/STR-30/qa-app-confirmation-resent-1280.png) · [1280 mockup](../.pod/screenshots/STR-30/qa-mockup-confirmation-resent-1280.png) · [390 app](../.pod/screenshots/STR-30/qa-app-confirmation-resent-390.png) · [390 mockup](../.pod/screenshots/STR-30/qa-mockup-confirmation-resent-390.png)

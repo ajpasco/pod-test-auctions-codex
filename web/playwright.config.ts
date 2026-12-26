@@ -6,6 +6,7 @@ const publishing = [
   "**/admin-cancellation.spec.ts",
   "**/admin-ratings.spec.ts",
   "**/bid-account.spec.ts",
+  "**/bid-review-refresh.spec.ts",
   "**/checkout.spec.ts",
   "**/close.spec.ts",
   "**/deletion.spec.ts",

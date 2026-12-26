@@ -15,6 +15,7 @@ export function InviteForm() {
   const pending = state.phase === "pending";
   const message = state.phase === "failed" ? state.message : undefined;
   const invalid = message === invalidEmail;
+  const title = invalid ? "Invite member · Invalid email" : "Invite a member";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,8 +38,8 @@ export function InviteForm() {
 
   return (
     <main className={styles.page}>
+      <h1>{state.phase === "succeeded" ? "Invite sent" : title}</h1>
       <div className={styles.panel}>
-        <h1 id="invite-heading">{state.phase === "succeeded" ? "Invite sent" : "Invite a member"}</h1>
         {state.phase === "succeeded" ? (
           <div className="surface stack">
             <p className={styles.success} role="status">Invite sent to {state.result}.</p>
@@ -46,7 +47,7 @@ export function InviteForm() {
             <Link className="action" href="/admin/accounts">Back to Admin</Link>
           </div>
         ) : (
-          <form className="surface stack" aria-labelledby="invite-heading" method="post" onSubmit={submit} noValidate>
+          <form className="surface stack" aria-label="Invite a member" method="post" onSubmit={submit} noValidate>
             <label htmlFor="invite-email">
               Email
               <small id="invite-hint" className={styles.hint}>Required · valid email · max 254 characters</small>
