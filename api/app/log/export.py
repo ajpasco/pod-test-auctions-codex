@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,3 +72,38 @@ async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
         entries=entries,
         status="cancelled" if cancelled else None,
     )
+
+
+class SealedBid(BaseModel):
+    bid_sequence: int
+    bidder_number: int
+    receipt_code: str
+
+
+async def recent_bids(session: AsyncSession, auction: UUID) -> list[SealedBid]:
+    # Read only public bid events, even if a close commits during navigation.
+    # Event numbers also count edits and extensions. Receipts use bid numbers.
+    event = log_entries.c
+    rows = await session.execute(
+        select(
+            event.payload["bid_sequence"].as_integer().label("bid_sequence"),
+            event.payload["bidder_number"].as_integer().label("bidder_number"),
+            event.fingerprint,
+        )
+        .select_from(log_entries.join(auctions).join(listings))
+        .where(
+            event.auction_id == auction,
+            listings.c.status == "published",
+            event.kind == "bid",
+        )
+        .order_by(event.sequence.desc())
+        .limit(3)
+    )
+    return [
+        SealedBid(
+            bid_sequence=row.bid_sequence,
+            bidder_number=row.bidder_number,
+            receipt_code=f"{row.bid_sequence}-{row.fingerprint[:12]}",
+        )
+        for row in rows
+    ]

@@ -112,7 +112,7 @@ export type Health = { "database": "ok" | "unavailable"; "status": "ok" | "unava
 export type InvitePreview = { "email": string; "expires_at": string; };
 export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
-export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "seller_name"?: string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type MemberDeletionStatus = { "member_id": string; "obligations": Array<Obligation>; "state": "active" | "pending" | "deleted"; };
 export type Obligation = { "can_cancel": boolean; "id": string; "kind": "listing" | "bid" | "buyer" | "seller"; "lot_number": number; "status": "scheduled" | "live" | "pending_result" | "due"; "title": string; };
@@ -138,6 +138,7 @@ export type Review = { "error": string | null; "submission": BidSubmission | nul
 export type ReviewRequest = { "amount": string; "displayed_minimum_cents": number; };
 export type Saved = { "id": string; "photo_ids": Array<string>; "price_cents": number; "revision": string; "uploads": Array<string | null>; };
 export type SavedReceipt = { "auction_id": string; "code": string; "is_increase": boolean; "sequence": number; "title": string; };
+export type SealedBid = { "bid_sequence": number; "bidder_number": number; "receipt_code": string; };
 export type SessionEmail = { "email": string; };
 export type SessionMember = { "confirmed": boolean; "id": string; "is_admin": boolean; };
 export type SignInInput = { "email": string; "password": string; };
@@ -210,6 +211,10 @@ export function downloadLog(id: string, options: RequestOptions = {}): Promise<P
 
 export function getBidPosition(id: string, options: RequestOptions = {}): Promise<PrivateBid> {
   return request<PrivateBid>(`/api/auctions/${encodeURIComponent(id)}/position`, "GET", options);
+}
+
+export function getRecentBids(id: string, options: RequestOptions = {}): Promise<Array<SealedBid>> {
+  return request<Array<SealedBid>>(`/api/auctions/${encodeURIComponent(id)}/recent-bids`, "GET", options);
 }
 
 export function browseCatalog(query: { q?: string; category?: string; minimum?: string; maximum?: string; status?: "live" | "ending" | "scheduled" | "closed"; sort?: "ending" | "newest" | "most" | "lowest" | "highest"; page?: number } = {}, options: RequestOptions = {}): Promise<Results> {

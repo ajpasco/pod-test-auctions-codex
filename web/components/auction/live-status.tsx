@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { LiveHistory, ZoomPhoto } from "./live-controls";
 import { BidForm, type BidDraft } from "./bid-form";
 import { BidNotice, BidPanel } from "./bid-panel";
 import { Result, Unsold } from "./result";
@@ -93,6 +94,7 @@ export function LiveStatus({
   const cancelled = lot.status === "cancelled";
   const bidding = live && !pending && !late;
   const result = "/verify/lots/" + lot.id;
+  const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
   const navigation = (
     <header className="actions">
       <WatchToggle lot={initial} />
@@ -199,7 +201,7 @@ export function LiveStatus({
     );
   }
 
-  function renderDetail(content: ReactNode) {
+  function renderDetail(content: ReactNode, count?: number) {
     if (interruption) return interruption;
     return renderListing(
       <section className="surface stack">
@@ -221,6 +223,9 @@ export function LiveStatus({
           </BidNotice>
         )}
         {content}
+        {eligible && count !== undefined && (
+          <LiveHistory id={lot.id} count={count} />
+        )}
       </section>,
     );
   }
@@ -229,7 +234,7 @@ export function LiveStatus({
     return (
       <div className={showPanel ? "detail stack lot-status" : "detail stack"}>
         {navigation}
-        {children}
+        {eligible ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
         {panel}
         <section className="stack">
           <h2>About this lot</h2>
@@ -250,6 +255,7 @@ export function LiveStatus({
           )}
           {lot.condition && <p>Condition · {lot.condition}</p>}
           {lot.location && <p>Location · {lot.location}</p>}
+          {live && lot.seller_name && <p>Seller · {lot.seller_name}</p>}
           <p>
             Starting price {formatUsd(lot.start_price_cents)} · Starts{" "}
             <LocalTime instant={lot.starts_at} />

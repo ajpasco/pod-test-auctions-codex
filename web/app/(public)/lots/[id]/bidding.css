@@ -160,12 +160,15 @@
   }
 }
 
+.bid-history,
 .tracking-history {
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 0 16px 8px;
 }
+.sealed-rows,
 .tracking-history ul { margin: 0; padding: 0; }
+.sealed-rows li,
 .tracking-history li {
   display: flex;
   flex-wrap: wrap;
@@ -180,4 +183,38 @@
 body:has(.tracking-history) > nav { order: 0; }
 @media (max-width: 700px) {
   body:has(.detail .bid-entry) > nav { order: 0; }
+}
+
+.lot-media {
+  min-width: 0;
+  position: relative;
+}
+.zoom-photo {
+  gap: 8px;
+  margin-top: 8px;
+}
+.photo-preview {
+  inline-size: min(970px, calc(100% - 32px));
+  max-height: 90vh;
+}
+.photo-preview button { width: 100%; margin-top: 8px; }
+.detail .photo-preview .art {
+  width: min(100%, 68vh * 4 / 3);
+  margin-inline: auto;
+  height: auto;
+  max-height: none;
+  aspect-ratio: 4/3;
+}
+.detail .photo-preview .lot-images img {
+  max-height: 68vh;
+  aspect-ratio: auto;
+}
+.bid-history .action { margin-top: 8px; }
+@media (max-width: 700px) {
+  .photo-preview { padding: 18px; }
+  .zoom-photo {
+    position: absolute;
+    inset: 8px 8px auto auto;
+    margin: 0;
+  }
 }

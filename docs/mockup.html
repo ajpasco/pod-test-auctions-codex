@@ -177,6 +177,39 @@ dialog:not([open]) { display: none; }
   font-weight: 100 900;
   font-display: swap;
 }
+
+/* Live lot and Leica share the bidder detail view, including in the Browse dialog. */
+.live-detail { grid-template-columns: 1.3fr 1fr; align-items: start; font-variant-numeric: tabular-nums; padding: 0; border: 0; background: transparent; }
+.live-detail header { grid-column: 1 / -1; }
+.live-detail .live-picture { min-width: 0; position: relative; }
+.live-picture button, .live-detail details .button { margin-top: 8px; }
+.live-detail .live-panel { grid-area: 2 / 2 / 4; gap: 10px; }
+.live-detail h3, .live-detail .about-heading { font-size: 32px; line-height: 1.1; letter-spacing: -.045em; }
+.live-detail .about-heading { font-size: 24px; font-weight: 700; }
+.live-detail .price { letter-spacing: -.04em; line-height: inherit; }
+.live-detail small { font-size: smaller; }
+.live-detail .warning { font-weight: 700; }
+.live-detail .bid-entry { padding: 12px; border-radius: 16px; background: var(--tint); }
+.live-detail input { text-align: center; font-size: 18px; font-weight: 650; }
+.live-detail li { margin: 0; }
+.live-detail dialog { width: min(970px, calc(100% - 32px)); max-height: 90vh; }
+.live-detail dialog::backdrop { background: var(--hero); opacity: .8; }
+.live-detail dialog .art { width: min(100%, 68vh * 4 / 3); margin-inline: auto; }
+@media (max-width: 700px) {
+  .live-detail { grid-template-columns: 100%; gap: 8px; font-size: 14px; }
+  .screen > .live-detail { margin-inline: -4px; }
+  .live-detail dialog { padding: 18px; }
+  .live-detail header { display: grid; grid-template-columns: 1fr 1fr; }
+  .live-detail .button, .live-detail button { padding: 6px 9px; }
+  .live-picture .art { height: 170px; aspect-ratio: auto; }
+  .live-picture button { position: absolute; inset: 8px 8px auto auto; margin: 0; }
+  .live-detail .live-panel { grid-area: auto; padding: 12px; gap: 6px; }
+  .live-detail h3 { font-size: 22px; }
+  .live-detail .price { font-size: 23px; }
+  .live-detail small { font-size: 12px; }
+  .live-detail .bid-entry { padding: 8px; }
+  .live-detail .bid-entry :is(button, .button), .live-detail summary { font-size: 16px; }
+}
 </style>
 </head>
 <body>
@@ -217,11 +250,107 @@ dialog:not([open]) { display: none; }
 </section>
 <section id="other-featured" class="screen " aria-labelledby="other-featured-heading"><h2 class="screen-heading" id="other-featured-heading">Rolex auction</h2><div class="surface wide"><div class="split"><figure class="art watch" role="img" aria-label="Original placeholder illustration of Rolex GMT-Master II"><span></span></figure><div class="stack"><h3>Rolex GMT-Master II “Pepsi”</h3><div class="row space"><div><small>Current price</small><p class="price">$10,875.00</p></div><div><small>Time left</small><p class="lead"><time>28m 42s</time></p></div></div><dl><dt>Accepted bids</dt><dd>29</dd><dt>Location</dt><dd>Brooklyn, NY</dd></dl><label for="rolex-max">Your maximum <small>Required · USD · $10,900.00–$1,000,000.00 · up to two decimals</small></label><input id="rolex-max" type="text" inputmode="decimal" value="10925.00" required aria-describedby="rolex-error"><p class="error" id="rolex-error" role="alert" hidden></p><div class="row"><button type="button" class="icon-button" data-watch="1294" aria-label="Watch Rolex GMT-Master II" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button><a class="button primary" href="#rolex-review">Review Rolex bid</a></div></div></div></div>
 </section>
-<section id="live-lot" class="screen " aria-labelledby="live-lot-heading"><h2 class="screen-heading" id="live-lot-heading">Live lot and maximum bid</h2><div class="surface wide"><div class="split lot-dialog"><div class="lot-media stack compact"><figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure><div class="row lot-photo-actions"><button type="button" data-zoom><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg> Zoom photo</button><button type="button" class="icon-button" data-watch="1308" aria-label="Watch 1989 Porsche 911 Turbo" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg></button></div></div><div class="lot-bid stack"><div class="row space"><span class="tag">Live · Lot 1308 · Cars</span><a class="button" href="#browse">Back to Browse</a></div><h3>1989 Porsche 911 Turbo</h3><div class="row space"><div><small>Current bid</small><p class="price">$128,500.00</p></div><div><small>Ending soon</small><p class="lead warning"><time>12m 30s</time></p></div></div><p class="muted">47 accepted bids · $25.00 minimum increment</p><div class="money-step"><button type="button" aria-label="Decrease maximum by $25" data-step="-25">−</button><label>Your maximum<small>Required · USD · $128,525–$1,000,000 · up to two decimals</small><input id="bid-amount" inputmode="decimal" value="131000.00" maxlength="10" required aria-describedby="bid-inline-error"></label><button type="button" aria-label="Increase maximum by $25" data-step="25">+</button></div><p class="error" id="bid-inline-error" role="alert" hidden></p><a class="button primary" href="#bid-review">Review bid</a><details class="item-details"><summary>Bid history</summary><ul class="log"><li><span>Bidder 16</span><span>Sealed</span></li><li><span>Bidder 4</span><span>Sealed</span></li></ul></details></div><div class="lot-story stack"><h3>About this lot</h3><p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p><p class="muted">Scottsdale, AZ · Seller Mateo Alvarez</p></div></div></div>
+<section id="live-lot" class="screen " aria-labelledby="live-lot-heading"><h2 class="screen-heading" id="live-lot-heading">Live lot and maximum bid</h2>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1308" aria-label="Watch 1989 Porsche 911 Turbo" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-amount">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art car" role="img" aria-label="Original placeholder illustration of 1989 Porsche 911 Turbo"><span></span></figure>
+      <button type="button" data-zoom><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1308 · Cars</span>
+      <h3>1989 Porsche 911 Turbo</h3>
+      <div>Current price · <strong class="price">$128,500.00</strong></div>
+      <div><time class="warning">12m 30s · Ending soon</time> · 47 accepted bids</div>
+      <small>Ends <time>Dec 23, 7:30:00 PM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-amount">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum" data-step="-25">−</button>
+          <input id="bid-amount" inputmode="decimal" maxlength="10" value="131000.00" required aria-describedby="bid-amount-help bid-inline-error">
+          <button type="button" aria-label="Increase maximum" data-step="25">+</button>
+        </div>
+        <small id="bid-amount-help">Required · $128,525.00–$1,000,000.00 · $25.00 increment</small>
+        <p class="error" id="bid-inline-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 47 · Bidder 15</span><span>Sealed</span></li>
+          <li><span>Bid 46 · Bidder 4</span><span>Sealed</span></li>
+          <li><span>Bid 45 · Bidder 7</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#verify-receipt">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Guards Red paint, black sport seats and a six-year service file. Includes the original tool roll and manuals.</p>
+      <p>Condition · Used</p>
+      <p>Location · Scottsdale, AZ</p>
+      <p>Seller · Mateo Alvarez</p>
+      <p>Starting price $10,000.00 · Starts <time>Dec 20, 7:30 PM EST</time></p>
+    </div>
+  </div>
 </section>
-<section id="leica-lot" class="screen " aria-labelledby="leica-lot-heading"><h2 class="screen-heading" id="leica-lot-heading">Leica live auction</h2><div class="surface wide"><div class="split supporting-lot"><figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure><div class="stack"><h3>Leica M6 Classic</h3><dl><dt>Lot</dt><dd>1268</dd><dt>Starting price</dt><dd>$2,425.00</dd><dt>Current price</dt><dd>$2,875.00</dd><dt>Accepted bids</dt><dd>19</dd><dt>Increment</dt><dd>$25.00</dd></dl><p><strong>Time left</strong> · 1h 11m</p><div class="money-step"><button type="button" aria-label="Decrease maximum by $25.00" data-step="-25" data-step-field="bid-1268-max">−</button><label for="bid-1268-max">Your maximum <small>Required · USD · $2,900.00–$1,000,000.00 · up to two decimals</small><input id="bid-1268-max" inputmode="decimal" maxlength="10" value="2900.00" required aria-describedby="bid-1268-error"></label><button type="button" aria-label="Increase maximum by $25.00" data-step="25" data-step-field="bid-1268-max">+</button></div>
-    <p class="error" id="bid-1268-error" role="alert" hidden></p>
-    <a class="button primary" href="#bid-1268-review">Review bid</a><ul class="log"><li><span>Bid 19 · Bidder 24</span><span>Sealed</span></li><li><span>Bid 18 · Bidder 1</span><span>Sealed</span></li><li><span>Bid 17 · Bidder 13</span><span>Sealed</span></li></ul><a class="button" href="#receipt-match">Check an earlier live receipt</a></div></div></div>
+<section id="leica-lot" class="screen " aria-labelledby="leica-lot-heading"><h2 class="screen-heading" id="leica-lot-heading">Leica live auction</h2>
+  <div class="surface live-detail">
+    <header class="row">
+      <button type="button" data-watch="1268" aria-label="Watch Leica M6 Classic" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg>Watch</button>
+      <a class="button" href="#bid-1268-max">Bid</a>
+      <a class="button" href="#browse">Back to results</a>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+      <button type="button" commandfor="leica-zoom" command="show-modal"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-zoom"></use></svg>Zoom photo</button>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1268 · Cameras</span>
+      <h3>Leica M6 Classic</h3>
+      <div>Current price · <strong class="price">$2,875.00</strong></div>
+      <div><time>1h 11m</time> · 19 accepted bids</div>
+      <small>Ends <time>Dec 19, 1:14:00 AM EST</time></small>
+      <div class="stack compact bid-entry">
+        <label for="bid-1268-max">Your maximum (USD)</label>
+        <div class="money-step">
+          <button type="button" aria-label="Decrease maximum" data-step="-25" data-step-field="bid-1268-max">−</button>
+          <input id="bid-1268-max" inputmode="decimal" maxlength="10" value="2900.00" required aria-describedby="bid-1268-max-help bid-1268-error">
+          <button type="button" aria-label="Increase maximum" data-step="25" data-step-field="bid-1268-max">+</button>
+        </div>
+        <small id="bid-1268-max-help">Required · $2,900.00–$1,000,000.00 · $25.00 increment</small>
+        <p class="error" id="bid-1268-error" role="alert" hidden></p>
+        <a class="button primary" href="#bid-1268-review">Review bid</a>
+      </div>
+      <details class="item-details">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 19 · Bidder 24</span><span>Sealed</span></li>
+          <li><span>Bid 18 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 17 · Bidder 13</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#receipt-match">Check an earlier live receipt</a>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Seller · Casey Rivera</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
+  <dialog class="surface" id="leica-zoom" aria-label="Leica M6 Classic image preview">
+    <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    <button type="button" commandfor="leica-zoom" command="close">Close image</button>
+  </dialog>
+  </div>
 </section>
 <section id="bid-1268-review" class="screen" aria-labelledby="bid-1268-review-heading">
   <h2 class="screen-heading" id="bid-1268-review-heading">Review bid · Lot 1268</h2>
