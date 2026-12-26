@@ -21,6 +21,8 @@ BUG-272, group 2 and BUG-160 use individual bug repairs. Opus 5.6 approved the s
 
 If BUG-272 needs a founder decision about protected kit or workflows, bring that decision forward. Continue eligible work with the existing checks and their normal merge gates.
 
+Allan deferred BUG-261 and BUG-263 at low priority in Orca `msg_f197499460fe`. Both stay open for the main merge stop. [BUG-160](../../stories/BUG-160.md) closed through PR #74. The mixed-version correction is part of that repair. [BUG-162](../../stories/BUG-162.md) retains the review heading and card in STR-28, and [BUG-294](../../stories/BUG-294.md) holds the replay finding in the medium backlog under `msg_ac22d2229665`.
+
 ## Approved screen and flow stories
 
 Show the planning diff before building the first visual story. Start STR-28 after the individual BUG-160 repair.
