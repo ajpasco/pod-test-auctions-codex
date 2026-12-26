@@ -17,6 +17,7 @@ import type { LotDetail, BidTerms } from "../../lib/api";
 import {
   followLot,
   lotClock,
+  mergeBidTerms,
   resultPending,
   watchBidSession,
   type LiveView,
@@ -45,14 +46,18 @@ export function LiveStatus({
   children: ReactNode;
 }) {
   const start = useMemo<LiveView>(
-    () => ({
-      clock: lotClock(initial.as_of),
-      lot: initial,
-      terms: initialTerms,
-      reconnecting: false,
-      pending: resultPending(initial),
-      extended: false,
-    }),
+    () => {
+      const merged = mergeBidTerms(initial, initialTerms);
+      const lot = merged?.extendedPastCutoff ? merged.lot : initial;
+      return {
+        clock: lotClock(lot.as_of),
+        lot,
+        terms: initialTerms,
+        reconnecting: false,
+        pending: resultPending(lot),
+        extended: merged?.extendedPastCutoff ?? false,
+      };
+    },
     [initial, initialTerms],
   );
   // This view is keyed by lot and account. Keep only the draft across a

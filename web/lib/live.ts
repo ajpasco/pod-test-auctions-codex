@@ -77,6 +77,37 @@ export function resultPending(lot: LotDetail) {
   return open(lot) && lot.deadline_passed;
 }
 
+export function mergeBidTerms(lot: LotDetail, terms: BidTerms | null) {
+  if (!terms) return { lot, extendedPastCutoff: false };
+  // Never pair a newer public count with an older private position.
+  // A seller edit can leave both the bid count and status unchanged.
+  if (
+    terms.bid_count < lot.bid_count ||
+    terms.status !== lot.status ||
+    !sameListingEdit(terms.edit_id, lot.edit_id)
+  ) return null;
+
+  // A timely bid can commit between the public cutoff check and the
+  // private read. Only the terms describe eligibility for the new deadline.
+  const extendedPastCutoff =
+    resultPending(lot) &&
+    terms.bid_count > lot.bid_count &&
+    Date.parse(terms.ends_at) > Date.parse(lot.ends_at);
+  return {
+    extendedPastCutoff,
+    lot: {
+      ...lot,
+      bid_count: terms.bid_count,
+      current_price_cents: terms.current_price_cents,
+      ends_at: terms.ends_at,
+      starts_at: terms.starts_at,
+      title: terms.title,
+      deadline_passed: lot.deadline_passed && !extendedPastCutoff,
+      can_bid: extendedPastCutoff ? !terms.unavailable : lot.can_bid,
+    },
+  };
+}
+
 // Project a database sample forward using elapsed time only. The estimate
 // drives the countdown and schedules reads, never a decision to end bidding.
 export function lotClock(asOf: string) {
@@ -142,31 +173,11 @@ export function followLot(
       sessionChanged?.();
       return false;
     }
-    const lot = publicLot ?? view.lot;
-    // Never pair a newer public count with an older private position.
-    // A seller edit can leave both the bid count and status unchanged.
-    if (
-      terms &&
-      (terms.bid_count < lot.bid_count ||
-        terms.status !== lot.status ||
-        !sameListingEdit(terms.edit_id, lot.edit_id))
-    ) {
-      return false;
-    }
-    const current = terms
-      ? {
-          ...lot,
-          bid_count: terms.bid_count,
-          current_price_cents: terms.current_price_cents,
-          ends_at: terms.ends_at,
-          starts_at: terms.starts_at,
-          title: terms.title,
-          status: terms.status,
-        }
-      : lot;
-    if (current.bid_count < view.lot.bid_count) return false;
-    update(current, terms);
-    return true;
+    const current = mergeBidTerms(publicLot ?? view.lot, terms);
+    if (!current || current.lot.bid_count < view.lot.bid_count) return false;
+    update(current.lot, terms);
+    // Show the extension immediately and request matching public status.
+    return !current.extendedPastCutoff;
   }
 
   function interrupted(error?: unknown) {
@@ -294,7 +305,8 @@ export function followUpdates(
       const full =
         !last ||
         last.bid_count === frame.bid_count ||
-        lot?.status === "scheduled";
+        lot?.status === "scheduled" ||
+        (lot?.deadline_passed === true && lot.ends_at !== frame.ends_at);
       last = frame;
       if (bidder || full || first || reading || pending) {
         request(full || !bidder);
