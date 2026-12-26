@@ -245,10 +245,8 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
         <Checks report={report} last={last} lot={lot} standalone />
       </>}
       {fingerprint && <Fingerprint value={fingerprint} recorded wide />}
-      <div className="actions">
-        {download}
-        <button className="action" onClick={() => setPanel(null)}>Back to verification</button>
-      </div>
+      {download}
+      <button className="action" onClick={() => setPanel(null)}>Back to verification</button>
     </section>
   </>;
 
@@ -264,6 +262,8 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
     </button>
   );
   const mismatch = !cancelled && failed;
+  const showSale = lot.status === "sold" && (!failed ||
+    (report.checks.winner.status === "Pass" && report.checks.price.status === "Pass"));
   return <>
     <h1>{heading}</h1>
     <section className={"surface stack evidence" + (cancelled ? " cancellation" : failed || unsold ? " compact" : "")}>
@@ -271,7 +271,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
         <h2>{lot.title}</h2>
         <p className="notice">Cancelled{lot.cancellation_message && " · " + lot.cancellation_message}.</p>
         <SealedBids count={lot.bid_count} />
-      </> : failed || unsold ? <h2>{lot.title}</h2> : <>
+      </> : !showSale ? <h2>{lot.title}</h2> : <>
         <div className="heading">
           <h2>{lot.title}</h2>
           <span>Sold · Lot {lot.lot_number}</span>
@@ -325,7 +325,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
           {!failed && <p className="muted">Accepted bid and revealed maximum</p>}
           <RevealedBids log={evidence.log} report={report} />
           {failed && fingerprint && <Fingerprint value={fingerprint} recorded wide />}
-          <div className="actions">
+          <div className={failed ? "actions" : "stack"}>
             {failed && download}
             <button className="action" onClick={() => setPanel(null)}>
               {failed ? "Back to failed checks" : "Back to result"}
