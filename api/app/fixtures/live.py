@@ -1,9 +1,10 @@
-"""Isolated live views and recorded outcomes until the closing service lands."""
+"""Local live snapshots and a settleable receipt example."""
 
 import argparse
 import asyncio
 import json
 from datetime import timedelta
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -13,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.accounts.login import password_hash
 from app.accounts.sessions import issue_session, token_hash
+from app.auctions import closing
 from app.auctions.bidding import place
 from app.auctions.clock import db_now
 from app.auctions.lifecycle import transition
@@ -20,6 +22,8 @@ from app.db.engine import create_database
 from app.db.features import auctions, listings, users
 from app.dependencies import csrf_token
 from app.fixtures.login import PASSPHRASE
+from app.fixtures.verification import SAMPLES
+from app.log.entries import opening
 from app.routers.contracts import BidSubmission
 from app.settings import Settings
 
@@ -29,33 +33,46 @@ async def seed(settings: Settings, database: AsyncEngine, action: str) -> UUID:
     porsche = action in {"porsche", "receipt"}
     key = uuid4()
     async with AsyncSession(database) as session:
-        opening_bidder = "watcher@lotline.test"
+        seller = None
+        price = 10000
         if action == "receipt":
-            opening_bidder = "receipt-runner@lotline.test"
+            # Start the historical Porsche two bids early. Each walkthrough
+            # needs its own bidders so repeated runs do not share bid quotas.
+            *_, price, history = next(sample for sample in SAMPLES if sample[0] == 1197)
+            seller = uuid4()
+            bidders = [uuid4() for _ in range(15)]
             hashed = await run_in_threadpool(password_hash.hash, PASSPHRASE)
-            for email in (opening_bidder, "receipt-member@lotline.test"):
-                await session.execute(
-                    insert(users)
-                    .values(
-                        id=uuid4(),
-                        email=email,
-                        password_hash=hashed,
-                        confirmed_at=func.now(),
-                    )
-                    .on_conflict_do_nothing()
+            await session.execute(
+                insert(users)
+                .values(
+                    id=uuid4(),
+                    email="receipt-member@lotline.test",
+                    password_hash=hashed,
+                    confirmed_at=func.now(),
                 )
+                .on_conflict_do_nothing()
+            )
+            await session.execute(
+                users.insert().values(password_hash=hashed, confirmed_at=func.now()),
+                [
+                    {"id": uid, "email": f"{uid}@lotline.test"}
+                    for uid in [seller, *bidders]
+                ],
+            )
         now = await db_now(session)
+        start = now - timedelta(days=1)
+        end = now + timedelta(seconds=60)
+        title = "1989 Porsche 911 Turbo" if porsche else "Danish Teak Lounge Chair"
         await session.execute(
             listings.insert().values(
                 id=key,
-                title="1989 Porsche 911 Turbo"
-                if porsche
-                else "Danish Teak Lounge Chair",
+                seller_id=seller,
+                title=title,
                 category="Cars" if porsche else "Design",
                 location="Scottsdale, AZ",
                 description="Local live auction fixture",
                 condition="Used",
-                start_price_cents=10000,
+                start_price_cents=price,
                 status="published",
             )
         )
@@ -64,17 +81,27 @@ async def seed(settings: Settings, database: AsyncEngine, action: str) -> UUID:
                 id=key,
                 listing_id=key,
                 status="live",
-                starts_at=now - timedelta(days=1),
-                ends_at=now + timedelta(seconds=60),
+                starts_at=start,
+                ends_at=end,
                 seller_number=0,
-                current_price_cents=12850000 if porsche else 10000,
-                bid_count=46 if porsche else 0,
+                current_price_cents=12850000 if action == "porsche" else price,
+                bid_count=46 if action == "porsche" else 0,
             )
         )
-        if porsche:
+        if action == "receipt":
+            await opening(session, key, now, title, price, start, end, 0)
+            for number, maximum in history[:-2]:
+                await place(
+                    session,
+                    bidders[number - 1],
+                    key,
+                    BidSubmission(maximum_cents=maximum, client_token=uuid4()),
+                    settings.seal_key,
+                )
+        elif porsche:
             bidder = (
                 await session.execute(
-                    select(users.c.id).where(users.c.email == opening_bidder)
+                    select(users.c.id).where(users.c.email == "watcher@lotline.test")
                 )
             ).scalar_one()
             await place(
@@ -124,9 +151,9 @@ async def run(action: str, key: UUID | None) -> None:
                 print(lot)
             return
         async with AsyncSession(database) as session, session.begin():
-            fixture = (
+            fixture, deadline, seller = (
                 await session.execute(
-                    select(auctions.c.id)
+                    select(auctions.c.id, auctions.c.ends_at, listings.c.seller_id)
                     .join(listings)
                     .where(
                         auctions.c.id == key,
@@ -135,7 +162,18 @@ async def run(action: str, key: UUID | None) -> None:
                     )
                     .with_for_update()
                 )
-            ).scalar_one()
+            ).one()
+            if seller is not None:
+                sample_seller = await session.scalar(
+                    select(users.c.id).where(users.c.email == f"{seller}@lotline.test")
+                )
+                if seller != sample_seller or action != "sold":
+                    raise SystemExit("Expected sold and a local receipt example.")
+                # Only the CLI's closer sees the simulated time. Leave the
+                # worker clock and the logged extension deadline intact.
+                with patch.object(closing, "db_now", return_value=deadline):
+                    await closing.close(session, fixture, settings.seal_key)
+                return
             now = await db_now(session)
             if action == "cutoff":
                 await transition(session, fixture, ends_at=now + timedelta(seconds=2))
