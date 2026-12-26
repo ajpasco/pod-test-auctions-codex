@@ -213,3 +213,84 @@ test("featured visitor sign-in and live bidder controls fit on phone", async ({ 
   await expect(page.getByLabel("Your maximum (USD)")).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Review bid" })).toBeInViewport({ ratio: 1 });
 });
+
+test("Sort aligns with the desktop catalog and phone price help stays by the bounds", async ({ page }) => {
+  await page.goto("/browse");
+  await page.locator("main summary").press("Enter");
+  await page.setViewportSize({ width: 1280, height: 844 });
+  const sort = (await page.getByRole("combobox", { name: "Sort" }).boundingBox())!;
+  const catalog = (await page.getByRole("region", { name: "Featured" }).boundingBox())!;
+  expect.soft(sort.x + sort.width).toBeCloseTo(catalog.x + catalog.width, 0);
+  expect.soft(sort.y).toBeCloseTo((await page.getByLabel("Minimum price").boundingBox())!.y, 0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const guidance = (await page.getByText(/minimum must not exceed maximum/i).boundingBox())!;
+  const status = (await page.getByLabel("Status").boundingBox())!;
+  expect(guidance.y + guidance.height).toBeLessThan(status.y);
+  for (const field of ["Minimum price", "Maximum price"]) {
+    const input = (await page.getByLabel(field).boundingBox())!;
+    expect(guidance.y).toBeGreaterThanOrEqual(input.y + input.height);
+    expect(guidance.y - input.y - input.height).toBeLessThanOrEqual(16);
+  }
+});
+
+test("a full length featured title leaves a different phone lot reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("catalog-unconfirmed@lotline.test");
+  await page.getByLabel("Password").fill("local-lotline-passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/browse$/);
+
+  // Exercise the largest allowed heading without changing the shared catalog fixture.
+  const title = "W".repeat(80);
+  await page.route("**/browse", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll("1989 Porsche 911 Turbo", title) });
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const other = page.getByRole("article").getByRole("link", { name: /Rolex/ });
+  const box = (await other.boundingBox())!;
+  expect(box.y + 44).toBeLessThanOrEqual(844);
+  await page.mouse.click(box.x + 24, box.y + 24);
+  await expect(page.getByRole("heading", { name: /Rolex/ })).toBeVisible();
+});
+
+for (const width of [1280, 390]) {
+  test("failed featured save survives cycling and retries only its lot at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("catalog-unconfirmed@lotline.test");
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/browse$/);
+    const hero = page.getByRole("region", { name: "Featured" });
+    const porsche = hero.getByRole("button", { name: /watch .*Porsche/i });
+    const card = page.getByRole("article").getByRole("button", { name: /watch .*Porsche/i });
+    await page.route("**/api/watchlist/*", async route => {
+      await hero.getByRole("heading", { name: /Rolex/ }).waitFor();
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    const started = page.waitForRequest("**/api/watchlist/*");
+    const failed = page.waitForResponse("**/api/watchlist/*");
+    await porsche.press("Space");
+    await started;
+    await expect(porsche).toBeDisabled();
+    await hero.getByLabel("Next featured").press("Enter");
+    await failed;
+    await expect(hero.getByRole("button", { name: /Watch Rolex/ })).toBeEnabled();
+    await expect(hero.getByRole("alert")).toHaveCount(0);
+    await hero.getByLabel("Previous featured").press("Enter");
+    await expect(hero.getByRole("alert")).toHaveText("That didn’t go through. Try again.");
+    await expect(card).toHaveAttribute("aria-pressed", "false");
+    await porsche.press("Enter");
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(hero.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("article").getByRole("button", { name: /Watch Rolex/ }))
+      .toHaveAttribute("aria-pressed", "false");
+    await porsche.press("Enter");
+    await expect(card).toHaveAttribute("aria-pressed", "false");
+  });
+}

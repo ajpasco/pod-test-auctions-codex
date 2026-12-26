@@ -119,3 +119,28 @@ test("Leica search navigation and bid controls fit before and after saving", asy
   await results.press("Enter");
   await expect(page).toHaveURL(/q=Leica/);
 });
+
+for (const width of [1280, 390]) {
+  test("Watchlist focus and activation are confined to View at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("watcher@lotline.test");
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/browse$/);
+    await page.goto("/watchlist");
+    const card = page.getByRole("article").filter({ hasText: "Hasselblad" });
+    const view = card.getByRole("link", { name: /View Hasselblad/ });
+    await page.keyboard.press("Tab");
+    await expect(view).toBeFocused();
+    await expect(view).toHaveCSS("outline-style", "solid");
+    const metadata = (await card.getByText(/\$2,500/).filter({ hasText: /bids/ }).boundingBox())!;
+    const target = (await view.boundingBox())!;
+    expect(target.y).toBeGreaterThan(metadata.y + metadata.height);
+    await expect(view.getByRole("img")).toHaveCount(0);
+    await card.getByRole("img").click();
+    await expect(page).toHaveURL(/\/watchlist$/);
+    await view.press("Enter");
+    await expect(page.getByRole("heading", { name: "Hasselblad 500C/M" })).toBeVisible();
+  });
+}
