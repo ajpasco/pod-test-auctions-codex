@@ -186,6 +186,74 @@ for (const width of [390, 1280]) {
       await expect(audit).toBeFocused();
     });
 
+    test("delayed empty return moves focus from Audit log and keeps the draft through Clear search", async ({ page }) => {
+      const input = page.getByLabel(/Find account/);
+      await input.fill("Avery");
+      await page.getByRole("button", { name: "Suspend access" }).press("Enter");
+      let release!: () => void;
+      const delay = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/api/admin/accounts?*", async route => {
+        await delay;
+        await route.fulfill({ json: [] });
+      }, { times: 1 });
+      const refresh = page.waitForRequest(/\/api\/admin\/accounts\?/);
+      await page.getByRole("button", { name: "Back" }).press("Enter");
+      try {
+        expect(new URL((await refresh).url()).searchParams.get("q")).toBe("dylan");
+        await expect(input).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(page.getByRole("link", { name: "Audit log" })).toBeFocused();
+      } finally {
+        release();
+      }
+      const empty = await expectAccountScreen(page, "No admin matches", width);
+      const clear = empty.getByRole("button", { name: "Clear search" });
+      await expect(clear).toBeFocused();
+      await expect(clear).toBeInViewport();
+      const all = page.waitForRequest(/\/api\/admin\/accounts\?/);
+      await page.keyboard.press("Enter");
+      expect(new URL((await all).url()).searchParams.get("q")).toBe("");
+      await expect(input).toBeFocused();
+      await expect(page.getByText(/Avery Brooks/)).toBeVisible();
+      await expect(page.getByText(/Login Sample Reader/)).toBeVisible();
+      await expect(input).toHaveValue("Avery");
+    });
+
+    test("failed return offers keyboard retry of the submitted query before a new Search", async ({ page }) => {
+      const input = page.getByLabel(/Find account/);
+      await input.fill("Avery");
+      await page.getByRole("button", { name: "Suspend access" }).press("Enter");
+      await page.route("**/api/admin/accounts?*", route => route.fulfill({ status: 503 }), { times: 1 });
+      await page.getByRole("button", { name: "Back" }).press("Enter");
+      const alert = page.getByRole("main").getByRole("alert");
+      await expect(alert).toHaveText("That didn’t go through. Try again.");
+      await expect(input).toHaveValue("Avery");
+      await expect(input).toBeEditable();
+      await expect(input).toBeFocused();
+      await page.keyboard.press("Tab");
+      const search = page.getByRole("button", { name: "Search", exact: true });
+      await expect(search).toBeFocused();
+      await page.keyboard.press("Tab");
+      const retry = page.getByRole("button", { name: /Retry/ });
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeInViewport();
+      await expect(alert).toBeVisible();
+      const refresh = page.waitForRequest(/\/api\/admin\/accounts\?/);
+      await page.keyboard.press("Enter");
+      expect(new URL((await refresh).url()).searchParams.get("q")).toBe("dylan");
+      const row = page.getByRole("article");
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText("Dylan Santos");
+      await expect(input).toHaveValue("Avery");
+      await expect(alert).toBeHidden();
+      await expect(retry).toBeHidden();
+      const next = page.waitForRequest(/\/api\/admin\/accounts\?/);
+      await search.press("Enter");
+      expect(new URL((await next).url()).searchParams.get("q")).toBe("Avery");
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText("Avery Brooks");
+    });
+
     test("long member details wrap without hiding the action", async ({ page }) => {
       const name = "Alexandria".repeat(3);
       const email = "alex".repeat(15) + "@lotline.test";
