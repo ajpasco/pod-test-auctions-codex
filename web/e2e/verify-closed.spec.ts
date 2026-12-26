@@ -175,6 +175,15 @@ for (const width of [390, 1280]) {
         await expect(bids).toHaveCount(reveals.length);
         await expect(bids.first()).toContainText("Bid " + reveals.length + " · Bidder");
         await expect(bids.last()).toContainText("Bid 1 · Bidder");
+        if (!failed) {
+          await page.keyboard.press("Tab");
+          const back = panel.getByRole("button", { name: "Back to result" });
+          await expect(back).toBeFocused();
+          await expect(back).toHaveCSS("outline-style", "solid");
+          const row = (await bids.first().boundingBox())!;
+          expect(row.width).toBe(width === 390 ? 324 : 920);
+          expect(await back.boundingBox()).toMatchObject({ x: row.x, width: row.width });
+        }
         if (failed) {
           await expect(panel).toContainText(log.fingerprint);
           await expect(bids.filter({ hasText: "Bid " + bid })).toContainText("Failed reveal check");

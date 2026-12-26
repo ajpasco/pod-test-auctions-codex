@@ -78,6 +78,23 @@ test("failed local cutoff stays visible across publication states", async ({ pag
     const checks = page.getByRole("list", { name: "Local checks" });
     await expect(checks.getByRole("listitem").filter({ hasText: "Fail" })).toHaveCount(1);
     await expect(checks).toContainText(/deadline.*Fail/);
+    const close = (data as PublicEvidence).entries.find(event => event.kind === "closed")!;
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const main = page.locator("main");
+      await expect(main.getByRole("alert")).toHaveText("Check failed");
+      await expect(main.getByRole("alert")).toBeVisible();
+      const failure = checks.getByRole("listitem").filter({ hasText: "final deadline" });
+      await expect(failure.getByText(/^Fail/)).toBeVisible();
+      await expect(failure.getByText(/^Fail/)).toHaveClass(/\berror\b/);
+      await expect(checks.getByText("Pass", { exact: true })).toHaveCount(5);
+      await expect(main.getByText(/Sold · Lot/)).toBeVisible();
+      await expect(main.getByText("$129,025.00", { exact: true })).toBeVisible();
+      const summary = main.locator("p").filter({ hasText: "Winner · Bidder 2 · Closed" });
+      await expect(summary.locator("time")).toBeVisible();
+      await expect(summary.locator("time")).toHaveAttribute("datetime", String(close.occurred_at));
+      await expect(summary).toContainText(/\w+ \d+, \d+:\d\d [AP]M \S+/);
+    }
     await local(page, data, "1989 Porsche 911 Turbo");
     if (status === "published") {
       await page.getByRole("link", { name: "View published copy" }).click();
@@ -167,6 +184,23 @@ for (const cancelled of [false, true]) {
       await copy.focus();
       await page.keyboard.press("Tab");
       await expect(main.getByRole("button", { name: "Standalone verifier" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(main.getByRole("heading", { name: "Standalone verifier" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("link", { name: "Download JSON" })).toBeFocused();
+      const standaloneDownload = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      expect(JSON.parse(readFileSync(await (await standaloneDownload).path(), "utf8"))).toEqual(data);
+      await page.keyboard.press("Tab");
+      const back = main.getByRole("button", { name: "Back to verification" });
+      await expect(back).toBeFocused();
+      await expect(back).toHaveCSS("outline-style", "solid");
+      const results = (await main.getByRole("list", { name: "Local checks" }).boundingBox())!;
+      expect(results.width).toBe(width === 390 ? 324 : 422);
+      expect(await back.boundingBox()).toMatchObject({ x: results.x, width: results.width });
+      await page.keyboard.press("Enter");
+      await expect(main.getByRole("button", { name: "Standalone verifier" })).toBeFocused();
+      await expect(copy).toBeVisible();
     }
   });
 }
