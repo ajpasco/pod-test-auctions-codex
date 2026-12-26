@@ -2,6 +2,8 @@
 import {
   type ReactNode,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -14,7 +16,7 @@ import {
   ApiError,
   type BidTerms,
   type Terms,
-  type CatalogLot,
+  type LotDetail,
   type BidSubmission,
   type PrivateBid,
 } from "../../lib/api";
@@ -26,7 +28,7 @@ import {
   parseUsd,
 } from "../../lib/format";
 import { sessionChannel } from "../../lib/account-entry";
-import { sameListingEdit, sessionDenied } from "../../lib/live";
+import { lotClock, sameListingEdit, sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { BidAccepted, BidOutcome } from "./bid-outcome";
@@ -46,9 +48,11 @@ export function BidForm({
   samplePorsche,
   renderDetail,
   onLate,
+  remember,
   sessionChanged,
 }: {
-  lot: CatalogLot;
+  lot: LotDetail;
+  remember: (snapshot: Pick<Terms, "bid_count" | "current_price_cents">) => void;
   initial: BidTerms;
   draft: BidDraft | undefined;
   setDraft: React.Dispatch<React.SetStateAction<BidDraft | undefined>>;
@@ -65,7 +69,13 @@ export function BidForm({
   );
   // A review or confirmation can beat its own socket notification. Never
   // revert its price while waiting for the matching live read.
-  const [reviewed, setTerms] = useState<Terms>();
+  const [reviewed, setReviewed] = useState<Terms>();
+  function setTerms(next: Terms) {
+    setReviewed(next);
+    remember(next);
+  }
+  const clock = useMemo(() => lotClock(lot.as_of), [lot.as_of]);
+  const amountInput = useRef<HTMLInputElement>(null);
   const terms =
     reviewed &&
     sameListingEdit(reviewed.edit_id, lot.edit_id) &&
@@ -76,8 +86,11 @@ export function BidForm({
   const [body, setBody] = useState<{
     submission: BidSubmission;
     csrf: string;
+    wasLeading: boolean;
   }>();
-  const [accepted, setAccepted] = useState<PrivateBid>();
+  const [accepted, setAccepted] = useState<
+    PrivateBid & { wasLeading: boolean }
+  >();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -135,7 +148,11 @@ export function BidForm({
         }
         setError(result.error ?? "");
         if (result.submission)
-          setBody({ submission: result.submission, csrf: csrf_token });
+          setBody({
+            submission: result.submission,
+            csrf: csrf_token,
+            wasLeading: result.terms.previous?.position === "Leading",
+          });
         return;
       }
       const next = await getBidTerms(lot.id);
@@ -156,22 +173,14 @@ export function BidForm({
     }
   }
   if (accepted && !initial.deletion_pending) {
-    // Follow the current lot while keeping the receipt and amount just confirmed.
-    const bid =
-      previous && previous.bid_count > accepted.bid_count
-        ? {
-            ...accepted,
-            position: previous.position,
-            bid_count: previous.bid_count,
-            current_price_cents: previous.current_price_cents,
-            ends_at: previous.ends_at,
-            extended: accepted.extended || extended,
-          }
-        : accepted;
     return (
       <BidAccepted
         title={lot.title}
-        bid={bid}
+        bid={accepted}
+        clock={clock}
+        standing={
+          previous && previous.bid_count > accepted.bid_count ? previous : null
+        }
         alternate={
           samplePorsche &&
           accepted.bid_count === 48 &&
@@ -210,12 +219,14 @@ export function BidForm({
         extended={extended}
         accept={(result) => {
           setBody(undefined);
-          setAccepted(result);
+          remember(result);
+          setAccepted({ ...result, wasLeading: body.wasLeading });
         }}
         edit={(message) => {
           setBody(undefined);
           if (message === "This auction has ended.") return onLate();
           if (message) void refresh("correct", message);
+          else requestAnimationFrame(() => amountInput.current?.focus());
         }}
       />
     );
@@ -272,6 +283,7 @@ export function BidForm({
               −
             </button>
             <input
+              ref={amountInput}
               id="bid"
               autoComplete="off"
               inputMode="decimal"

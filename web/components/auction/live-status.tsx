@@ -56,6 +56,11 @@ export function LiveStatus({
   // This view is keyed by lot and account. Keep only the draft across a
   // scheduled interval, never the previous confirmation.
   const [draft, setDraft] = useState<BidDraft>();
+  // An action response can reach the bidder before its socket refresh.
+  // Retain only the public values needed by the interruption panel.
+  const [lastAction, setLastAction] = useState<
+    Pick<LotDetail, "bid_count" | "current_price_cents">
+  >();
   const [late, setLate] = useState(false);
   const [view, setView] = useState(start);
   const [changed, setChanged] = useState(false);
@@ -142,39 +147,44 @@ export function LiveStatus({
       </main>
     );
   }
-  if (lot.status === "unsold") {
-    return (
-      <main className="catalog">
-        <Unsold lot={lot} footer={navigation} />
-      </main>
+  const unsold = lot.status === "unsold";
+  const snapshot = terms && terms.bid_count > lot.bid_count ? terms : lot;
+  const lastKnown =
+    lastAction && lastAction.bid_count > snapshot.bid_count
+      ? lastAction
+      : snapshot;
+
+  function renderDetail(content: ReactNode) {
+    return renderListing(
+      <section className="surface stack">
+        <span className="state">
+          {lot.status} · Lot {lot.lot_number} · {lot.category}
+        </span>
+        <h1>{lot.title}</h1>
+        {bidding && extended && (
+          <BidNotice
+            tone={
+              terms?.previous
+                ? terms.previous.position === "Leading"
+                  ? "success"
+                  : "warning"
+                : undefined
+            }
+          >
+            Bidding extended
+          </BidNotice>
+        )}
+        {content}
+      </section>,
     );
   }
 
-  function renderDetail(content: ReactNode) {
+  function renderListing(panel: ReactNode) {
     return (
-      <div className="detail stack">
+      <div className={unsold ? "detail stack unsold" : "detail stack"}>
         {navigation}
         {children}
-        <section className="surface stack">
-          <span className="state">
-            {lot.status} · Lot {lot.lot_number} · {lot.category}
-          </span>
-          <h1>{lot.title}</h1>
-          {bidding && extended && (
-            <BidNotice
-              tone={
-                terms?.previous
-                  ? terms.previous.position === "Leading"
-                    ? "success"
-                    : "warning"
-                  : undefined
-              }
-            >
-              Bidding extended
-            </BidNotice>
-          )}
-          {content}
-        </section>
+        {panel}
         <section className="stack">
           <h2>About this lot</h2>
           <p style={{ whiteSpace: "pre-wrap" }}>{lot.description}</p>
@@ -213,9 +223,9 @@ export function LiveStatus({
           <BidNotice tone="warning">Reconnecting</BidNotice>
           <dl>
             <dt>Last known price</dt>
-            <dd>{formatUsd(lot.current_price_cents)}</dd>
+            <dd>{formatUsd(lastKnown.current_price_cents)}</dd>
             <dt>Last known bid count</dt>
-            <dd>{formatCount(lot.bid_count)}</dd>
+            <dd>{formatCount(lastKnown.bid_count)}</dd>
           </dl>
           <button className="action" disabled>
             Confirm bid
@@ -234,9 +244,14 @@ export function LiveStatus({
             renderDetail={renderDetail}
             extended={extended}
             samplePorsche={samplePorsche}
+            remember={({ bid_count, current_price_cents }) =>
+              setLastAction({ bid_count, current_price_cents })
+            }
             onLate={() => setLate(true)}
             sessionChanged={sessionChanged}
           />
+        ) : unsold ? (
+          renderListing(<Unsold lot={lot} />)
         ) : !live && !scheduled && !cancelled ? (
           renderDetail(<Result lot={lot} terms={terms} />)
         ) : (

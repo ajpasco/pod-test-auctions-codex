@@ -121,3 +121,32 @@
   .bid-panel .surface { padding: 16px; }
   body .catalog .bid-panel .action { padding: 8px 16px; }
 }
+
+.bid-standing {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px 16px;
+  gap: 8px;
+}
+.bid-standing h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.unsold .bid-panel .surface {
+  grid-area: auto;
+  gap: 16px;
+}
+@media (min-width: 701px) {
+  .unsold .bid-panel {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    padding: 0;
+  }
+}
+@media (min-width: 1100px) {
+  .detail.unsold {
+    grid-template-columns: minmax(0, 1fr) 472px minmax(0, 1fr);
+  }
+  .unsold .bid-panel { grid-row: 2; }
+}

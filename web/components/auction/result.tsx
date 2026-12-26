@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getBidTerms, type LotDetail, type Terms } from "../../lib/api";
 import { formatCount, formatUsd } from "../../lib/format";
@@ -10,9 +10,9 @@ import { ResultChecks } from "../verify/result-checks";
 import { BidNotice, BidPanel } from "./bid-panel";
 import { BidOutcome } from "./bid-outcome";
 
-export function Unsold({ lot, footer }: { lot: LotDetail; footer: ReactNode }) {
+export function Unsold({ lot }: { lot: LotDetail }) {
   return (
-    <BidPanel heading="Unsold lot" footer={footer}>
+    <BidPanel heading="Unsold lot">
       <h1>{lot.title}</h1>
       <span className="bid-announcement" role="status">
         Unsold · {formatCount(lot.bid_count)} accepted bids
