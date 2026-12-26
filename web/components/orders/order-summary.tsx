@@ -104,40 +104,97 @@ export function OrderSummary({ initial, csrf, returned, deletionMember }: {
     </>
   );
 
+  const outcome = order.reported_late ? "Paid on time" : order.status === "paid" ? "Paid" : "Unpaid";
+  const heading = due
+    ? dueHeading(buyer, pending, cancelled)
+    : (buyer ? "Buyer" : "Seller") + " order · " + outcome;
+  const listings = <Link className="action" href="/seller-listings">View your listings</Link>;
+  const rate = order.rating && !order.rating.submitted && (
+    <button className="action primary" onClick={() => setRatingOpen(true)}>Rate {party}</button>
+  );
+
   return (
     <>
-      <h1>{buyer ? "Winning order" : "Seller order"}</h1>
-      <section className="surface stack">
-        <h2>{order.title}</h2>
-        <strong className="price" style={{ fontSize: "2rem" }}>{formatUsd(order.final_price_cents)}</strong>
-        <div className="stack" role="status">
-          {due ? (
-            <>
-              <strong>{pending ? "Payment confirmation pending" : "Payment due"}</strong>
-              <p>{buyer ? "Pay by" : "Payment deadline"} · <LocalTime instant={order.due_at} /></p>
-              {cancelled && <p>Checkout cancelled. Your order still needs payment.</p>}
-              {pending && <p>Waiting for confirmation from the payment provider.</p>}
-              {!pending && <p>{buyer ? "Test mode · No money moves." : "Waiting for the buyer’s test payment."}</p>}
-            </>
-          ) : <OrderStatus order={order} />}
-          {checking && <p>Checking order…</p>}
-        </div>
+      <h1 aria-live="polite">{heading}</h1>
+      <section className="surface stack order-card">
+        {cancelled && (
+          <>
+            <p>Your order still needs payment.</p>
+            <a className="action primary" href={"/orders/" + order.id}>Return to order</a>
+          </>
+        )}
+        {due ? (
+          <>
+            <h2>{order.title}</h2>
+            <DueDetails order={order} pending={pending} returned={returned} />
+          </>
+        ) : <OrderStatus order={order} />}
+        {checking && <p role="status">Checking order…</p>}
         {error && <p className="error" role="alert">{failure}</p>}
+        {canPay && !checking && (
+          <button className={cancelled ? "action" : "action primary"} disabled={busy} onClick={pay}>
+            {busy ? "Opening checkout…" : "Continue to test checkout"}
+          </button>
+        )}
         {order.rating?.submitted && <RatingConfirmation target={order.rating} />}
-        <div className="actions">
-          {order.rating && !order.rating.submitted && (
-            <button className="action primary" onClick={() => setRatingOpen(true)}>Rate {party}</button>
-          )}
-          {canPay && !checking && (
-            <button className="action primary" disabled={busy} onClick={pay}>
-              {busy ? "Opening checkout…" : "Continue to test checkout"}
-            </button>
-          )}
-          <Link className="action" href={"/lots/" + order.auction_id}>View lot</Link>
-          {!buyer && <Link className="action" href="/seller-listings">View your listings</Link>}
-        </div>
+        {!buyer && order.reported_late ? (
+          <div className="actions">{rate}{listings}</div>
+        ) : rate}
+        {!buyer && due && listings}
       </section>
+      <div className="actions order-links">
+        <Link className="action" href={"/lots/" + order.auction_id}>View lot</Link>
+        {!buyer && !due && !order.reported_late && listings}
+      </div>
       {back}
+    </>
+  );
+}
+
+function dueHeading(buyer: boolean, pending: boolean, cancelled: boolean) {
+  if (pending) return "Payment confirmation pending";
+  if (cancelled) return "Checkout cancelled";
+  return buyer ? "Winning order" : "Seller order · Payment due";
+}
+
+function DueDetails({ order, pending, returned }: {
+  order: OrderView;
+  pending: boolean;
+  returned?: string;
+}) {
+  const amount = formatUsd(order.final_price_cents);
+  const deadline = <LocalTime instant={order.due_at} />;
+  if (pending) return (
+    <>
+      <dl>
+        <dt>Order amount</dt><dd>{amount}</dd>
+        <dt>{order.buyer ? "Pay by" : "Payment due"}</dt><dd>{deadline}</dd>
+      </dl>
+      <p className="order-notice" role="status">Waiting for confirmation from the payment provider.</p>
+      {order.buyer && order.pending && returned && (
+        <div className="actions">
+          <a className="action" href={"/orders/" + order.id}>Return to order</a>
+        </div>
+      )}
+    </>
+  );
+  if (!order.buyer) return (
+    <>
+      <p className="order-notice" role="status">Waiting for the buyer’s test payment.</p>
+      <dl>
+        <dt>Closing price</dt><dd>{amount}</dd>
+        <dt>Payment due</dt><dd>{deadline}</dd>
+      </dl>
+    </>
+  );
+  return (
+    <>
+      <p className="price">{amount}</p>
+      <dl>
+        <dt>Status</dt><dd>Payment due</dd>
+        <dt>Pay by</dt><dd>{deadline}</dd>
+      </dl>
+      <p className="order-notice">Test mode · No money moves.</p>
     </>
   );
 }

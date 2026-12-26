@@ -11,34 +11,53 @@ function EventTime({ instant }: { instant: string }) {
 }
 
 export function OrderStatus({ order }: { order: OrderView }) {
-  const paid = order.status === "paid";
-  return (
-    <div className="stack">
-      <strong style={{ color: paid ? "var(--success)" : "var(--warning)" }}>
-        {paid ? "Paid" : "Unpaid"}
-      </strong>
-      {!paid && order.buyer && <p>The 48-hour payment window has expired.</p>}
-      {order.reported_late && (
-        <p>The provider confirmed this test payment before the deadline. The notification arrived after the deadline.</p>
+  const amount = formatUsd(order.final_price_cents);
+  const deadline = <LocalTime instant={order.due_at} />;
+  const { buyer, reported_late: late } = order;
+  if (order.status !== "paid") return (
+    <>
+      {buyer && <h2>{order.title}</h2>}
+      <span className="order-warning">Unpaid</span>
+      {buyer ? (
+        <>
+          <p>The 48-hour payment window for the {amount} test order has expired.</p>
+          <button className="action" type="button" disabled>Pay</button>
+          <dl><dt>Deadline</dt><dd>{deadline}</dd></dl>
+        </>
+      ) : (
+        <dl>
+          <dt>Lot</dt><dd>{order.title}</dd>
+          <dt>Order amount</dt><dd>{amount}</dd>
+          <dt>Deadline</dt><dd>{deadline}</dd>
+        </dl>
       )}
-      <dl className="stack" style={{ margin: 0, gap: 8 }}>
-        <Detail label="Payment deadline"><LocalTime instant={order.due_at} /></Detail>
-        {order.confirmed_at && <Detail label="Provider confirmed"><EventTime instant={order.confirmed_at} /></Detail>}
-        {order.received_at && <Detail label="Notification arrived"><EventTime instant={order.received_at} /></Detail>}
-        {order.seller_name && <Detail label="Seller">{order.seller_name}</Detail>}
-        {order.fee_cents !== null && <Detail label="Seller fee">{formatUsd(order.fee_cents)}</Detail>}
-        {order.seller_amount_cents !== null && <Detail label="Seller amount">{formatUsd(order.seller_amount_cents)}</Detail>}
-      </dl>
-      {paid && !order.buyer && <p className="muted">Test mode · No payout will be issued.</p>}
-    </div>
+    </>
   );
-}
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  const timeline = (
+    <>
+      <dt>Payment due</dt><dd>{deadline}</dd>
+      {order.confirmed_at && <><dt>Provider confirmed</dt><dd><EventTime instant={order.confirmed_at} /></dd></>}
+      {order.received_at && <><dt>Notification arrived</dt><dd><EventTime instant={order.received_at} /></dd></>}
+    </>
+  );
   return (
-    <div className="actions" style={{ justifyContent: "space-between", gap: "0 8px" }}>
-      <dt>{label}</dt>
-      <dd style={{ margin: 0, fontWeight: 600, overflowWrap: "anywhere" }}>{children}</dd>
-    </div>
+    <>
+      <h2>{order.title}</h2>
+      {late ? (
+        <p className="order-notice order-success" role="status">
+          Paid. The provider confirmed the test payment before the deadline. The provider’s notification arrived after the deadline.
+        </p>
+      ) : <span className="order-success">Paid</span>}
+      <dl>
+        {late && timeline}
+        <dt>{buyer ? "Order amount" : late ? "Order total" : "Final price"}</dt><dd>{amount}</dd>
+        {order.seller_name && <><dt>Seller</dt><dd>{order.seller_name}</dd></>}
+        {order.fee_cents !== null && <><dt>Seller fee</dt><dd>{formatUsd(order.fee_cents)}</dd></>}
+        {order.seller_amount_cents !== null && <><dt>Seller amount</dt><dd>{formatUsd(order.seller_amount_cents)}</dd></>}
+        {!late && timeline}
+      </dl>
+      {!buyer && <p className="order-notice">Test mode · No payout will be issued.</p>}
+    </>
   );
 }
