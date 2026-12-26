@@ -7,9 +7,9 @@ import { SellerListings } from "../../../components/sell/manage-listing";
 import {
   ApiError,
   getSellerListing,
-  getDeletionStatus,
   listSellerListings,
 } from "../../../lib/api";
+import { memberDeletionStatus } from "../../../lib/deletion-status";
 import "./pending.css";
 
 export default async function Listings({
@@ -22,7 +22,7 @@ export default async function Listings({
   if (viewer.state !== "member") redirect("/sign-in");
   let lots, deletion;
   try {
-    deletion = await getDeletionStatus(options);
+    deletion = await memberDeletionStatus(viewer.member.id, options);
     lots = lot
       ? [await getSellerListing(lot, options)]
       : await listSellerListings(options);

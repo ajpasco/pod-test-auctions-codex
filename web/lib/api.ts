@@ -114,6 +114,7 @@ export type InviteSubmission = { "email": string; "request_id"?: string; };
 export type Join = { "display_name": string; "email": string; "password": string; "repeat_password": string; "token": string; };
 export type LotDetail = { "as_of": string; "bid_count": number; "can_bid": boolean; "can_manage": boolean; "cancellation_message"?: string | null; "category": string; "condition": string; "current_price_cents": number; "deadline_passed": boolean; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
 export type ManagedLot = { "bid_count": number; "can_bid": boolean; "can_edit": boolean; "can_manage": boolean; "category": string; "condition": string; "current_price_cents": number; "description": string; "duration_seconds": number | null; "edit_id"?: string | null; "ends_at": string; "fields": Edit; "final_fingerprint": string | null; "id": string; "images": Array<string> | null; "is_owner": boolean; "location": string; "lot_number": number; "photo": string | null; "refusal": string | null; "start_price_cents": number; "starts_at": string; "status": string; "title": string; "watching": boolean; "winner_number": number | null; };
+export type MemberDeletionStatus = { "member_id": string; "obligations": Array<Obligation>; "state": "active" | "pending" | "deleted"; };
 export type Obligation = { "can_cancel": boolean; "id": string; "kind": "listing" | "bid" | "buyer" | "seller"; "lot_number": number; "status": "scheduled" | "live" | "pending_result" | "due"; "title": string; };
 export type OrderView = { "auction_id": string; "available_at": string; "buyer": boolean; "can_checkout": boolean; "confirmed_at": string | null; "due_at": string; "expired": boolean; "fee_cents": number | null; "final_price_cents": number; "id": string; "pending": boolean; "provider_unavailable": boolean; "rating": RatingTarget | null; "received_at": string | null; "reported_late": boolean; "seller_amount_cents": number | null; "seller_name": string | null; "server_time": string; "status": string; "title": string; };
 export type PasswordReset = { "password": string; "repeat_password": string; "token": string; };
@@ -355,8 +356,8 @@ export function signOut(options: RequestOptions = {}): Promise<void> {
   return request<void>(`/api/session/sign-out`, "POST", options);
 }
 
-export function getDeletionStatus(options: RequestOptions = {}): Promise<DeletionStatus> {
-  return request<DeletionStatus>(`/api/settings/deletion`, "GET", options);
+export function getDeletionStatus(options: RequestOptions = {}): Promise<MemberDeletionStatus> {
+  return request<MemberDeletionStatus>(`/api/settings/deletion`, "GET", options);
 }
 
 export function requestDeletion(options: RequestOptions = {}): Promise<DeletionStatus> {

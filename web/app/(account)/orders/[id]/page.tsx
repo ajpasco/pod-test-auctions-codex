@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import { OrderSummary } from "../../../../components/orders/order-summary";
-import { ApiError, getDeletionStatus, getOrder, getSessionCsrf } from "../../../../lib/api";
+import { ApiError, getOrder, getSessionCsrf } from "../../../../lib/api";
+import { memberDeletionStatus } from "../../../../lib/deletion-status";
 import "../../settings/deletion.css";
 import "../../../(public)/profiles/ratings.css";
 import "./order.css";
@@ -38,7 +39,7 @@ export default async function OrderPage({
       </main>
     );
   }
-  const deletion = await getDeletionStatus(options).catch(() => null);
+  const deletion = await memberDeletionStatus(viewer.member.id, options).catch(() => null);
   const pending = deletion?.state === "pending";
   return (
     <main className={pending && !order.buyer ? "stack deletion-page" : "stack order-page"}>
