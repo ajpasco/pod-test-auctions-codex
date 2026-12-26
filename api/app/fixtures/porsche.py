@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.auctions.bidding import place
-from app.db.features import auctions, listings, users
+from app.db.features import auctions, listings, preferences, users
 from app.log.entries import opening
 from app.routers.contracts import BidSubmission
 from app.settings import Settings
@@ -48,6 +48,16 @@ async def seed_porsche(
         await session.execute(
             users.insert().values(password_hash=hashed, confirmed_at=func.now()),
             [{"id": uid, "email": f"{uid}@lotline.test"} for uid in people.values()],
+        )
+        # Keep the synthetic bidding history out of the local mail walkthroughs.
+        await session.execute(
+            preferences.insert().values(enabled=False),
+            [
+                {"user_id": uid, "kind": kind}
+                for number, uid in people.items()
+                if number != 1
+                for kind in ("outbid", "ending")
+            ],
         )
         await session.execute(
             listings.update().where(listings.c.id == key).values(seller_id=people[1])
