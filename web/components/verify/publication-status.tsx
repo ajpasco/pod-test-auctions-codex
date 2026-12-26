@@ -37,7 +37,7 @@ export function useIndependentCopy(id: string | undefined, cancelled: boolean) {
           "Independent copy pending publication." : "Independent copy · Unavailable. Try again later."}</span>}
     </div>
   );
-  return { notice, action: link };
+  return { notice, action: link, pending: copy?.status === "pending" };
 }
 
 export function PublishedDownload({ log }: { log: PublicEvidence }) {

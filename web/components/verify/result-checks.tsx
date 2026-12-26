@@ -229,7 +229,9 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
   const last = evidence?.log.entries.at(-1)?.fingerprint;
   const failed = report?.ok === false;
   const unsold = lot.status === "unsold";
-  const closedAt = evidence?.log.entries.find(event => event.kind === "closed")?.occurred_at;
+  const closedAt = report?.checks.integrity.status === "Pass"
+    ? evidence?.log.entries.find(event => event.kind === "closed")?.occurred_at
+    : undefined;
   const download = evidence && (
     <a className="action" download={"lotline-" + lot.id + ".json"} href={evidence.url}>Download JSON</a>
   );
@@ -262,6 +264,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
     </button>
   );
   const mismatch = !cancelled && failed;
+  const pendingSale = lot.status === "sold" && publication.pending && !failed && !inspecting;
   const showSale = lot.status === "sold" && (!failed ||
     (report.checks.winner.status === "Pass" && report.checks.price.status === "Pass"));
   return <>
@@ -297,7 +300,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
           {failed && typeof last === "string" && <p>Last entry fingerprint<code>{last}</code></p>}
         </details>
       )}
-      <div className="actions">
+      <div className={pendingSale ? "actions pending-sale" : "actions"}>
         {publication.action}
         {error && <button className="action" onClick={() => location.reload()}>Try again</button>}
         {evidence && <>

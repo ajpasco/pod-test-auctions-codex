@@ -43,6 +43,11 @@
   padding: 0 16px 8px;
 }
 .evidence details[open] { padding-bottom: 16px; }
+/* Keep the existing tab order from history to the standalone verifier. */
+.evidence .pending-sale > a[download] {
+  order: -1;
+  flex-basis: 100%;
+}
 .cancellation details code { max-width: 32ch; }
 @media (max-width: 670px) {
   .verification { padding: 24px 16px; }
