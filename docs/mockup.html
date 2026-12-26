@@ -264,7 +264,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1294 · Watches</span>
       <h3>Rolex GMT-Master II “Pepsi”</h3>
       <div>Current price · <strong class="price">$10,875.00</strong></div>
-      <div><time class="warning">28m 42s · Ending soon</time> · 29 accepted bids</div>
+      <div><time>28m 42s</time> · 29 accepted bids</div>
       <small>Ends <time>Dec 23, 7:48:42 PM EST</time></small>
       <div class="stack compact bid-entry">
         <label for="rolex-max">Your maximum (USD)</label>
@@ -1042,7 +1042,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1291 · Design</span>
       <h3>Eames Lounge Chair and Ottoman in Santos Palisander</h3>
       <div>Current price · <strong class="price">$3,650.00</strong></div>
-      <div><time class="warning">43m 10s · Ending soon</time> · 17 accepted bids</div>
+      <div><time>43m 10s</time> · 17 accepted bids</div>
       <small>Ends <time>Dec 23, 8:03:10 PM EST</time></small>
       <div class="stack compact bid-entry">
         <label for="bid-1291-max">Your maximum (USD)</label>
@@ -1125,7 +1125,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1285 · Cameras</span>
       <h3>Hasselblad 500C/M</h3>
       <div>Current price · <strong class="price">$2,500.00</strong></div>
-      <div><time class="warning">58m 12s · Ending soon</time> · 22 accepted bids</div>
+      <div><time>58m 12s</time> · 22 accepted bids</div>
       <small>Ends <time>Dec 23, 8:18:12 PM EST</time></small>
       <div class="stack compact bid-entry">
         <label for="bid-1285-max">Your maximum (USD)</label>
@@ -2318,7 +2318,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1294 · Watches</span>
       <h3>Rolex GMT-Master II “Pepsi”</h3>
       <div>Current price · <strong class="price">$10,875.00</strong></div>
-      <div><time class="warning">28m 42s · Ending soon</time> · 29 accepted bids</div>
+      <div><time>28m 42s</time> · 29 accepted bids</div>
       <small>Ends <time>Dec 23, 7:48:42 PM EST</time></small>
       <a class="button primary" href="#sign-in">Sign in to bid</a>
     </div>
@@ -2345,7 +2345,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1285 · Cameras</span>
       <h3>Hasselblad 500C/M</h3>
       <div>Current price · <strong class="price">$2,500.00</strong></div>
-      <div><time class="warning">58m 12s · Ending soon</time> · 22 accepted bids</div>
+      <div><time>58m 12s</time> · 22 accepted bids</div>
       <small>Ends <time>Dec 23, 8:18:12 PM EST</time></small>
       <a class="button primary" href="#sign-in">Sign in to bid</a>
     </div>
@@ -2435,10 +2435,6 @@ dialog:not([open]) { display: none; }
       const number = panel.querySelector('[data-lot-number]');
       new MutationObserver(() => {
         const source = document.getElementById(number.textContent === '1268' ? 'deletion-leica' : 'lot-' + number.textContent);
-        const countdown = panel.querySelector('[data-lot-time]');
-        const time = source.querySelector('.live-panel time');
-        countdown.classList.toggle('warning', time.classList.contains('warning'));
-        countdown.textContent = time.textContent;
         const cutoff = '.live-panel > small time';
         panel.querySelector(cutoff).textContent = source.querySelector(cutoff).textContent;
         const about = '.live-detail > .stack';
@@ -2487,7 +2483,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1294 · Watches</span>
       <h3>Rolex GMT-Master II “Pepsi”</h3>
       <div>Current price · <strong class="price">$10,875.00</strong></div>
-      <div><time class="warning">28m 42s · Ending soon</time> · 29 accepted bids</div>
+      <div><time>28m 42s</time> · 29 accepted bids</div>
       <small>Ends <time>Dec 23, 7:48:42 PM EST</time></small>
       <a class="button primary" href="#unconfirmed-action">Bid</a>
     </div>
@@ -2514,7 +2510,7 @@ dialog:not([open]) { display: none; }
       <span class="muted">Live · Lot 1285 · Cameras</span>
       <h3>Hasselblad 500C/M</h3>
       <div>Current price · <strong class="price">$2,500.00</strong></div>
-      <div><time class="warning">58m 12s · Ending soon</time> · 22 accepted bids</div>
+      <div><time>58m 12s</time> · 22 accepted bids</div>
       <small>Ends <time>Dec 23, 8:18:12 PM EST</time></small>
       <a class="button primary" href="#unconfirmed-action">Bid</a>
     </div>
