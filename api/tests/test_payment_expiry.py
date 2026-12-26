@@ -216,3 +216,31 @@ async def isolate_payment_clock(database):
             select(db.orders.c.id).where(db.orders.c.status == "due").with_for_update()
         )
         yield
+
+
+@pytest.mark.parametrize(
+    "deadline, local",
+    [
+        (datetime(2026, 12, 26, 0, 32, tzinfo=UTC), "Dec 25 at 7:32 PM EST"),
+        (datetime(2027, 7, 4, 4, 5, tzinfo=UTC), "Jul 4 at 12:05 AM EDT"),
+    ],
+)
+async def test_unpaid_email_deadline(database, order, deadline, local):
+    row, _, _, now = order
+    async with database.begin() as conn:
+        await conn.execute(
+            db.orders.update()
+            .where(db.orders.c.id == row.id)
+            .values(available_at=deadline - 2 * DAY, due_at=deadline)
+        )
+    now[0] = deadline
+    await sweep(database)
+    [mail] = await send(database, row, "unpaid")
+    destination = f"{Settings.load().app_host}/orders/{row.id}"
+    for content in (mail["body"], mail["html_body"]):
+        assert "Test lamp" in content
+        assert f"ended on {local}." in content
+        assert "UTC" not in content
+    assert mail["body"].endswith(destination)
+    assert f'href="{destination}"' in mail["html_body"]
+    assert "View order" in mail["html_body"]

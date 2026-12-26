@@ -98,3 +98,73 @@ with psycopg.connect(s.database_url) as conn:
     await visitor.close();
   }
 });
+
+test("order details, notices and return actions follow the checkout state at both widths", async ({ page }) => {
+  test.setTimeout(60000);
+  const lot = fixture("-m", "app.fixtures.closing", "porsche");
+  fixture("-m", "app.fixtures.closing", "cutoff", lot);
+  await login(page, "catalog-confirmed");
+  await page.goto("/lots/" + lot);
+  await page.getByText("View winning order").click();
+  const pay = page.getByRole("button", { name: "Continue to test checkout" });
+  await expect(pay).toBeEnabled();
+  const order = page.url();
+  const main = page.locator("main");
+  const card = main.locator("section");
+  const back = main.getByRole("link", { name: "Return to order" });
+
+  async function summary(heading: string, labels: string[], action: string) {
+    await expect(main.locator("h1")).toHaveText(heading);
+    await expect(card).toContainText("1989 Porsche 911 Turbo");
+    await expect(card).toContainText("$129,025.00");
+    await expect(card.locator("dt")).toHaveText(labels);
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const box = (await card.boundingBox())!;
+      expect(box.width).toBe(width === 390 ? 358 : 472);
+      expect(box.x).toBe((width - box.width) / 2);
+      const label = (await card.locator("dt").first().boundingBox())!;
+      const value = (await card.locator("dd").first().boundingBox())!;
+      expect(value.y).toBe(label.y);
+      expect(value.x - label.x).toBe(width === 390 ? 166 : 215);
+      const button = (await card.getByText(action, { exact: true }).boundingBox())!;
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      if (heading !== "Payment confirmation pending") {
+        expect(button.width).toBe(width === 390 ? 324 : 422);
+      }
+    }
+  }
+
+  await summary("Winning order", ["Status", "Pay by"], "Continue to test checkout");
+  await expect(card.locator("dd").first()).toHaveText("Payment due");
+  await expect(card.locator(".price")).toHaveCSS("font-size", "32px");
+  await expect(card.getByText("Test mode · No money moves.")).toHaveCSS("padding", "12px 16px");
+  await page.keyboard.press("Tab");
+  await expect(pay).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByText("Cancel and return").click();
+  await summary("Checkout cancelled", ["Status", "Pay by"], "Return to order");
+  await expect(card).toContainText("Your order still needs payment.");
+  await expect(back).toHaveClass(/primary/);
+  await back.press("Enter");
+  await expect(page).toHaveURL(order);
+  await pay.click();
+  await page.getByRole("button", { name: /Pay .* in test mode/ }).click();
+  await summary("Payment confirmation pending", ["Order amount", "Pay by"], "Return to order");
+  await expect(card.getByText(/Waiting for confirmation/)).toHaveCSS("padding", "12px 16px");
+  await expect(pay).toHaveCount(0);
+  await back.press("Enter");
+  await expect(page).toHaveURL(order);
+  await expect(main).toContainText("Payment confirmation pending");
+  await expect(pay).toHaveCount(0);
+
+  const next = fixture("-m", "app.fixtures.closing", "porsche");
+  fixture("-m", "app.fixtures.closing", "cutoff", next);
+  await page.context().clearCookies();
+  await login(page, "close-seller");
+  await page.goto("/lots/" + next);
+  await page.getByText("View seller order").click();
+  await summary("Seller order · Payment due", ["Closing price", "Payment due"], "View your listings");
+  await expect(card.getByText(/Waiting for the buyer/)).toHaveCSS("padding", "12px 16px");
+  await expect(pay).toHaveCount(0);
+});

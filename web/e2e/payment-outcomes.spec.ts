@@ -73,3 +73,83 @@ test("the seller’s Unpaid email opens the current private order after correcti
   await page.goto(url);
   await expect(main).not.toContainText(/Porsche|129,025|122,573/);
 });
+
+for (const late of [false, true]) {
+  test("buyer and seller cards at both widths for " + (late ? "expiry and correction" : "payment"), async ({ page }) => {
+    test.setTimeout(75000);
+    const lot = fixture("fixtures.closing", "porsche");
+    fixture("fixtures.closing", "cutoff", lot);
+    await login(page, "catalog-confirmed");
+    await page.goto("/lots/" + lot);
+    const main = page.locator("main");
+    await main.getByText("View winning order").click();
+    await main.getByText("Continue to test checkout").click();
+    await page.getByRole("button", { name: /Pay .* in test mode/ }).click();
+    await expect(main).toContainText("Payment confirmation pending");
+    const order = page.url().split("?")[0];
+    const card = main.locator("section");
+
+    async function check(buyer: boolean, paid: boolean) {
+      await login(page, buyer ? "catalog-confirmed" : "close-seller");
+      await page.goto(order);
+      const state = paid ? (late ? "Paid on time" : "Paid") : "Unpaid";
+      await expect(main.locator("h1")).toHaveText((buyer ? "Buyer" : "Seller") + " order · " + state);
+      await expect(card).toContainText("1989 Porsche 911 Turbo");
+      await expect(card).toContainText("$129,025.00");
+      await expect(card.getByText("Continue to test checkout")).toHaveCount(0);
+      const deadline = card.locator("time").first();
+      const instant = (await deadline.getAttribute("datetime"))!;
+      await expect(deadline).toHaveText(formatLocalTime(instant, "America/New_York"));
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const box = (await card.boundingBox())!;
+        expect(box.width).toBe(width === 390 ? 358 : 472);
+        expect(box.x).toBe((width - box.width) / 2);
+        await expect(card.locator("dl")).toHaveCSS("display", "grid");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        if (!paid && buyer) {
+          const pay = card.getByRole("button", { name: "Pay", exact: true });
+          await expect(pay).toBeDisabled();
+          expect((await pay.boundingBox())!.width).toBe(width === 390 ? 324 : 422);
+          await page.keyboard.press("Tab");
+          await expect(pay).not.toBeFocused();
+        }
+      }
+      if (!paid) {
+        await expect(card.getByText("Unpaid", { exact: true })).toHaveCSS("font-weight", "650");
+        if (!buyer) await expect(card.locator("dt")).toHaveText(["Lot", "Order amount", "Deadline"]);
+        return;
+      }
+      await expect(card.getByRole("button", { name: buyer ? "Rate seller" : "Rate buyer" })).toBeEnabled();
+      if (late) {
+        await expect(card.getByText(/provider confirmed the test payment before/)).toHaveCSS("padding", "12px 16px");
+        const times = await card.locator("time").evaluateAll(nodes => nodes.map(n => Date.parse(n.getAttribute("datetime")!)));
+        expect(times[1]).toBeLessThan(times[0]);
+        expect(times[2]).toBeGreaterThanOrEqual(times[0]);
+      } else {
+        await expect(card.getByText("Paid", { exact: true })).toHaveCSS("font-weight", "650");
+      }
+      if (buyer) {
+        await expect(card.locator("dt")).toContainText(["Order amount", "Seller"]);
+        await expect(card).not.toContainText("Seller fee");
+      } else {
+        await expect(card.locator("dt")).toContainText([late ? "Order total" : "Final price", "Seller fee", "Seller amount"]);
+        await expect(card.locator("dd")).toContainText(["$129,025.00", "$6,451.25", "$122,573.75"]);
+        await expect(card.getByText(/No payout/)).toHaveCSS("padding", "12px 16px");
+      }
+    }
+
+    if (late) {
+      fixture("fixtures.payment_outcomes", "expire", lot);
+      await check(true, false);
+      await check(false, false);
+    }
+    fixture("fixtures.payment_outcomes", "confirm", lot);
+    await expect(async () => {
+      await page.goto(order);
+      await expect(main).toContainText("Paid", { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
+    await check(true, true);
+    await check(false, true);
+  });
+}
