@@ -37,6 +37,8 @@ For the complete sale, use [the settlement walkthrough](#launch-proofs-and-compl
 
 ### Check a receipt
 
+For a separate live Porsche, run `lot=$(cd api && uv run python -m app.fixtures.live receipt) && echo "$lot"` after seeding. Sign in as `receipt-member@lotline.test` with the sample passphrase and open `/lots/<printed ID>`. Bid 131000 and then raise to 131025. Under **Receipts**, select bid 49 marked **Maximum increase** to see the extended deadline and countdown. Choose **Check another receipt** to recheck the selected code, or press Escape to return to the live receipt. Wait for the worker to close the lot, or run `(cd api && uv run python -m app.fixtures.live sold "$lot")` to advance the local closer to the extended deadline. Recheck the same code and open **Verify closed result** for Bidder 16’s $129,025.00 sale and all 49 accepted bids.
+
 Choose **Check a receipt** and enter `19-539e8ce3500c` for Leica lot 1268. **Save live log** downloads the sealed record. The local Leica snapshot keeps the supplied demo fingerprints (rule version 0). New bids use rule version 1.
 
 As `catalog-confirmed@lotline.test`, open **Receipts** to select an accepted lamp bid or follow **Check receipt** after raising your maximum. In the Porsche sale walkthrough below, check the same code before and after cutoff. For a separate cancelled example, run `(cd api && uv run python -m app.fixtures.receipts)` after seeding. It prints the lot ID and receipt code. Enter the code to open the cancellation record.
