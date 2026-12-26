@@ -198,3 +198,28 @@ for (const width of [390, 1280]) {
     await expect(main.locator("img")).not.toHaveJSProperty("naturalWidth", 0);
   });
 }
+
+test("phone photo picker keeps its position in the draft and title correction", async ({ page }) => {
+  const { field, preview } = await openListing(page);
+  const picker = field("photos");
+  async function checkPicker(top: number) {
+    await page.evaluate(() => document.fonts.ready);
+    const box = (await picker.boundingBox())!;
+    expect.soft(Math.abs(box.y - top)).toBeLessThan(4);
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    expect(box.y + box.height).toBeLessThanOrEqual((await preview.boundingBox())!.y - 8);
+  }
+  // Measured from the top of each approved 390px screen.
+  await checkPicker(670);
+  await field("description").fill("With lens");
+  await field("category").selectOption("Cameras");
+  await field("price").fill("2625.00");
+  const data = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+  await picker.setInputFiles({
+    name: "nikon-front.png", mimeType: "image/png", buffer: Buffer.from(data, "base64"),
+  });
+  await preview.press("Enter");
+  await expect(field("title")).toBeFocused();
+  await expect(page.locator("form").getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await checkPicker(697);
+});
