@@ -10,6 +10,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.accounts.invites import ENROLLMENT_ISSUER
+from app.auctions.clock import db_now
 from app.auctions.eligibility import eligible
 from app.db import features as db
 from app.notify.eligibility import recipient_email
@@ -44,6 +45,19 @@ AUCTION_MESSAGES = {
 LIVE_KINDS = {"ending", "outbid"}
 ORDER_KINDS = {"won", "sold", "payment_received", "unpaid"}
 CLOSE_KINDS = ORDER_KINDS | {"lost", "unsold"}
+
+
+def ending_subject(title: str, seconds: float) -> str:
+    minutes = round(seconds / 60)
+    if minutes == 60:
+        remaining = "One hour"
+    elif seconds < 60:
+        remaining = "Less than a minute"
+    elif minutes == 1:
+        remaining = "One minute"
+    else:
+        remaining = f"{minutes} minutes"
+    return f"{remaining} left on {title}"
 
 
 async def eligible_message(
@@ -92,7 +106,11 @@ async def eligible_message(
         if kind in LIVE_KINDS:
             lot = (
                 await conn.execute(
-                    select(db.listings.c.title, db.auctions.c.lot_number)
+                    select(
+                        db.listings.c.title,
+                        db.auctions.c.lot_number,
+                        db.auctions.c.ends_at,
+                    )
                     .select_from(db.auctions.join(db.listings))
                     .where(db.auctions.c.id == notice.target_id)
                 )
@@ -100,7 +118,8 @@ async def eligible_message(
             if lot is None:
                 return None
             if kind == "ending":
-                subject = f"Ending within one hour · {lot.title}"
+                remaining = lot.ends_at - await db_now(conn)
+                subject = ending_subject(lot.title, remaining.total_seconds())
                 description = (
                     "Follow the current price and closing time on the lot page."
                 )
@@ -224,7 +243,10 @@ def message_html(
   <style>
     a:hover {{ box-shadow: inset 0 0 0 2px currentColor; }}
     a:focus-visible {{ outline: 3px solid #164da8; outline-offset: 3px; }}
-    @media (max-width: 670px) {{ .card {{ padding: 16px !important; }} }}
+    @media (max-width: 670px) {{
+      .shell {{ padding: 24px 16px !important; }}
+      .card {{ padding: 16px !important; }}
+    }}
     @media (prefers-color-scheme: dark) {{
       body {{ background: #151516 !important; color: #fbf8f4 !important; }}
       .card {{ background: #222224 !important; border-color: #626068 !important; }}
@@ -233,14 +255,14 @@ def message_html(
     }}
   </style>
 </head>
-<body style="margin:0;background:#f5f4f1;color:#171719;font:16px/1.5 Geist,Arial,sans-serif">
-  <div style="max-width:472px;margin:0 auto;padding:32px 16px">
-    <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;letter-spacing:-.045em">{escape(subject)}</h1>
-    <div class="card" style="padding:24px;background:#fff;border:1px solid #d5d2ce;border-radius:16px">
+<body style="margin:0;background:#f5f4f1;color:#171719;font:16px/1.5 Geist,system-ui,sans-serif">
+  <div class="shell" style="box-sizing:border-box;max-width:1440px;margin:0 auto;padding:32px 16px;padding-inline:clamp(16px,5.4vw,78px)">
+    <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;letter-spacing:-.045em;overflow-wrap:anywhere">{escape(subject)}</h1>
+    <div class="card" style="box-sizing:border-box;max-width:472px;margin:0 auto;padding:24px;background:#fff;border:1px solid #d5d2ce;border-radius:16px">
       <p class="sender" style="margin:0 0 16px;color:#69696e;font-size:14px;overflow-wrap:anywhere">From Lotline · {escape(sender)}</p>
       <p style="margin:0 0 16px;overflow-wrap:anywhere">{escape(description)}</p>
       <a href="{escape(destination)}"
-         style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:700;line-height:44px;text-align:center;text-decoration:none">{escape(action)}</a>
+         style="display:block;border-radius:999px;background:#f44223;color:#171719;font-weight:650;line-height:44px;text-align:center;text-decoration:none">{escape(action)}</a>
     </div>
   </div>
 </body>
