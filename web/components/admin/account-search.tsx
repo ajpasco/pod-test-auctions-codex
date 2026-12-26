@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ACTION_FAILURE, useActionState } from "../../lib/action-state";
 import { getSessionCsrf, listAdminAccounts, updateAdminAccount, type AdminAccount } from "../../lib/api";
 
 export function AccountSearch({ initial, children }: { initial: AdminAccount[] | null; children: ReactNode }) {
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
-  const [returnId, setReturnId] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
+  const [returnTarget, setReturnTarget] = useState<{ id: string; focus: boolean }>();
   const [selected, select] = useState<AdminAccount | null>(null);
   const { state, run } = useActionState<AdminAccount[]>();
   const pending = state.phase === "pending";
@@ -16,13 +17,17 @@ export function AccountSearch({ initial, children }: { initial: AdminAccount[] |
 
   function search(q: string) {
     setSubmittedQuery(q);
-    setReturnId(undefined);
-    setQuery(q);
+    setReturnTarget(undefined);
     void run(signal => listAdminAccounts({ q }, { signal }));
   }
 
+  function clearSearch() {
+    if (query === submittedQuery) setQuery("");
+    search("");
+  }
+
   function returnToResults(id: string, signal: AbortSignal) {
-    setReturnId(id);
+    setReturnTarget({ id, focus: true });
     select(null);
     return listAdminAccounts({ q: submittedQuery }, { signal });
   }
@@ -69,7 +74,7 @@ export function AccountSearch({ initial, children }: { initial: AdminAccount[] |
         <h1>No admin matches</h1>
         <section className="surface stack">
           <p role="status">No listings or accounts match this search.</p>
-          <button className="action" autoFocus onClick={() => search("")}>Clear search</button>
+          <button className="action" autoFocus onClick={clearSearch}>Clear search</button>
         </section>
       </>
     );
@@ -84,14 +89,20 @@ export function AccountSearch({ initial, children }: { initial: AdminAccount[] |
           onSubmit={event => { event.preventDefault(); search(query); }}>
           <label>Find account
             <small className="muted">Optional · max 100 characters</small>
-            <input type="search" autoFocus={pending} placeholder="Name or email" value={query} readOnly={pending}
-              onBlur={() => setReturnId(undefined)}
+            <input ref={input} type="search" autoFocus={pending} placeholder="Name or email" value={query} readOnly={pending}
+              onBlur={() => setReturnTarget(target => target && { ...target, focus: false })}
               onChange={event => setQuery(event.target.value)} aria-invalid={error === "Enter up to 100 characters"} />
           </label>
           <button className="action primary" disabled={pending}>Search</button>
         </form>
         {pending && <p role="status">Loading accounts…</p>}
         {error && <p role="alert" className="error">{error}</p>}
+        {error && returnTarget && (
+          <button className="action" onClick={() => {
+            input.current?.focus();
+            void run(signal => returnToResults(returnTarget.id, signal));
+          }}>Retry last search</button>
+        )}
         {rows?.length === 0 && <p role="status">No listings or accounts match this search.</p>}
         {rows?.map(account => (
           <article key={account.id} className="actions account-row">
@@ -99,7 +110,7 @@ export function AccountSearch({ initial, children }: { initial: AdminAccount[] |
               <p>{account.display_name ?? account.email} · {account.suspended ? "Suspended" : "Active"}</p>
               {account.display_name && <p className="muted">{account.email}</p>}
             </div>
-            <button className="action" autoFocus={account.id === returnId} onClick={() => select(account)}>
+            <button className="action" autoFocus={returnTarget?.focus && account.id === returnTarget.id} onClick={() => select(account)}>
               {account.suspended ? "Restore access" : "Suspend access"}
             </button>
           </article>
