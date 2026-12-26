@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { closedOrderLot, orderBuyer } from "./order-fixture";
 import { formatLocalTime } from "../lib/format";
 
 function fixture(module: string, ...args: string[]) {
@@ -77,9 +78,8 @@ test("the seller’s Unpaid email opens the current private order after correcti
 for (const late of [false, true]) {
   test("buyer and seller cards at both widths for " + (late ? "expiry and correction" : "payment"), async ({ page }) => {
     test.setTimeout(75000);
-    const lot = fixture("fixtures.closing", "porsche");
-    fixture("fixtures.closing", "cutoff", lot);
-    await login(page, "catalog-confirmed");
+    const lot = closedOrderLot();
+    await login(page, orderBuyer);
     await page.goto("/lots/" + lot);
     const main = page.locator("main");
     await main.getByText("View winning order").click();
@@ -90,7 +90,7 @@ for (const late of [false, true]) {
     const card = main.locator("section");
 
     async function check(buyer: boolean, paid: boolean) {
-      await login(page, buyer ? "catalog-confirmed" : "close-seller");
+      await login(page, buyer ? orderBuyer : "close-seller");
       await page.goto(order);
       const state = paid ? (late ? "Paid on time" : "Paid") : "Unpaid";
       await expect(main.locator("h1")).toHaveText((buyer ? "Buyer" : "Seller") + " order · " + state);

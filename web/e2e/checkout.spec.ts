@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { closedOrderLot, orderBuyer } from "./order-fixture";
 import { formatLocalTime } from "../lib/format";
 
 function fixture(...args: string[]) {
@@ -101,9 +102,8 @@ with psycopg.connect(s.database_url) as conn:
 
 test("order details, notices and return actions follow the checkout state at both widths", async ({ page }) => {
   test.setTimeout(60000);
-  const lot = fixture("-m", "app.fixtures.closing", "porsche");
-  fixture("-m", "app.fixtures.closing", "cutoff", lot);
-  await login(page, "catalog-confirmed");
+  const lot = closedOrderLot();
+  await login(page, orderBuyer);
   await page.goto("/lots/" + lot);
   await page.getByText("View winning order").click();
   const pay = page.getByRole("button", { name: "Continue to test checkout" });
@@ -158,8 +158,7 @@ test("order details, notices and return actions follow the checkout state at bot
   await expect(main).toContainText("Payment confirmation pending");
   await expect(pay).toHaveCount(0);
 
-  const next = fixture("-m", "app.fixtures.closing", "porsche");
-  fixture("-m", "app.fixtures.closing", "cutoff", next);
+  const next = closedOrderLot();
   await page.context().clearCookies();
   await login(page, "close-seller");
   await page.goto("/lots/" + next);
