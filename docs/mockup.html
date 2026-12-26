@@ -606,6 +606,24 @@ dialog:not([open]) { display: none; }
   </div>
 </section>
 <section id="seller-bids" class="screen" aria-labelledby="seller-bids-heading">
+  <style>
+    #seller-manage-1268:not(:target), #seller-manage-1268:target ~ * { display: none; }
+  </style>
+  <div id="seller-manage-1268" tabindex="-1">
+    <h2 class="screen-heading">Manage listing</h2>
+    <div class="wide stack">
+      <article class="surface">
+        <ul class="log"><li><span>Leica M6 Classic</span><span>Live</span></li></ul>
+        <div class="stack compact">
+          <p class="muted">Lot 1268 · Leica M6 Classic</p>
+          <p>Cameras · $2,875.00 · 19 accepted bids · Ends <time>Dec 19, 1:14 AM EST</time></p>
+          <p>This auction has bids and can only be cancelled by an admin.</p>
+          <div class="row"><a class="button" href="#seller-bids">View public listing</a></div>
+        </div>
+      </article>
+      <div class="row"><a class="button" href="#seller-listings">View your listings</a><a class="button" href="#sell">Create a listing</a></div>
+    </div>
+  </div>
   <h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2>
   <div class="surface live-detail">
     <header class="row" style="display: flex">
@@ -638,7 +656,7 @@ dialog:not([open]) { display: none; }
       <h3 class="about-heading">About this lot</h3>
       <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
       <p>This auction has bids and can only be cancelled by an admin.</p>
-      <a class="button" href="#seller-listings">Manage listing</a>
+      <a class="button" href="#seller-manage-1268">Manage listing</a>
       <p>Condition · Used</p>
       <p>Location · Boston, MA</p>
       <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
