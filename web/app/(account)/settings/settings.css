@@ -2,13 +2,25 @@
   padding-inline: 16px;
 }
 
-.settings .identity {
+.preferences {
+  max-inline-size: 1440px;
+  padding-inline: clamp(16px, 5.4vw, 78px);
+  margin-inline: auto;
+}
+
+.preferences .surface {
+  inline-size: 100%;
+  max-inline-size: 472px;
+  margin-inline: auto;
+}
+
+.preferences .identity {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.settings .identity span {
+.preferences .identity span {
   display: grid;
   flex: 0 0 44px;
   height: 44px;
@@ -18,9 +30,25 @@
   font-weight: 700;
 }
 
-.settings h2 { font-size: 1.25rem; }
-.settings [role="status"] { color: var(--success); }
-.settings [role="status"]:empty { display: none; }
+.preferences h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+.preferences .notice {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--tint);
+  font-weight: 650;
+}
+.preferences [role="status"] { color: var(--success); }
+
+@media (max-width: 670px) {
+  .preferences { padding-inline: 16px; }
+  main.preferences { padding-block: 24px; }
+  .preferences .surface { padding: 16px; }
+}
 
 .email-choices {
   display: grid;
@@ -55,8 +83,3 @@
   overflow-wrap: anywhere;
 }
 .deletion li + li { margin-top: 4px; }
-
-.account-removal {
-  max-inline-size: 64rem;
-  margin-inline: auto;
-}
