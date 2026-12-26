@@ -395,3 +395,139 @@ for (const width of [390, 1280]) {
     await expect(page).toHaveURL("/verify/lots/" + id);
   });
 }
+
+async function confirmBid(page: Page, id: string) {
+  const response = page.waitForResponse("**/auctions/" + id + "/bids");
+  await page.getByRole("button", { name: "Confirm bid" }).press("Enter");
+  const placed = await response;
+  expect(placed.status()).toBe(200);
+  return placed.json();
+}
+
+for (const width of [390, 1280]) {
+  test(`Escape restores keyboard bidding at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "watcher");
+    await page.goto("/lots/" + fixture("empty"));
+    const amount = page.locator("#bid");
+    await amount.fill("150.25");
+    await page.getByRole("button", { name: "Review bid" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Edit bid" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(amount).toHaveValue("150.25");
+    await expect(amount).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Increase maximum" })).toBeFocused();
+  });
+
+  test(`receipt survives interrupted acceptance and later raises at ${width}px`, async ({
+    page, browser, context, baseURL,
+  }) => {
+    const viewport = { width, height: 844 };
+    await page.setViewportSize(viewport);
+    const rival = await browser.newPage({ baseURL, viewport });
+    const second = await context.newPage();
+    await second.setViewportSize(viewport);
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    try {
+      execFileSync(".venv/bin/python", ["-m", "app.fixtures.login"], { cwd: "../api" });
+      await Promise.all([login(page, "login-reader"), login(rival, "watcher")]);
+      const id = fixture("porsche");
+      const path = "/lots/" + id;
+      await observeSockets(page);
+      const synced = page.waitForResponse("**/auctions/" + id + "/bid-terms");
+      await page.goto(path);
+      await synced;
+      await page.locator("#bid").fill("131000");
+      await page.getByRole("button", { name: "Review bid" }).press("Enter");
+      // Hold the socket's HTTP read, leaving only the confirmation response.
+      await page.route("**/auctions/" + id + "/bid-terms", async route => {
+        await hold;
+        await route.continue().catch(() => {});
+      });
+      const first = await confirmBid(page, id);
+      const card = await stateCard(page, "Bid accepted · Leading", width);
+      await expect(card.locator("code")).toHaveText(first.receipt_code);
+      await page.evaluate(() => window.sockets[0].close());
+      const stale = await stateCard(page, "Live connection interrupted", width);
+      await expect.soft(stale.locator("dd")).toHaveText(["$129,025.00", "48"], { timeout: 1000 });
+      release();
+      await expect(card.locator("code")).toHaveText(first.receipt_code);
+
+      await second.goto(path);
+      await second.locator("#bid").fill("134000");
+      await second.getByRole("button", { name: "Review increase" }).press("Enter");
+      const raise = await confirmBid(second, id);
+      expect(raise.extended).toBe(true);
+      expect(raise.bid_count).toBe(49);
+      const timer = second.locator("dt").filter({ hasText: "Time left" }).locator("+ dd time");
+      await expect.soft(timer).toHaveAttribute("datetime", raise.ends_at, { timeout: 1000 });
+      await expect.soft(second.getByRole("heading", { name: "Bid accepted · Time extended" }))
+        .toBeVisible({ timeout: 1000 });
+      await expect.soft(second.getByText("You’re still leading")).toBeVisible({ timeout: 1000 });
+
+      await rival.goto(path);
+      await rival.locator("#bid").fill("132000");
+      await rival.getByRole("button", { name: "Review increase" }).press("Enter");
+      const challenge = await confirmBid(rival, id);
+      const main = page.locator("main");
+      await expect(main).toContainText("$132,025.00");
+      const receipt = card.locator("dl").filter({ has: page.locator("code") });
+      await expect(receipt.locator("code")).toHaveText(first.receipt_code);
+      await expect(receipt).toContainText("$131,000.00");
+      await expect(receipt).toContainText("$129,025.00");
+      await expect(receipt.locator("dd")).toContainText(["48"]);
+      await expect(receipt).not.toContainText("$132,025.00");
+      const standing = main.getByRole("region", { name: "Current standing" });
+      await expect(standing).toContainText("Leading");
+      await expect(standing).toContainText("$134,000.00");
+      await expect(standing).toContainText("$132,025.00");
+      await expect(standing).toContainText("50");
+      await expect(standing.locator("time").first()).toHaveAttribute("datetime", challenge.ends_at);
+      await expect(card.locator("dt").filter({ hasText: "Time left" }).locator("+ dd time"))
+        .toHaveAttribute("datetime", challenge.ends_at);
+      await expect(timer).toHaveAttribute("datetime", challenge.ends_at);
+      await expect(timer).toHaveText(/^(1m \d+s|2m 0+s)/);
+      await expect(timer).not.toHaveText(await timer.innerText(), { timeout: 3000 });
+      await card.getByRole("button", { name: "View updated lot" }).press("Enter");
+      await expect(main.locator("code")).toHaveText(raise.receipt_code);
+      await expect(main).toContainText("Leading · Your maximum $134,000.00");
+    } finally {
+      release();
+      await rival.close();
+    }
+  });
+
+  test(`direct Unsold visit retains the published gallery and description at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const id = fixture("empty");
+    execFileSync(".venv/bin/python", ["-c", `
+import io, sys, psycopg
+from PIL import Image
+from app.listings.photos import Storage
+from app.settings import Settings
+settings = Settings.load()
+settings.require_local()
+lot = sys.argv[1]
+key = lot + ".webp"
+image = io.BytesIO()
+Image.new("RGB", (320, 240), "teal").save(image, "WEBP")
+Storage(settings).save(key, image.getvalue(), public=True)
+with psycopg.connect(settings.database_url) as db:
+    db.execute("""insert into listing_photos (id, listing_id, position, state, public_key)
+                  values (%s, %s, 0, 'ready', %s)""", (lot, lot, key))
+`, id], { cwd: "../api" });
+    fixture("unsold", id);
+    await page.goto("/lots/" + id);
+    const unsold = await stateCard(page, "Unsold lot", width);
+    await expect(unsold.locator("dt")).toHaveText(["Status", "Accepted bids"]);
+    await expect(unsold).not.toContainText(/price|\$/i);
+    await expect(unsold.getByRole("link", { name: "Check log" })).toBeVisible();
+    const photo = page.getByRole("region", { name: "Lot photos" }).locator("img");
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(320);
+    await expect(page.getByRole("heading", { name: "About this lot" })).toBeVisible();
+    await expect(page.getByText("Local live auction fixture", { exact: true })).toBeVisible();
+  });
+}
