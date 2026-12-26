@@ -61,7 +61,22 @@ export function MyBidsList({ member, apiHost }: { member: string; apiHost: strin
     };
   }, [member, attempt]);
 
-  const retry = () => setAttempt(value => value + 1);
+  return (
+    <>
+      <h1>{Array.isArray(state) && !state.length ? "My bids before a first bid" : "My bids"}</h1>
+      <Collection state={state} member={member} apiHost={apiHost} change={setState}
+        retry={() => setAttempt(value => value + 1)} />
+    </>
+  );
+}
+
+function Collection({ state, member, apiHost, change, retry }: {
+  state: State;
+  member: string;
+  apiHost: string;
+  change: (state: State) => void;
+  retry: () => void;
+}) {
   if (state === "loading") return <p role="status">Loading your bids…</p>;
   if (state === "signed-out") return (
     <section className="surface stack my-bids-message">
@@ -83,14 +98,19 @@ export function MyBidsList({ member, apiHost }: { member: string; apiHost: strin
     </section>
   );
   return (
-    <ul className="surface my-bids">
-      {state.map(bid => (
-        <li key={bid.auction_id}>
-          <Link className="action" href={"/lots/" + bid.auction_id}>{bid.title}</Link>
-          <Position bid={bid} apiHost={apiHost} member={member} change={setState} />
-        </li>
-      ))}
-    </ul>
+    <section className="surface stack my-bids">
+      <ul>
+        {state.map(bid => (
+          <li key={bid.auction_id}>
+            <Link className="action" href={"/lots/" + bid.auction_id}>{bid.title}</Link>
+            <Position bid={bid} apiHost={apiHost} member={member} change={change} />
+          </li>
+        ))}
+      </ul>
+      <div className="actions">
+        <Link className="action" href="/receipts" prefetch={false}>Your saved receipts</Link>
+      </div>
+    </section>
   );
 }
 

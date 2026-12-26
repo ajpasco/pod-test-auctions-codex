@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { notifySessionChange } from "../../lib/account-entry";
+import { notifySessionChange, sessionChannel } from "../../lib/account-entry";
 import { useActionState } from "../../lib/action-state";
 import {
   ApiError,
@@ -58,25 +58,28 @@ export function DeleteAccount({ csrf }: { csrf: string }) {
 
 // An expired session alone does not imply deletion. Confirm that the
 // pending member's public profile is gone before announcing completion.
-export function PendingDeletion({
-  member,
-  initial,
-}: {
-  member: string;
-  initial?: DeletionStatus;
-}) {
-  const [status, setStatus] = useState(initial);
+export function useDeletionMonitor(
+  member: string,
+  onStatus?: (latest: DeletionStatus) => void,
+) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     let timer: number;
+    let checking = false;
     async function check() {
+      if (checking) return;
+      checking = true;
+      clearTimeout(timer);
       try {
         if ((await getSession({ signal })).id !== member)
           return window.location.reload();
-        if (initial) {
+        if (onStatus) {
           const latest = await getDeletionStatus({ signal });
-          if (!signal.aborted) setStatus(latest);
+          // A tab can switch accounts while the private read is in flight.
+          if ((await getSession({ signal })).id !== member)
+            return window.location.reload();
+          if (!signal.aborted) onStatus(latest);
         }
       } catch (error) {
         if (signal.aborted) return;
@@ -95,23 +98,61 @@ export function PendingDeletion({
           return;
         }
       }
+      checking = false;
       if (!signal.aborted) timer = window.setTimeout(check, 2000);
     }
+    const channel = sessionChannel();
+    channel?.addEventListener("message", check);
     timer = window.setTimeout(check, 1500);
     return () => {
+      channel?.close();
       controller.abort();
       clearTimeout(timer);
     };
-  }, [member, initial]);
+  }, [member, onStatus]);
+}
+
+export function UnavailableBids({ listing = false }: { listing?: boolean }) {
+  return (
+    <div className="actions">
+      <button type="button" className="action" disabled>
+        Place bid
+      </button>
+      <button type="button" className="action" disabled>
+        Raise maximum
+      </button>
+      {listing && (
+        <button type="button" className="action" disabled>
+          Create listing
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function PendingDeletion({
+  member,
+  initial,
+}: {
+  member: string;
+  initial?: DeletionStatus;
+}) {
+  const [status, setStatus] = useState(initial);
+  useDeletionMonitor(member, initial ? setStatus : undefined);
   if (!status)
     return (
       <a className="action" href="/settings">
         Back to deletion status
       </a>
     );
+  const directCancel = (item: Obligation) =>
+    item.can_cancel && item.status === "live";
+  const hasListingsLink = status.obligations.some(
+    (item) => item.kind === "listing" && !directCancel(item),
+  );
   return (
     <section className="surface stack deletion">
-      <p role="status">
+      <p className="deletion-notice deletion-warning" role="status">
         {status.obligations.length
           ? "Deletion requested. Your account will be deleted automatically when these items clear."
           : "Your obligations have cleared. Completing deletion…"}
@@ -120,24 +161,32 @@ export function PendingDeletion({
         {status.obligations.map((item) => (
           <li key={item.id}>
             <div>
-              <strong>{item.title}</strong> · Lot {item.lot_number}
+              <strong>{item.title}</strong>
+              {status.obligations.some(
+                (other) => other.id !== item.id && other.title === item.title,
+              ) && <> · Lot {item.lot_number}</>}
               <p className="muted">{explain(item)}</p>
             </div>
             <div className="actions">
               {item.kind === "listing" ? (
                 <>
-                  {item.can_cancel && item.status === "live" && (
-                    <a className="action" href={"/seller-listings/" + item.id}>
+                  {directCancel(item) && (
+                    <a
+                      className="action"
+                      href={"/seller-listings?cancel=" + item.id}
+                    >
                       Cancel listing
                     </a>
                   )}
-                  <Link
-                    className="action"
-                    href="/seller-listings"
-                    prefetch={false}
-                  >
-                    View listings
-                  </Link>
+                  {(!hasListingsLink || !directCancel(item)) && (
+                    <Link
+                      className="action"
+                      href="/seller-listings"
+                      prefetch={false}
+                    >
+                      View listings
+                    </Link>
+                  )}
                 </>
               ) : item.kind === "bid" ? (
                 <a className="action" href={"/lots/" + item.id}>
@@ -156,6 +205,7 @@ export function PendingDeletion({
         New bids, increases to your maximum and new listings are unavailable
         while deletion is pending. Optional ratings can be skipped.
       </p>
+      <UnavailableBids listing />
     </section>
   );
 }
@@ -167,26 +217,18 @@ function explain(item: Obligation) {
       item.kind +
       " order · Clears when it’s Paid or becomes Unpaid after 48 hours."
     );
-  const pending = item.status === "pending_result";
-  const role =
-    item.kind === "bid"
-      ? "Auction you bid in"
-      : pending
-        ? "Your listing"
-        : "Your " + item.status + " listing";
-  const end = pending
-    ? "Bidding ended. Result pending. Clears when the result is recorded."
-    : "Clears when the auction closes or is cancelled.";
-  const sale =
-    item.kind === "bid"
-      ? "If you win, the order must reach Paid or Unpaid."
-      : "If sold, the order must reach Paid or Unpaid.";
+  if (item.status === "pending_result")
+    return (
+      (item.kind === "bid" ? "Auction you bid in" : "Your listing") +
+      " · Bidding ended. Result pending. Clears when the result is recorded. Any order must reach Paid or Unpaid."
+    );
+  if (item.kind === "bid")
+    return "Auction you bid in · Clears when the auction ends or is cancelled. If you win, the order must reach Paid or Unpaid.";
+  if (item.status === "live" && item.can_cancel)
+    return "Your live listing · Ends when the auction closes or you cancel before the first bid.";
   return (
-    role +
-    " · " +
-    end +
-    (item.can_cancel ? " You can cancel before the first bid." : "") +
-    " " +
-    sale
+    "Your " +
+    item.status +
+    " listing · Ends when the auction closes or is cancelled."
   );
 }

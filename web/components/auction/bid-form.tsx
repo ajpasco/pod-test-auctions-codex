@@ -8,6 +8,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { UnavailableBids } from "../account/delete-account";
+import { BidPanel, BidNotice } from "./bid-panel";
 import {
   downloadLog,
   type PublicEvidence,
@@ -53,7 +56,9 @@ export function BidForm({
   sessionChanged,
 }: {
   lot: LotDetail;
-  remember: (snapshot: Pick<Terms, "bid_count" | "current_price_cents">) => void;
+  remember: (
+    snapshot: Pick<Terms, "bid_count" | "current_price_cents">,
+  ) => void;
   initial: BidTerms;
   draft: BidDraft | undefined;
   setDraft: React.Dispatch<React.SetStateAction<BidDraft | undefined>>;
@@ -174,7 +179,12 @@ export function BidForm({
       setBusy(false);
     }
   }
-  if (accepted && !initial.deletion_pending) {
+  if (initial.deletion_pending) {
+    return renderStep(
+      <Tracking lot={lot} terms={initial} extended={extended} />,
+    );
+  }
+  if (accepted) {
     return renderStep(
       <BidAccepted
         title={lot.title}
@@ -204,13 +214,7 @@ export function BidForm({
       </BidAccepted>,
     );
   }
-  if (
-    body &&
-    !stale &&
-    lot.can_bid &&
-    !initial.unavailable &&
-    !initial.deletion_pending
-  ) {
+  if (body && !stale && lot.can_bid && !initial.unavailable) {
     return renderStep(
       <BidReview
         body={body.submission}
@@ -257,11 +261,7 @@ export function BidForm({
         </p>
       )}
       {previous && !accepted && <BidOutcome bid={previous} />}
-      {initial.deletion_pending && (
-        <Tracking id={lot.id} count={terms.bid_count} />
-      )}
-      {initial.deletion_pending ? null : (error || terms.unavailable) ===
-        "This auction has ended." ? (
+      {(error || terms.unavailable) === "This auction has ended." ? (
         <Link className="action primary" href={"/verify/lots/" + lot.id}>
           View public result
         </Link>
@@ -320,7 +320,18 @@ export function BidForm({
   );
 }
 
-function Tracking({ id, count }: { id: string; count: number }) {
+function Tracking({
+  lot,
+  terms,
+  extended,
+}: {
+  lot: LotDetail;
+  terms: BidTerms;
+  extended: boolean;
+}) {
+  const { id, title, lot_number } = lot;
+  const { bid_count: count, previous } = terms;
+  const fromListings = useSearchParams().get("back") === "/seller-listings";
   const [log, setLog] = useState<PublicEvidence>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -340,9 +351,37 @@ function Tracking({ id, count }: { id: string; count: number }) {
     return () => controller.abort();
   }, [id, count, retry]);
   return (
-    <>
-      <details>
-        <summary className="action">Public bid history</summary>
+    <BidPanel heading={title.split(" ")[0] + " · Tracking during deletion"}>
+      <h1>{title}</h1>
+      <BidNotice tone="warning">
+        {previous ? "Deletion is pending." : "Deletion pending."} You can follow
+        this auction and complete any order if you win.
+      </BidNotice>
+      <dl>
+        <dt>Lot</dt>
+        <dd>{lot_number}</dd>
+        <dt>Current price</dt>
+        <dd>{formatUsd(terms.current_price_cents)}</dd>
+        <dt>Accepted bids</dt>
+        <dd>{formatCount(count)}</dd>
+        <dt>Time left</dt>
+        <dd>
+          <Timing lot={{ ...lot, ...terms }} />
+        </dd>
+        {previous && (
+          <>
+            <dt>Your position</dt>
+            <dd role="status">{previous.position}</dd>
+            <dt>Your maximum</dt>
+            <dd>{formatUsd(previous.maximum_cents)}</dd>
+          </>
+        )}
+      </dl>
+      {extended && <BidNotice>Bidding extended</BidNotice>}
+      <details className="tracking-history">
+        <summary>
+          Public bid history · {formatCount(count)} accepted bids
+        </summary>
         {failed ? (
           <p role="alert">
             {ACTION_FAILURE}{" "}
@@ -360,12 +399,13 @@ function Tracking({ id, count }: { id: string; count: number }) {
               .map((entry) => (
                 <li key={String(entry.sequence)}>
                   Bid {formatCount(Number(entry.bid_sequence))} · Bidder{" "}
-                  {formatCount(Number(entry.bidder_number))} · Sealed
+                  {formatCount(Number(entry.bidder_number))} <span>Sealed</span>
                 </li>
               ))}
           </ul>
         )}
       </details>
+      <UnavailableBids />
       <div className="actions">
         {log && !failed && (
           <a
@@ -379,10 +419,21 @@ function Tracking({ id, count }: { id: string; count: number }) {
             Save live log
           </a>
         )}
-        <a className="action" href="/settings">
-          Back to deletion status
+        <a
+          className="action"
+          href={fromListings ? "/seller-listings" : "/settings"}
+        >
+          {fromListings ? "Back to listings" : "Back to deletion status"}
         </a>
       </div>
-    </>
+      {previous && (
+        <Link
+          className="action"
+          href={"/verify/receipt?code=" + previous.receipt_code}
+        >
+          Check receipt
+        </Link>
+      )}
+    </BidPanel>
   );
 }

@@ -159,3 +159,25 @@
     grid-row: 3;
   }
 }
+
+.tracking-history {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0 16px 8px;
+}
+.tracking-history ul { margin: 0; padding: 0; }
+.tracking-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Keep the local watch and return actions above the photo. Put the
+   site-wide links after the lot so a full title can wrap on phones. */
+body:has(.tracking-history) > nav { order: 0; }
+@media (max-width: 700px) {
+  body:has(.detail .bid-entry) > nav { order: 0; }
+}

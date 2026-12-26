@@ -6,15 +6,17 @@ import { ApiError, getOrder, openCheckout, type OrderView } from "../../lib/api"
 import { formatUsd } from "../../lib/format";
 import { sessionDenied, watchBidSession } from "../../lib/live";
 import { RatingConfirmation, RatingForm } from "./rating-form";
+import { PendingDeletion } from "../account/delete-account";
 import { OrderStatus } from "./order-status";
 import { LocalTime } from "../catalog/gallery";
 
 const failure = "That didn’t go through. Try again.";
 
-export function OrderSummary({ initial, csrf, returned }: {
+export function OrderSummary({ initial, csrf, returned, deletionMember }: {
   initial: OrderView;
   csrf: string;
   returned?: string;
+  deletionMember?: string;
 }) {
   const [order, setOrder] = useState(initial);
   const [ratingOpen, setRatingOpen] = useState(false);
@@ -74,9 +76,32 @@ export function OrderSummary({ initial, csrf, returned }: {
     }
   }
 
+  const back = deletionMember && <PendingDeletion member={deletionMember} />;
+  if (deletionMember && !buyer && due) return (
+    <>
+      <h1>Deletion pending · Seller order</h1>
+      <section className="surface stack">
+        <h2>{order.title}</h2>
+        <p className="deletion-notice" role="status">
+          {checking ? "Checking order…" : pending ? "Payment confirmation pending" : "Payment due"}
+        </p>
+        <dl>
+          <dt>Closing price</dt><dd>{formatUsd(order.final_price_cents)}</dd>
+          <dt>Payment due</dt><dd><LocalTime instant={order.due_at} /></dd>
+        </dl>
+        <p>This order clears when it is Paid or the payment window ends.</p>
+        {error && <p className="error" role="alert">{failure}</p>}
+        {back}
+      </section>
+    </>
+  );
+
   if (ratingOpen && order.rating) return (
-    <RatingForm orderId={order.id} target={order.rating} party={party} csrf={csrf}
-      onBack={() => setRatingOpen(false)} />
+    <>
+      <RatingForm orderId={order.id} target={order.rating} party={party} csrf={csrf}
+        onBack={() => setRatingOpen(false)} />
+      {back}
+    </>
   );
 
   return (
@@ -112,6 +137,7 @@ export function OrderSummary({ initial, csrf, returned }: {
           {!buyer && <Link className="action" href="/seller-listings">View your listings</Link>}
         </div>
       </section>
+      {back}
     </>
   );
 }

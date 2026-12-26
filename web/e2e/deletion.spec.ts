@@ -81,13 +81,17 @@ test("pending seller cancels only the scheduled chair, tracks Leica and pays", a
   await expect(
     main
       .getByRole("button", { name: /Review|Raise|Place bid/i })
-      .filter({ visible: true }),
+      .and(main.locator(":not(:disabled)")),
   ).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /Review/i })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Place bid" })).toBeDisabled();
+  await expect(main.getByRole("button", { name: "Raise maximum" })).toBeDisabled();
+  await expect(main.getByRole("link", { name: "Back to listings" })).toHaveAttribute("href", "/seller-listings");
   const csrf = (await (await page.request.get("/api/session/csrf")).json())
     .csrf_token;
   const headers = { Origin: webSettings().appHost, "X-CSRF-Token": csrf };
   for (const id of [
-    page.url().split("/").pop(),
+    new URL(page.url()).pathname.split("/").pop(),
     "00000010-0000-0000-0000-0000000004c4",
   ]) {
     const bid = await page.request.post("/api/auctions/" + id + "/bids", {
@@ -140,3 +144,94 @@ test("last cancellation signs out automatically without a second request", async
   await expect(main).toContainText("signed out", { timeout: 10000 });
   expect((await page.request.get("/api/session")).status()).toBe(401);
 });
+
+for (const width of [1280, 390]) {
+  test("pending restrictions, listing confirmation and seller order at " + width, async ({ page }) => {
+    seed();
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("delete-pending@lotline.test");
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL("**/browse");
+    await page.goto("/settings");
+    const main = page.locator("main");
+    if (await main.getByText("Account and email settings").count()) {
+      await page.getByRole("button", { name: "Delete account" }).click();
+      await page.getByRole("button", { name: "Request deletion" }).click();
+    }
+    await expect(main).toContainText("New bids, increases to your maximum and new listings are unavailable");
+    for (const name of ["Place bid", "Raise maximum", "Create listing"]) {
+      const button = main.getByRole("button", { name });
+      await expect(button).toBeVisible();
+      await expect(button).toBeDisabled();
+    }
+    const panel = main.locator(".surface");
+    await expect(panel).toHaveCSS("width", width === 390 ? "358px" : "472px");
+    await main.getByRole("link", { name: "Cancel listing" }).press("Enter");
+    await expect(main.locator("h1")).toHaveText("Cancel a listing with no bids");
+    await expect(main.getByRole("button", { name: "Keep listing" })).toBeFocused();
+    await expect(main.locator("form strong")).toHaveText("Nikon F3 HP with 50mm Lens");
+    await page.keyboard.press("Escape");
+    await expect(main.locator("h1")).toHaveText("Seller listings · Deletion pending");
+    await expect(main.getByRole("button", { name: "Create listing" })).toBeDisabled();
+    await main.getByRole("link", { name: "Back to deletion status" }).press("Enter");
+    await main.locator("li").filter({ hasText: "Pioneer" }).getByText("View order").press("Enter");
+    await expect(main.locator("h1")).toHaveText("Deletion pending · Seller order");
+    await expect(panel).toHaveCSS("width", width === 390 ? "358px" : "472px");
+    await expect(panel.getByRole("status")).toHaveText("Payment due");
+    await expect(panel.locator("dl")).toContainText(/Closing price.*\$775.00.*Payment due.*[AP]M/);
+    await expect(panel).toContainText("This order clears when it is Paid or the payment window ends.");
+    await expect(panel.getByText("Continue to test checkout")).toHaveCount(0);
+    await panel.getByText("Back to deletion status").press("Enter");
+    await expect(page).toHaveURL(/\/settings$/);
+  });
+
+  test("cancellation opened before deletion follows the last obligation at " + width, async ({ page, context }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width, height: 844 });
+    const email = execFileSync(".venv/bin/python", ["-m", "app.fixtures.password_reset"], {
+      cwd: "../api", encoding: "utf8",
+    }).trim();
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL("**/browse");
+    await page.goto("/sell");
+    const title = "Brass desk lamp " + width;
+    await page.locator('[name="title"]').fill(title);
+    await page.locator('[name="description"]').fill("Reading light");
+    await page.locator('[name="category"]').selectOption("Design");
+    await page.locator('[name="price"]').fill("85.00");
+    const photo = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+    await page.locator('[name="photos"]').setInputFiles({
+      name: "lamp.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64"),
+    });
+    await page.getByRole("button", { name: "Preview listing" }).click();
+    await page.getByRole("button", { name: /Publish/ }).click({ timeout: 12000 });
+    await page.getByRole("link", { name: "Manage listing" }).click({ timeout: 12000 });
+    await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Keep listing" })).toBeFocused();
+
+    const other = await context.newPage();
+    await other.setViewportSize({ width, height: 844 });
+    await other.goto("/settings");
+    await other.getByRole("button", { name: "Delete account" }).click();
+    await other.getByRole("button", { name: "Request deletion" }).click();
+    await expect(other.getByText("Deletion requested", { exact: false })).toBeVisible();
+    await expect(page.locator("form strong")).toHaveText(title);
+    const cancel = page.getByRole("button", { name: "Cancel listing", exact: true });
+    await expect(cancel).toBeEnabled();
+    await other.getByRole("link", { name: "View listings" }).click();
+    await other.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(other.locator("form strong")).toHaveText(title);
+    await other.getByRole("button", { name: "Cancel listing", exact: true }).click();
+    await expect(other.locator("main")).toContainText("signed out", { timeout: 10000 });
+    await expect(page.locator("main h1")).toHaveText("Account deleted", { timeout: 10000 });
+    await expect(page.getByRole("link", { name: "Browse signed out" })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(title);
+    await expect(cancel).toHaveCount(0);
+    expect((await page.request.get("/api/session")).status()).toBe(401);
+  });
+}

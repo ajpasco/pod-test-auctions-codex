@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -15,15 +16,33 @@ import {
   cancelSellerListing,
   editSellerListing,
   getSessionCsrf,
+  type DeletionStatus,
   type ManagedLot,
 } from "../../lib/api";
 import { formatUsd, formatCount, localDateInput } from "../../lib/format";
+import { useDeletionMonitor } from "../account/delete-account";
 import { LocalTime } from "../catalog/gallery";
 import styles from "./form.module.css";
 
 type Action = "edit" | "cancel";
 
+// Deletion can start in another tab after the confirmation was opened.
+// Refresh the server permissions without discarding the selected lot.
+function WatchCancellation({ member }: { member: string }) {
+  const router = useRouter();
+  const update = useCallback(
+    (status: DeletionStatus) => {
+      if (status.state === "pending") router.refresh();
+    },
+    [router],
+  );
+  useDeletionMonitor(member, update);
+  return null;
+}
+
 export function SellerListings({
+  member,
+  initialCancel,
   lots,
   base,
   single,
@@ -31,6 +50,8 @@ export function SellerListings({
   lastBlocker,
   children,
 }: {
+  member: string;
+  initialCancel?: string;
   lots: ManagedLot[];
   base: string;
   single: boolean;
@@ -39,17 +60,16 @@ export function SellerListings({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [selection, setSelection] = useState<{ id: string; mode: Action }>();
+  const [selection, setSelection] = useState<
+    { id: string; mode: Action } | undefined
+  >(initialCancel ? { id: initialCancel, mode: "cancel" } : undefined);
   const [result, setResult] = useState<{ id: string; message: string }>();
   const returnTo = useRef("");
-  const selected = lots.find((lot) => lot.id === selection?.id);
-  // Keep the pending-deletion watcher mounted while the list actions are hidden.
-  const actions = (
-    <div className={`${styles.wide} ${styles.manage}`} hidden={!!selected}>
-      {children}
-    </div>
+  const selected = lots.find(
+    (lot) =>
+      lot.id === selection?.id &&
+      (selection.mode === "cancel" ? lot.can_manage : lot.can_edit),
   );
-
   useEffect(() => {
     if (!selection && returnTo.current) {
       document.getElementById(returnTo.current)?.focus();
@@ -69,6 +89,8 @@ export function SellerListings({
           base={base}
           mode={mode}
           close={(message) => {
+            if (initialCancel)
+              window.history.replaceState(null, "", "/seller-listings");
             returnTo.current = (message ? "status" : mode) + "-" + id;
             setSelection(undefined);
             if (message) {
@@ -77,19 +99,27 @@ export function SellerListings({
             }
           }}
         />
-        {actions}
+        {!pendingDeletion && mode === "cancel" && (
+          <WatchCancellation member={member} />
+        )}
+        {pendingDeletion && <div hidden>{children}</div>}
       </main>
     );
   }
 
   return (
     <main className={styles.sell}>
-      <h1>{single ? "Manage listing" : "Seller listings"}</h1>
-      <div className={`surface ${styles.wide} ${styles.list}`}>
+      <h1>
+        {single ? "Manage listing" : "Seller listings"}
+        {pendingDeletion && " · Deletion pending"}
+      </h1>
+      <div
+        className={`surface ${styles.wide} ${pendingDeletion ? "pending-listings" : styles.list}`}
+      >
         {pendingDeletion && (
-          <p>
-            Deletion pending. You can track existing listings and cancel those
-            with no accepted bids.
+          <p className="listing-warning">
+            You can track existing listings and cancel those with no accepted
+            bids.
           </p>
         )}
         {!lots.length && <p>You have no published listings.</p>}
@@ -103,18 +133,33 @@ export function SellerListings({
           }
           return (
             <article key={id} aria-labelledby={"title-" + id}>
-              <div className={styles.row}>
-                <span id={"title-" + id}>{title}</span>
-                <span className={live ? styles.live : undefined}>
-                  {live
-                    ? "Live · no bids"
-                    : status.charAt(0).toUpperCase() + status.slice(1)}
-                </span>
+              <div className={pendingDeletion ? "" : styles.row}>
+                {pendingDeletion ? (
+                  <>
+                    <strong id={"title-" + id}>{title}</strong>
+                    <p id={"lot-" + id}>
+                      {status.charAt(0).toUpperCase() + status.slice(1)}
+                      {lot.can_manage && " · No accepted bids"} · Lot{" "}
+                      {lot.lot_number}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <span id={"title-" + id}>{title}</span>
+                    <span className={live ? styles.live : undefined}>
+                      {live
+                        ? "Live · no bids"
+                        : status.charAt(0).toUpperCase() + status.slice(1)}
+                    </span>
+                  </>
+                )}
               </div>
-              <div className={styles.controls}>
-                <p className="muted" id={"lot-" + id}>
-                  Lot {lot.lot_number} · {title}
-                </p>
+              <div className={pendingDeletion ? "stack" : styles.controls}>
+                {!pendingDeletion && (
+                  <p className="muted" id={"lot-" + id}>
+                    Lot {lot.lot_number} · {title}
+                  </p>
+                )}
                 {single && (
                   <p>
                     {lot.category} · {formatUsd(lot.current_price_cents)} ·{" "}
@@ -174,8 +219,11 @@ export function SellerListings({
             </article>
           );
         })}
+        {pendingDeletion && children}
       </div>
-      {actions}
+      {!pendingDeletion && (
+        <div className={`${styles.wide} ${styles.manage}`}>{children}</div>
+      )}
     </main>
   );
 }

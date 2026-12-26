@@ -1,8 +1,8 @@
-import { PendingDeletion } from "../../../../components/account/delete-account";
 import Link from "next/link";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import { OrderSummary } from "../../../../components/orders/order-summary";
 import { ApiError, getDeletionStatus, getOrder, getSessionCsrf } from "../../../../lib/api";
+import "../../settings/deletion.css";
 
 export default async function OrderPage({
   params, searchParams,
@@ -36,16 +36,17 @@ export default async function OrderPage({
       </main>
     );
   }
-  const deletion=await getDeletionStatus(options).catch(()=>null);
+  const deletion = await getDeletionStatus(options).catch(() => null);
+  const pending = deletion?.state === "pending";
   return (
-    <main className="stack">
+    <main className={pending && !order.buyer ? "stack deletion-page" : "stack"}>
       <OrderSummary
         key={order.id + csrf.csrf_token}
         initial={order}
         csrf={csrf.csrf_token}
         returned={checkout}
+        deletionMember={pending ? viewer.member.id : undefined}
       />
-      {deletion?.state==="pending" && <PendingDeletion member={viewer.member.id}/>}
     </main>
   );
 }

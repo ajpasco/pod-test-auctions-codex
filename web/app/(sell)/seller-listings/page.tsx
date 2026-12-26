@@ -10,13 +10,14 @@ import {
   getDeletionStatus,
   listSellerListings,
 } from "../../../lib/api";
+import "./pending.css";
 
 export default async function Listings({
   searchParams,
 }: {
-  searchParams: Promise<{ lot?: string }>;
+  searchParams: Promise<{ lot?: string; cancel?: string }>;
 }) {
-  const { lot } = await searchParams;
+  const { lot, cancel } = await searchParams;
   const { viewer, options, publicImageUrl } = await catalogContext();
   if (viewer.state !== "member") redirect("/sign-in");
   let lots, deletion;
@@ -40,6 +41,9 @@ export default async function Listings({
   const pending = deletion.state === "pending";
   return (
     <SellerListings
+      key={viewer.member.id}
+      member={viewer.member.id}
+      initialCancel={pending ? cancel : undefined}
       lots={lots}
       base={publicImageUrl}
       single={!!lot}
@@ -64,7 +68,7 @@ export default async function Listings({
             {deletion.obligations
               .filter((item) => item.kind === "bid")
               .map((item) => (
-                <a className="action" key={item.id} href={"/lots/" + item.id}>
+                <a className="action" key={item.id} href={"/lots/" + item.id + "?back=%2Fseller-listings"}>
                   With accepted bids · Track {item.title}
                 </a>
               ))}
