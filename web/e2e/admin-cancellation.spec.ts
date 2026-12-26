@@ -101,5 +101,26 @@ for (const width of [390, 1280]) {
     await expect(main.getByLabel(/Removal reason/)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(main.getByLabel(/Search listings/)).toHaveValue(String(lot.lot_number));
+    const search = main.getByLabel(/Search listings/);
+    const remove = main.getByRole("button", { name: "Remove listing" });
+    async function expectSearchReturn() {
+      await expect(search).toBeEditable();
+      await expect(search).toHaveValue(String(lot.lot_number));
+      await expect(search).toBeFocused();
+      await expect(search).toBeInViewport();
+      await expect(search).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: "Search", exact: true })).toBeFocused();
+    }
+    await expectSearchReturn();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByLabel(/Removal reason/)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("button", { name: "Keep listing" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectSearchReturn();
   });
 }
