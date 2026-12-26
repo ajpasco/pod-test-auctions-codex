@@ -100,9 +100,17 @@ export function followLot(
   let updates: ReturnType<typeof followUpdates> | undefined;
 
   function update(lot: LotDetail, terms: BidTerms | null) {
-    // A terms update or reconnect can reuse a sample. Keep its original
-    // monotonic origin for both the cutoff read and every screen.
-    const clock = lot.as_of === view.lot.as_of ? view.clock : lotClock(lot.as_of);
+    // Even a newer sample can lag the projection while private terms load.
+    // Keep the elapsed time for both display and cutoff reads. An earlier
+    // snapshot can replace the initial page estimate only if it also
+    // brings the projected cutoff forward.
+    const sample = Date.parse(lot.as_of);
+    const projected = view.clock();
+    const earlierCutoff =
+      view.lot === initial.lot &&
+      sample < Date.parse(initial.lot.as_of) &&
+      Date.parse(lot.ends_at) - sample < Date.parse(initial.lot.ends_at) - projected;
+    const clock = sample > projected || earlierCutoff ? lotClock(lot.as_of) : view.clock;
     const pending = resultPending(lot);
     const extended =
       view.extended ||
