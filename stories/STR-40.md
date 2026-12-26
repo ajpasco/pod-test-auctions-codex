@@ -31,3 +31,13 @@ Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379
 Use the approved screen state and preserve the PRD if they differ. Bring a conflict to Allan before changing that bug. If the comparable mockup state for a selected low bug is missing, document the missing reference and leave that bug open.
 
 Write regression coverage for each bug’s applicable Evidence and Acceptance before the app changes. In independent QA, cite the app and mockup captures for the same state per bug at 1280 and 390 CSS pixels where applicable. Check interactive keyboard behavior directly where a still image cannot establish it. For each bug, verify every applicable item in its Evidence and Acceptance as well as the example in the matrix. Apply the PRD if it conflicts with the mockup. Close the bug after this story merges only when that complete scope has been fixed and checked.
+
+## First QA corrections
+
+The independent `.pod/reports/STR-40-qa-20261226T140309Z.md` `changes` verdict confirmed the following order presentation issues. Use isolated fictional payment fixtures and preserve amount, window, access, provider reconciliation, pending detection and delayed-payment semantics.
+
+- For BUG-239, keep the authorized Return to order action in the pending card when a submitted order poll cannot reach its provider. The action works at 1280 and 390 CSS pixels.
+- For BUG-239, match the approved compact Checkout cancelled card with its Return to order action. Preserve the original authorized retry on the reachable canonical order page during the payment window.
+- For BUG-243, preserve the existing local deadline and settlement data while matching the approved normal Paid card hierarchy for buyer and seller. Keep the distinct provider confirmation and notification arrival times in the corrected late-paid view as the PRD requires. There is no separate corrected buyer drawing. Use the nearest approved corrected layout while preserving buyer-only data.
+
+Write the corresponding regression coverage first and preserve locked assertions. Repeat paired QA at both widths and demonstrate keyboard return, active retry, private link scope and late correction using local offline fixtures.
