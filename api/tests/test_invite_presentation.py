@@ -62,6 +62,11 @@ async def deliver_examples(*, include_reminder=False):
         for kind, (identifier, expected) in messages.items():
             await deliver_notification(database, settings, provider, identifier)
             # The running browser-suite worker can win the claim.
+            for _ in range(100):
+                if await provider.find(identifier):
+                    break
+                await asyncio.sleep(0.05)
+            assert await provider.find(identifier) == str(identifier)
             async with database.connect() as conn:
                 mail = (
                     await conn.execute(
