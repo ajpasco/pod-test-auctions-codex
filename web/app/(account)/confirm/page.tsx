@@ -50,9 +50,9 @@ export default async function ConfirmPage({ searchParams }: {
     redirect(viewer.state === "member" ? "/browse" : "/sign-in?continue=confirm");
   }
   return (
-    <main className={styles.page}>
+    <main className={styles.entryPage}>
+      <h1>Unavailable confirmation</h1>
       <div className={styles.panel}>
-        <h1>Unavailable confirmation</h1>
         <div className="surface stack">
           <p className={`${styles.notice} error`} role="alert">
             {unavailable ? "That didn’t go through. Try again."
