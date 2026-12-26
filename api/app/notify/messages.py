@@ -192,7 +192,7 @@ async def close_message(
         return (
             f"You didn’t win {lot.title}",
             f"The {lot.title} sold for {dollars(lot.current_price_cents)}.",
-            "View result",
+            "Verify result",
         )
     return (
         f"Your {lot.title} auction ended",

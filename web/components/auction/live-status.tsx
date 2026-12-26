@@ -1,19 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { BidForm, type BidDraft } from "./bid-form";
-import { Result } from "./result";
+import { BidNotice, BidPanel } from "./bid-panel";
+import { Result, Unsold } from "./result";
 import { WatchToggle } from "../watch-toggle";
 import { Timing, LocalTime } from "../catalog/gallery";
 import type { LotDetail, BidTerms } from "../../lib/api";
-import { followLot, resultPending, watchBidSession, type LiveView } from "../../lib/live";
+import {
+  followLot,
+  resultPending,
+  watchBidSession,
+  type LiveView,
+} from "../../lib/live";
 import { formatCount, formatUsd } from "../../lib/format";
 
 export function LiveStatus({
   initial,
   terms: initialTerms,
   bidder,
+  samplePorsche,
   apiHost,
   gate,
   reason,
@@ -23,6 +36,7 @@ export function LiveStatus({
   initial: LotDetail;
   terms: BidTerms | null;
   bidder: boolean;
+  samplePorsche: boolean;
   apiHost: string;
   gate: string | null;
   reason: string;
@@ -50,7 +64,8 @@ export function LiveStatus({
     window.location.reload();
   }, []);
   useEffect(() => {
-    if (!changed) return followLot(apiHost, start, bidder, setView, sessionChanged);
+    if (!changed)
+      return followLot(apiHost, start, bidder, setView, sessionChanged);
   }, [apiHost, start, bidder, changed, sessionChanged]);
   const csrf = view.terms?.csrf_token;
   useEffect(() => {
@@ -58,141 +73,220 @@ export function LiveStatus({
       return watchBidSession(csrf, sessionChanged);
     }
   }, [csrf, gate, changed, sessionChanged]);
-  if (changed) return <main role="status">Your session changed. Reloading this lot…</main>;
+  if (changed)
+    return <main role="status">Your session changed. Reloading this lot…</main>;
   const { lot, terms, reconnecting, pending, extended } = view;
   const live = lot.status === "live";
   const scheduled = lot.status === "scheduled";
   const cancelled = lot.status === "cancelled";
   const bidding = live && !pending && !late;
   const result = "/verify/lots/" + lot.id;
-  return (
-    <main className="catalog detail stack">
-      <header className="actions">
-        <WatchToggle lot={initial} />
-        {bidding && !reconnecting && terms && !terms.unavailable && (
-          <Link href="#bid" className="action">
-            Bid
-          </Link>
-        )}
-        {typeof back === "string" && back.startsWith("/browse?") && (
-          <Link className="action" href={back}>
-            Back to results
-          </Link>
-        )}
-        <Link className="action" href="/browse">
-          Back to Browse
+  const navigation = (
+    <header className="actions">
+      <WatchToggle lot={initial} />
+      {bidding && !reconnecting && terms && !terms.unavailable && (
+        <Link href="#bid" className="action">
+          Bid
         </Link>
-      </header>
-      {children}
-      <section className="surface stack">
-        <span className="state">
-          {pending || (late && live) ? "Bidding ended" : lot.status} · Lot {lot.lot_number} ·{" "}
-          {lot.category}
-        </span>
-        <h1>{lot.title}</h1>
-        <div role="status" className="live-notice">
-          {reconnecting
-            ? pending
-              ? "Reconnecting · Bidding ended. Result pending."
-              : "Reconnecting"
-            : pending
-              ? "Bidding ended. Result pending."
-              : bidding && extended
-                ? "Bidding extended"
-                : null}
-        </div>
-        {late && <p className="error" role="alert">This auction has ended.</p>}
-        {pending || late ? (
-          <>
-            <p>Final deadline <LocalTime instant={lot.ends_at} /></p>
+      )}
+      {typeof back === "string" && back.startsWith("/browse?") && (
+        <Link className="action" href={back}>
+          Back to results
+        </Link>
+      )}
+      <Link className="action" href="/browse">
+        Back to Browse
+      </Link>
+    </header>
+  );
+  if (pending || late) {
+    return (
+      <main className="catalog">
+        <BidPanel
+          heading={
+            late && !pending ? "Late confirmation refused" : "Deadline reached"
+          }
+          footer={
+            <>
+              <h1>{lot.title}</h1>
+              {pending && (
+                <Link className="action" href={result}>
+                  View public result
+                </Link>
+              )}
+              {navigation}
+            </>
+          }
+        >
+          {late && <BidNotice tone="error">This auction has ended.</BidNotice>}
+          {pending && <BidNotice>Bidding ended. Result pending.</BidNotice>}
+          {reconnecting && <BidNotice tone="warning">Reconnecting</BidNotice>}
+          {pending ? (
+            <>
+              <dl>
+                <dt>Final deadline</dt>
+                <dd>
+                  <LocalTime instant={lot.ends_at} />
+                </dd>
+              </dl>
+              <button className="action" disabled>
+                Confirm bid
+              </button>
+            </>
+          ) : (
             <Link className="action primary" href={result}>
               View public result
             </Link>
-          </>
-        ) : !live && !scheduled && !cancelled ? (
-          <Result lot={lot} terms={terms} />
-        ) : bidding && terms ? (
+          )}
+        </BidPanel>
+      </main>
+    );
+  }
+  if (lot.status === "unsold") {
+    return (
+      <main className="catalog">
+        <Unsold lot={lot} footer={navigation} />
+      </main>
+    );
+  }
+
+  function renderDetail(content: ReactNode) {
+    return (
+      <div className="detail stack">
+        {navigation}
+        {children}
+        <section className="surface stack">
+          <span className="state">
+            {lot.status} · Lot {lot.lot_number} · {lot.category}
+          </span>
+          <h1>{lot.title}</h1>
+          {bidding && extended && (
+            <BidNotice
+              tone={
+                terms?.previous
+                  ? terms.previous.position === "Leading"
+                    ? "success"
+                    : "warning"
+                  : undefined
+              }
+            >
+              Bidding extended
+            </BidNotice>
+          )}
+          {content}
+        </section>
+        <section className="stack">
+          <h2>About this lot</h2>
+          <p style={{ whiteSpace: "pre-wrap" }}>{lot.description}</p>
+          {lot.duration_seconds && (
+            <p>
+              Duration · {lot.duration_seconds / 86400}{" "}
+              {lot.duration_seconds === 86400 ? "day" : "days"}
+            </p>
+          )}
+          {lot.is_owner && lot.bid_count > 0 && bidding && (
+            <p>This auction has bids and can only be cancelled by an admin.</p>
+          )}
+          {lot.is_owner && (
+            <Link className="action" href={"/seller-listings/" + lot.id}>
+              Manage listing
+            </Link>
+          )}
+          {lot.condition && <p>Condition · {lot.condition}</p>}
+          {lot.location && <p>Location · {lot.location}</p>}
+          <p>
+            Starting price {formatUsd(lot.start_price_cents)} · Starts{" "}
+            <LocalTime instant={lot.starts_at} />
+          </p>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <main className="catalog">
+      {reconnecting && (
+        <BidPanel
+          heading="Live connection interrupted"
+          footer={<h1>{lot.title}</h1>}
+        >
+          <BidNotice tone="warning">Reconnecting</BidNotice>
+          <dl>
+            <dt>Last known price</dt>
+            <dd>{formatUsd(lot.current_price_cents)}</dd>
+            <dt>Last known bid count</dt>
+            <dd>{formatCount(lot.bid_count)}</dd>
+          </dl>
+          <button className="action" disabled>
+            Confirm bid
+          </button>
+        </BidPanel>
+      )}
+      {/* Keep the draft and any in-flight confirmation mounted during recovery. */}
+      <div hidden={reconnecting} inert={reconnecting}>
+        {bidding && terms ? (
           <BidForm
             key={terms.csrf_token}
             lot={lot}
             initial={terms}
             draft={draft}
             setDraft={setDraft}
-            reconnecting={reconnecting}
+            renderDetail={renderDetail}
+            extended={extended}
+            samplePorsche={samplePorsche}
             onLate={() => setLate(true)}
             sessionChanged={sessionChanged}
           />
+        ) : !live && !scheduled && !cancelled ? (
+          renderDetail(<Result lot={lot} terms={terms} />)
         ) : (
-          <>
-            <div>
-              {reconnecting
-                ? "Last known price"
-                : scheduled || cancelled
-                  ? "Starting price"
-                  : "Current price"}
-              <br />
-              <strong className="price">
-                {formatUsd(
-                  scheduled || cancelled
-                    ? lot.start_price_cents
-                    : lot.current_price_cents,
-                )}
-              </strong>
-            </div>
-            {!cancelled && <Timing lot={lot} />}
-            {live && (
-              <p>
-                Ends{" "}
-                <LocalTime instant={lot.ends_at} />
-              </p>
-            )}
-            <p>
-              {reconnecting && "Last known bid count · "}
-              {formatCount(lot.bid_count)} accepted bids
-            </p>
-            {cancelled ? (
-              <>
-                <p>Cancelled · {lot.cancellation_message && lot.cancellation_message + ". "}Bidding unavailable.</p>
-                <Link className="action primary" href={result}>View cancellation</Link>
-              </>
-            ) : scheduled ? (
-              <p>Bidding opens at the scheduled start.</p>
-            ) : lot.can_bid ? (
-              <p role="alert">That didn’t go through. Try again.</p>
-            ) : gate ? (
-              <Link className="action primary" href={gate}>
-                Bid
-              </Link>
-            ) : (
-              <p>Bidding unavailable. {reason}</p>
-            )}
-          </>
+          renderDetail(
+            <>
+              <div>
+                {scheduled || cancelled ? "Starting price" : "Current price"}
+                <br />
+                <strong className="price">
+                  {formatUsd(
+                    scheduled || cancelled
+                      ? lot.start_price_cents
+                      : lot.current_price_cents,
+                  )}
+                </strong>
+              </div>
+              {!cancelled && <Timing lot={lot} />}
+              {live && (
+                <p>
+                  Ends <LocalTime instant={lot.ends_at} />
+                </p>
+              )}
+              <p>{formatCount(lot.bid_count)} accepted bids</p>
+              {cancelled ? (
+                <>
+                  <p>
+                    Cancelled ·{" "}
+                    {lot.cancellation_message &&
+                      lot.cancellation_message + ". "}
+                    Bidding unavailable.
+                  </p>
+                  <Link className="action primary" href={result}>
+                    View cancellation
+                  </Link>
+                </>
+              ) : scheduled ? (
+                <p>Bidding opens at the scheduled start.</p>
+              ) : lot.can_bid ? (
+                <p role="alert">That didn’t go through. Try again.</p>
+              ) : gate ? (
+                <Link className="action primary" href={gate}>
+                  Bid
+                </Link>
+              ) : (
+                <p>Bidding unavailable. {reason}</p>
+              )}
+            </>,
+          )
         )}
-      </section>
-      <section className="stack">
-        <h2>About this lot</h2>
-        <p style={{ whiteSpace: "pre-wrap" }}>{lot.description}</p>
-        {lot.duration_seconds && (
-          <p>
-            Duration · {lot.duration_seconds / 86400}{" "}
-            {lot.duration_seconds === 86400 ? "day" : "days"}
-          </p>
-        )}
-        {lot.is_owner && lot.bid_count > 0 && bidding && (
-          <p>This auction has bids and can only be cancelled by an admin.</p>
-        )}
-        {lot.is_owner && (
-          <Link className="action" href={"/seller-listings/" + lot.id}>
-            Manage listing
-          </Link>
-        )}
-        {lot.condition && <p>Condition · {lot.condition}</p>}
-        {lot.location && <p>Location · {lot.location}</p>}
-        <p>
-          Starting price {formatUsd(lot.start_price_cents)} · Starts{" "}
-          <LocalTime instant={lot.starts_at} />
-        </p>
-      </section>
+      </div>
     </main>
   );
 }

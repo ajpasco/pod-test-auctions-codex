@@ -1,5 +1,10 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import {
   downloadLog,
@@ -24,7 +29,7 @@ import { sessionChannel } from "../../lib/account-entry";
 import { sameListingEdit, sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
-import { BidOutcome } from "./bid-outcome";
+import { BidAccepted, BidOutcome } from "./bid-outcome";
 import { BidReview } from "./bid-review";
 
 const subscribe = () => () => {};
@@ -37,7 +42,9 @@ export function BidForm({
   initial,
   draft,
   setDraft,
-  reconnecting,
+  extended,
+  samplePorsche,
+  renderDetail,
   onLate,
   sessionChanged,
 }: {
@@ -46,7 +53,9 @@ export function BidForm({
   draft: BidDraft | undefined;
   setDraft: React.Dispatch<React.SetStateAction<BidDraft | undefined>>;
   sessionChanged: () => void;
-  reconnecting: boolean;
+  extended: boolean;
+  samplePorsche: boolean;
+  renderDetail: (content: ReactNode) => ReactNode;
   onLate: () => void;
 }) {
   const local = useSyncExternalStore(
@@ -77,12 +86,11 @@ export function BidForm({
     channel.onmessage = () => sessionChanged();
     return () => channel.close();
   }, [sessionChanged]);
-  const shown =
-    accepted && accepted.bid_count > terms.bid_count ? accepted : terms;
   const previous = terms.previous;
   const stale =
     body && !sameListingEdit(body.submission.reviewed_edit_id, lot.edit_id);
-  const notice = error || (!accepted && terms.unavailable) || (stale && LISTING_CHANGED);
+  const notice =
+    error || (!accepted && terms.unavailable) || (stale && LISTING_CHANGED);
   function change(amount: string) {
     setBody(undefined);
     setDraft({ amount, minimum: terms.minimum_cents });
@@ -112,7 +120,9 @@ export function BidForm({
         setTerms(result.terms);
         // A reschedule may have already reopened the form with a newer draft.
         setDraft((current) =>
-          current === draft ? { amount: value, minimum: result.terms.minimum_cents } : current,
+          current === draft
+            ? { amount: value, minimum: result.terms.minimum_cents }
+            : current,
         );
         // The review request can beat the public listing refresh. Require
         // the bidder to review again from the updated listing.
@@ -145,28 +155,87 @@ export function BidForm({
       setBusy(false);
     }
   }
-  return (
+  if (accepted && !initial.deletion_pending) {
+    // Follow the current lot while keeping the receipt and amount just confirmed.
+    const bid =
+      previous && previous.bid_count > accepted.bid_count
+        ? {
+            ...accepted,
+            position: previous.position,
+            bid_count: previous.bid_count,
+            current_price_cents: previous.current_price_cents,
+            ends_at: previous.ends_at,
+            extended: accepted.extended || extended,
+          }
+        : accepted;
+    return (
+      <BidAccepted
+        title={lot.title}
+        bid={bid}
+        alternate={
+          samplePorsche &&
+          accepted.bid_count === 48 &&
+          accepted.position === "Outbid"
+        }
+      >
+        <button
+          className="action"
+          disabled={busy}
+          onClick={() => refresh("continue")}
+        >
+          {busy ? "Updating…" : "View updated lot"}
+        </button>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </BidAccepted>
+    );
+  }
+  if (
+    body &&
+    !stale &&
+    lot.can_bid &&
+    !initial.unavailable &&
+    !initial.deletion_pending
+  ) {
+    return (
+      <BidReview
+        body={body.submission}
+        csrf={body.csrf}
+        sessionChanged={sessionChanged}
+        lot={{ ...lot, ...terms }}
+        position={previous?.position}
+        extended={extended}
+        accept={(result) => {
+          setBody(undefined);
+          setAccepted(result);
+        }}
+        edit={(message) => {
+          setBody(undefined);
+          if (message === "This auction has ended.") return onLate();
+          if (message) void refresh("correct", message);
+        }}
+      />
+    );
+  }
+  return renderDetail(
     <>
       <div>
-        {reconnecting
-          ? "Last known price"
-          : accepted
-            ? "Public price"
-            : "Current price"}{" "}
-        ·{" "}
+        Current price ·{" "}
         <strong className="price">
-          {formatUsd(shown.current_price_cents)}
+          {formatUsd(terms.current_price_cents)}
         </strong>
       </div>
       <div>
-        <Timing lot={{ ...lot, ...shown }} /> ·{" "}
-        {reconnecting && "Last known bid count · "}
-        {formatCount(shown.bid_count)} accepted bids
+        <Timing lot={{ ...lot, ...terms }} /> · {formatCount(terms.bid_count)}{" "}
+        accepted bids
       </div>
       <small>
-        {accepted?.extended ? "Time extended · " : "Ends "}
-        <time dateTime={shown.ends_at}>
-          {formatDeadline(shown.ends_at, local ? undefined : "UTC")}
+        Ends{" "}
+        <time dateTime={terms.ends_at}>
+          {formatDeadline(terms.ends_at, local ? undefined : "UTC")}
         </time>
       </small>
       {notice && (
@@ -176,98 +245,64 @@ export function BidForm({
       )}
       {previous && !accepted && <BidOutcome bid={previous} />}
       {initial.deletion_pending && (
-        <Tracking id={lot.id} count={shown.bid_count} />
+        <Tracking id={lot.id} count={terms.bid_count} />
       )}
-      <fieldset className="bid-controls" disabled={reconnecting}>
-        {initial.deletion_pending ? null : accepted ? (
-          <>
-            <BidOutcome
-              bid={
-                previous && previous.bid_count > accepted.bid_count
-                  ? previous
-                  : accepted
-              }
+      {initial.deletion_pending ? null : (error || terms.unavailable) ===
+        "This auction has ended." ? (
+        <Link className="action primary" href={"/verify/lots/" + lot.id}>
+          View public result
+        </Link>
+      ) : terms.unavailable ? null : (
+        <form
+          className="bid-entry"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void refresh("review");
+          }}
+        >
+          <label htmlFor="bid">Your maximum (USD)</label>
+          <div className="amount">
+            <button
+              className="action"
+              type="button"
+              aria-label="Decrease maximum"
+              disabled={busy}
+              onClick={() => adjust(-1)}
+            >
+              −
+            </button>
+            <input
+              id="bid"
+              autoComplete="off"
+              inputMode="decimal"
+              maxLength={128}
+              aria-required="true"
+              aria-describedby="bid-help"
+              value={value}
+              disabled={busy}
+              onChange={(e) => change(e.target.value)}
             />
             <button
-              className="action primary"
+              className="action"
+              type="button"
+              aria-label="Increase maximum"
               disabled={busy}
-              onClick={() => refresh("continue")}
+              onClick={() => adjust(1)}
             >
-              View updated lot
+              +
             </button>
-          </>
-        ) : body && !stale && lot.can_bid && !initial.unavailable ? (
-          <BidReview
-            body={body.submission}
-            csrf={body.csrf}
-            sessionChanged={sessionChanged}
-            id={lot.id}
-            accept={(result) => {
-              setBody(undefined);
-              setAccepted(result);
-            }}
-            edit={(message) => {
-              setBody(undefined);
-              if (message === "This auction has ended.") return onLate();
-              if (message) void refresh("correct", message);
-            }}
-          />
-        ) : (error || terms.unavailable) === "This auction has ended." ? (
-          <Link className="action primary" href={"/verify/lots/" + lot.id}>
-            View public result
-          </Link>
-        ) : terms.unavailable ? null : (
-          <form
-            className="bid-entry"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void refresh("review");
-            }}
-          >
-            <label htmlFor="bid">Your maximum (USD)</label>
-            <div className="amount">
-              <button
-                className="action"
-                type="button"
-                aria-label="Decrease maximum"
-                disabled={busy}
-                onClick={() => adjust(-1)}
-              >
-                −
-              </button>
-              <input
-                id="bid"
-                autoComplete="off"
-                inputMode="decimal"
-                maxLength={128}
-                aria-required="true"
-                aria-describedby="bid-help"
-                value={value}
-                disabled={busy}
-                onChange={(e) => change(e.target.value)}
-              />
-              <button
-                className="action"
-                type="button"
-                aria-label="Increase maximum"
-                disabled={busy}
-                onClick={() => adjust(1)}
-              >
-                +
-              </button>
-            </div>
-            <small id="bid-help">
-              Required · {formatUsd(terms.minimum_cents)}–
-              {formatUsd(terms.ceiling_cents)} · {formatUsd(terms.step_cents)}{" "}
-              increment
-            </small>
-            <button className="action primary" disabled={busy}>
-              {busy ? "Checking…" : previous ? "Review increase" : "Review bid"}
-            </button>
-          </form>
-        )}
-      </fieldset>
-    </>
+          </div>
+          <small id="bid-help">
+            Required · {formatUsd(terms.minimum_cents)}–
+            {formatUsd(terms.ceiling_cents)} · {formatUsd(terms.step_cents)}{" "}
+            increment
+          </small>
+          <button className="action primary" disabled={busy}>
+            {busy ? "Checking…" : previous ? "Review increase" : "Review bid"}
+          </button>
+        </form>
+      )}
+    </>,
   );
 }
 

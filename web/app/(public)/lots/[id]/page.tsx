@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { webSettings } from "../../../../lib/env";
 import { LiveStatus } from "../../../../components/auction/live-status";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import { Photo } from "../../../../components/catalog/gallery";
@@ -62,6 +63,11 @@ export default async function LotPage({
     <LiveStatus
       key={id + (viewer.state === "member" ? viewer.member.id : viewer.state)}
       initial={lot}
+      samplePorsche={
+        !webSettings().production &&
+        (lot.lot_number === 1308 ||
+          (lot.description === "Local live auction fixture" && lot.category === "Cars"))
+      }
       terms={terms}
       bidder={bidder}
       apiHost={options.origin}

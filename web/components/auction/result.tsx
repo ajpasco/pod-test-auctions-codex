@@ -1,13 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getBidTerms, type LotDetail, type Terms } from "../../lib/api";
 import { formatCount, formatUsd } from "../../lib/format";
 import { followLot, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime } from "../catalog/gallery";
 import { ResultChecks } from "../verify/result-checks";
+import { BidNotice, BidPanel } from "./bid-panel";
 import { BidOutcome } from "./bid-outcome";
+
+export function Unsold({ lot, footer }: { lot: LotDetail; footer: ReactNode }) {
+  return (
+    <BidPanel heading="Unsold lot" footer={footer}>
+      <h1>{lot.title}</h1>
+      <span className="bid-announcement" role="status">
+        Unsold · {formatCount(lot.bid_count)} accepted bids
+      </span>
+      <dl>
+        <dt>Status</dt><dd>Unsold</dd>
+        <dt>Accepted bids</dt><dd>{formatCount(lot.bid_count)}</dd>
+      </dl>
+      <Link className="action" href={"/verify/lots/" + lot.id}>Check log</Link>
+    </BidPanel>
+  );
+}
 
 function Summary({ lot }: { lot: LotDetail }) {
   return (
@@ -41,7 +58,7 @@ export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) 
       {terms?.previous && <BidOutcome bid={terms.previous} />}
       <div className="actions">
         <Link className={order ? "action" : "action primary"} href={"/verify/lots/" + lot.id}>
-          {lot.status === "unsold" ? "Check log" : "Verify result"}
+          Verify result
         </Link>
         {lot.status === "sold" && lot.is_owner && <SellerOrder key={lot.id} id={lot.id} />}
         {order && (
@@ -65,10 +82,10 @@ export function PublicResult({ initial, apiHost }: { initial: LotDetail; apiHost
   return (
     <section className="surface stack" aria-live="polite">
       <h2>{lot.title}</h2>
-      {reconnecting && <p>Reconnecting</p>}
+      {reconnecting && <BidNotice tone="warning">Reconnecting</BidNotice>}
       {pending ? (
         <>
-          <p>Bidding ended. Result pending.</p>
+          <BidNotice>Bidding ended. Result pending.</BidNotice>
           <p>Final deadline <LocalTime instant={lot.ends_at} /></p>
         </>
       ) : (
