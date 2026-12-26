@@ -48,3 +48,8 @@ test("an unchanged lot can be confirmed and followed with the previous API", asy
   await expect(receipt).toHaveText(/^1-[a-f0-9]{12}$/);
   await expect(other.locator("main code")).toHaveText(await receipt.innerText());
 });
+
+test.afterEach(async ({ context }) => {
+  // Either tab can still be refreshing bid terms after both receipts appear.
+  await context.unrouteAll({ behavior: "wait" });
+});
