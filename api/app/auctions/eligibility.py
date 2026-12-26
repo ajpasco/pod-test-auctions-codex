@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
@@ -8,9 +9,16 @@ from app.auctions.clock import db_now
 from app.db import features as db
 
 
-async def eligible(
+@dataclass(frozen=True)
+class EligibleLot:
+    title: str
+    lot_number: int
+    remaining: timedelta | None
+
+
+async def eligible_lot(
     conn: AsyncConnection, kind: str, user_id: UUID, target_id: UUID
-) -> bool:
+) -> EligibleLot | None:
     bidder = (
         select(db.auction_bidders.c.bidder_number)
         .where(
@@ -26,16 +34,20 @@ async def eligible(
         )
         .exists()
     )
-    lot = select(db.auctions.c.id).where(db.auctions.c.id == target_id)
+    now = None
+    lot = (
+        select(db.listings.c.title, db.auctions.c.lot_number, db.auctions.c.ends_at)
+        .select_from(db.auctions.join(db.listings))
+        .where(db.auctions.c.id == target_id)
+    )
     if kind == "listing_removed":
         lot = lot.where(db.auctions.c.status == "cancelled", bidder.is_not(None))
-        return await conn.scalar(lot) is not None
-    if kind == "lost":
+    elif kind == "lost":
         lot = lot.where(
             db.auctions.c.status == "sold", bidder != db.auctions.c.leader_number
         )
     elif kind == "unsold":
-        lot = lot.join(db.listings, db.listings.c.id == db.auctions.c.listing_id).where(
+        lot = lot.where(
             db.auctions.c.status == "unsold", db.listings.c.seller_id == user_id
         )
     else:
@@ -48,4 +60,7 @@ async def eligible(
                 db.auctions.c.ends_at <= now + timedelta(hours=1),
                 bidder.is_not(None) | watching,
             )
-    return await conn.scalar(lot) is not None
+    row = (await conn.execute(lot)).one_or_none()
+    if row is None:
+        return None
+    return EligibleLot(row.title, row.lot_number, row.ends_at - now if now else None)

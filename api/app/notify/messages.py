@@ -10,8 +10,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.accounts.invites import ENROLLMENT_ISSUER
-from app.auctions.clock import db_now
-from app.auctions.eligibility import eligible
+from app.auctions.eligibility import eligible_lot
 from app.db import features as db
 from app.notify.eligibility import recipient_email
 from app.notify.outbox import ACCOUNT_TOKENS, account_token, token_hash
@@ -36,13 +35,6 @@ ACCOUNT_MESSAGES = {
         "Use this link to reset your password within one hour.",
     ),
 }
-AUCTION_MESSAGES = {
-    "listing_removed": (
-        "Listing removed",
-        "Listing removed by an administrator. View the public cancellation record.",
-    ),
-}
-LIVE_KINDS = {"ending", "outbid"}
 ORDER_KINDS = {"won", "sold", "payment_received", "unpaid"}
 CLOSE_KINDS = ORDER_KINDS | {"lost", "unsold"}
 
@@ -65,6 +57,7 @@ async def eligible_message(
 ) -> Message | None:
     kind = notice.kind
     invitation: str | None = None
+    heading = None
     action = None
     if kind in ACCOUNT_MESSAGES:
         token = account_token(settings, kind, notice.id)
@@ -103,36 +96,32 @@ async def eligible_message(
     else:
         if notice.target_id is None:
             return None
-        if kind in LIVE_KINDS:
-            lot = (
-                await conn.execute(
-                    select(
-                        db.listings.c.title,
-                        db.auctions.c.lot_number,
-                        db.auctions.c.ends_at,
-                    )
-                    .select_from(db.auctions.join(db.listings))
-                    .where(db.auctions.c.id == notice.target_id)
-                )
-            ).one_or_none()
+        if kind not in ORDER_KINDS:
+            if kind not in {"ending", "outbid", "listing_removed", "lost", "unsold"}:
+                return None
+            lot = await eligible_lot(conn, kind, notice.user_id, notice.target_id)
             if lot is None:
                 return None
             if kind == "ending":
-                remaining = lot.ends_at - await db_now(conn)
-                subject = ending_subject(lot.title, remaining.total_seconds())
+                if lot.remaining is None:
+                    return None
+                subject = ending_subject(lot.title, lot.remaining.total_seconds())
                 description = (
                     "Follow the current price and closing time on the lot page."
                 )
-            else:
+                action = "View auction"
+            elif kind == "outbid":
                 subject = "You’ve been outbid"
                 description = f"{lot.title} · Lot {lot.lot_number}"
-            action = "View auction"
-        elif kind in AUCTION_MESSAGES:
-            subject, description = AUCTION_MESSAGES[kind]
-            if kind == "listing_removed":
+                action = "View auction"
+            elif kind == "listing_removed":
+                subject = "Listing removed"
+                heading = f"{lot.title} was removed"
+                description = (
+                    "Listing removed by an administrator. "
+                    "The cancellation appears in the public auction record."
+                )
                 action = "View cancellation"
-        elif kind not in CLOSE_KINDS:
-            return None
 
         destination = await auction_path(conn, kind, notice.user_id, notice.target_id)
         if destination is None:
@@ -162,13 +151,15 @@ async def eligible_message(
         return None
     destination = f"{settings.app_host}{path}"
     body = f"{description}\n\n{destination}"
+    if heading:
+        body = f"{heading}\n\n{body}"
     if action:
         sender = settings.mail_from or "notifications@lotline.test"
         return Message(
             recipient,
             subject[:120],
             body,
-            message_html(subject, description, destination, sender, action),
+            message_html(heading or subject, description, destination, sender, action),
         )
     return Message(recipient, subject, body)
 
@@ -283,8 +274,6 @@ async def auction_path(
             order = order.where(db.orders.c.status == "paid")
         return f"/orders/{target_id}" if await conn.scalar(order) else None
 
-    if not await eligible(conn, kind, user_id, target_id):
-        return None
     return (
         f"/verify/lots/{target_id}"
         if kind == "listing_removed"

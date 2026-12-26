@@ -275,6 +275,14 @@ async def test_reminder_heading_at_dispatch(database, create_account, seconds, h
     assert mail.recipient == f"{member}@lotline.test"
     assert str(seller) not in mail.html_body
 
+    # The 30-second fixture must not close and email its seller in a later worker test.
+    async with database.begin() as conn:
+        await conn.execute(
+            db.auctions.update()
+            .where(db.auctions.c.id == lot)
+            .values(status="cancelled")
+        )
+
 
 @pytest.mark.parametrize("seconds, muted", [(120, False), (3900, False), (120, True)])
 async def test_extension_during_dispatch(
@@ -339,3 +347,7 @@ async def test_extension_during_dispatch(
         assert f">{mail.subject}</h1>" in mail.html_body
         link = f"{settings.app_host}/lots/{lot}"
         assert link in mail.body and f'href="{link}"' in mail.html_body
+
+    # Later worker tests sweep all live lots, including previously watched fixtures.
+    async with database.begin() as conn:
+        await conn.execute(deadline.values(status="cancelled"))
