@@ -385,6 +385,9 @@ for (const width of [390, 1280]) {
     );
     fixture("unsold", id);
     const unsold = await stateCard(page, "Unsold lot", width);
+    const heading = page.getByRole("heading", { name: "Unsold lot" });
+    const edge = width === 1280 ? width * 0.054 : 16;
+    expect(Math.abs((await heading.boundingBox())!.x - edge)).toBeLessThan(4);
     await expect(unsold).toContainText("Danish Teak Lounge Chair");
     await expect(unsold.locator("dt")).toHaveText(["Status", "Accepted bids"]);
     await expect(unsold.locator("dd")).toHaveText(["Unsold", "0"]);
@@ -529,5 +532,74 @@ with psycopg.connect(settings.database_url) as db:
     await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(320);
     await expect(page.getByRole("heading", { name: "About this lot" })).toBeVisible();
     await expect(page.getByText("Local live auction fixture", { exact: true })).toBeVisible();
+  });
+
+  test(`gallery and description survive interruption, cutoff and late refusal at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "watcher");
+    await observeSockets(page);
+    const id = fixture("empty");
+    execFileSync(".venv/bin/python", ["-c", `
+import io, sys, uuid, psycopg
+from PIL import Image
+from app.listings.photos import Storage
+from app.settings import Settings
+settings = Settings.load()
+settings.require_local()
+with psycopg.connect(settings.database_url) as db:
+    for position, color in enumerate(["teal", "tan"]):
+        photo = str(uuid.uuid4())
+        key = photo + ".webp"
+        image = io.BytesIO()
+        Image.new("RGB", (320, 240), color).save(image, "WEBP")
+        Storage(settings).save(key, image.getvalue(), public=True)
+        db.execute("""insert into listing_photos (id, listing_id, position, state, public_key)
+                      values (%s, %s, %s, 'ready', %s)""", (photo, sys.argv[1], position, key))
+`, id], { cwd: "../api" });
+    await page.goto("/lots/" + id);
+    const gallery = page.getByRole("region", { name: "Lot photos" });
+    const description = page.getByText("Local live auction fixture", { exact: true });
+    await expect.poll(() => gallery.locator("img").evaluateAll(images =>
+      images.map(image => (image as HTMLImageElement).naturalWidth),
+    )).toEqual([320, 320]);
+    const sources = await gallery.locator("img").evaluateAll(images => images.map(img => img.getAttribute("src")));
+    async function checkListing(heading: string) {
+      await stateCard(page, heading, width);
+      await expect.soft(gallery, heading).toBeVisible({ timeout: 500 });
+      expect.soft(await gallery.locator("img").evaluateAll(images => images.map(img => img.getAttribute("src"))), heading)
+        .toEqual(sources);
+      await expect.soft(description, heading).toBeVisible({ timeout: 500 });
+    }
+
+    await expect.poll(() => page.evaluate(() => window.sockets[0]?.readyState)).toBe(1);
+    await page.context().setOffline(true);
+    await page.evaluate(() => window.sockets[0].close());
+    await checkListing("Live connection interrupted");
+    await page.context().setOffline(false);
+    await page.locator("#bid").fill("125");
+    await page.getByRole("button", { name: "Review bid" }).press("Enter");
+
+    // Deliver the reviewed bid only after this lot records its Unsold result.
+    const path = "**/auctions/" + id + "/bids";
+    let release!: () => void;
+    const delay = new Promise<void>(resolve => { release = resolve; });
+    await page.route(path, async route => {
+      await delay;
+      await route.continue();
+    });
+    const response = page.waitForResponse(path);
+    await Promise.all([
+      page.waitForRequest(path),
+      page.getByRole("button", { name: "Confirm bid" }).press("Enter"),
+    ]);
+    fixture("cutoff", id);
+    await checkListing("Deadline reached");
+    fixture("unsold", id);
+    await stateCard(page, "Unsold lot", width);
+    release();
+    expect((await response).status()).toBe(410);
+    await checkListing("Late confirmation refused");
+    await expect(page.getByRole("link", { name: "View public result" }))
+      .toHaveAttribute("href", "/verify/lots/" + id);
   });
 }
