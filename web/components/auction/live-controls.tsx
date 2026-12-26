@@ -51,34 +51,57 @@ export function ZoomPhoto({ children, title }: { children: ReactNode; title: str
   );
 }
 
-function SealedRows({ id, compact }: { id: string; compact: boolean }) {
-  const [rows, setRows] = useState<SealedBid[]>();
-  const [retry, setRetry] = useState(0);
+function SealedRows({ id, count, compact }: { id: string; count: number; compact: boolean }) {
+  const [rows, setRows] = useState<SealedBid[]>([]);
+  const [failed, setFailed] = useState(false);
+  const refresh = useRef(() => {});
+
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    getRecentBids(id, { signal })
-      .then(bids => {
-        if (!signal.aborted) setRows(bids);
-      })
-      .catch(() => {
-        if (!signal.aborted) setRows([]);
-      });
+    // Keep the last receipt focusable during a burst of bids. Finish each
+    // read and catch up once, even when bids arrive faster than responses.
+    let reading = false;
+    let pending = false;
+    refresh.current = async () => {
+      if (reading) {
+        pending = true;
+        return;
+      }
+      reading = true;
+      do {
+        pending = false;
+        try {
+          const bids = await getRecentBids(id, { signal });
+          if (signal.aborted) return;
+          if (bids.length) setRows(bids);
+          setFailed(!bids.length);
+        } catch {
+          if (signal.aborted) return;
+          setFailed(true);
+        }
+      } while (pending);
+      reading = false;
+    };
     return () => controller.abort();
-  }, [id, retry]);
+  }, [id]);
 
-  if (!rows) return <p>Loading…</p>;
-  if (!rows.length) return (
+  useEffect(() => {
+    refresh.current();
+  }, [id, count]);
+
+  const error = failed && (
     <p role="alert">
       {ACTION_FAILURE}{" "}
       <button type="button" className="action" onClick={() => {
-        setRows(undefined);
-        setRetry(retry + 1);
+        setFailed(false);
+        refresh.current();
       }}>
         Try again
       </button>
     </p>
   );
+  if (!rows.length) return error || <p>Loading…</p>;
   return (
     <>
       <ul className="sealed-rows">
@@ -97,6 +120,7 @@ function SealedRows({ id, compact }: { id: string; compact: boolean }) {
           Check an earlier live receipt
         </Link>
       )}
+      {error}
     </>
   );
 }
@@ -106,7 +130,7 @@ export function LiveHistory({ id, count, inline, compact }: {
 }) {
   const [expanded, setExpanded] = useState(false);
   if (!count) return null;
-  const rows = <SealedRows key={count} id={id} compact={compact} />;
+  const rows = <SealedRows key={id} count={count} id={id} compact={compact} />;
   if (inline) return rows;
   return (
     <details className="bid-history" onToggle={event => setExpanded(event.currentTarget.open)}>
