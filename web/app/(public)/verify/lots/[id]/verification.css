@@ -29,6 +29,7 @@
 .evidence summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 650; }
 
 .verification .cancellation { max-width: 472px; }
+.verification > h1[tabindex="-1"]:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
 .cancellation .notice, .cancellation [role="alert"] {
   background: var(--tint);
   padding: 12px 16px;

@@ -77,7 +77,7 @@ export function ListingSearch({ initial }: { initial: AdminListing[] | null }) {
           onSubmit={event => { event.preventDefault(); search(query); }}>
           <label style={{ flex: "1 1 17rem" }}>Search listings
             <small className="muted">Optional · max 100 characters</small>
-            <input type="search" placeholder="Title or lot number" value={query} readOnly={pending}
+            <input type="search" autoFocus={pending} placeholder="Title or lot number" value={query} readOnly={pending}
               onChange={event => setQuery(event.target.value)} aria-invalid={error === "Enter up to 100 characters"} />
           </label>
           <button className="action primary" disabled={pending}>Search</button>

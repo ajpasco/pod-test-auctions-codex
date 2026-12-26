@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type AcceptedReceipt, ApiError, checkReceipt, downloadLog } from "../../lib/api";
 import { useActionState } from "../../lib/action-state";
+import { features } from "../../lib/feature-availability";
 import { formatCount } from "../../lib/format";
 import { followLot, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime, Timing } from "../catalog/gallery";
@@ -135,6 +136,21 @@ export function ReceiptLookup({ initial, apiHost }: { initial?: string; apiHost:
 
   const record = !edited && state.phase === "succeeded" ? state.result : undefined;
   const view = useReceiptView(record, apiHost);
+  const cancelled = view?.lot.status === "cancelled";
+  useEffect(() => {
+    // Manual matches share the entry URL, so same-page navigation keeps this component mounted.
+    if (!cancelled || initial !== undefined) return;
+    function restart(event: MouseEvent) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (link && link.getAttribute("href") === features.verifyReceipt.href) {
+        setCode("");
+        setEdited(true);
+      }
+    }
+    document.addEventListener("click", restart);
+    return () => document.removeEventListener("click", restart);
+  }, [cancelled, initial]);
   const lookup = (
     <>
       <h1>Check a receipt</h1>
@@ -146,7 +162,7 @@ export function ReceiptLookup({ initial, apiHost }: { initial?: string; apiHost:
         <label>
           Receipt code
           <small className="muted">Required · sequence, hyphen and 12 hexadecimal characters · up to 33 characters</small>
-          <input value={code} required readOnly={pending} placeholder="19-539e8ce3500c"
+          <input value={code} autoFocus={edited} required readOnly={pending} placeholder="19-539e8ce3500c"
             autoCapitalize="none" spellCheck={false}
             aria-invalid={!!error} aria-describedby={error ? "receipt-error" : undefined}
             onChange={event => { setCode(event.target.value); setEdited(true); }} />
@@ -162,7 +178,7 @@ export function ReceiptLookup({ initial, apiHost }: { initial?: string; apiHost:
   );
   return (
     <>
-      {view?.lot.status !== "cancelled" && lookup}
+      {!cancelled && lookup}
       {record && view && <Match record={record} view={view} focusResult={focusResult} />}
     </>
   );

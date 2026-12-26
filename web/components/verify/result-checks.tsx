@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getVerification, type LotDetail, type PublicEvidence } from "../../lib/api";
-import { IndependentCopy } from "./publication-status";
+import { useIndependentCopy } from "./publication-status";
 import { LocalTime } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { formatCount, formatLocalTime, formatUsd } from "../../lib/format";
@@ -133,6 +133,7 @@ type Evidence = { log: PublicEvidence; url: string; report?: Report };
 
 export function ResultChecks({ lot }: { lot: LotDetail }) {
   const cancelled = lot.status === "cancelled";
+  const publication = useIndependentCopy(cancelled && !lot.bid_count ? undefined : lot.id, cancelled);
   const [evidence, setEvidence] = useState<Evidence>();
   const [error, setError] = useState(false);
   const [inspect, setInspect] = useState(false);
@@ -176,7 +177,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
       </>}
       {error ? <p className="error" role="alert">{ACTION_FAILURE}</p> :
         report ? <Checks report={report} last={last} /> : <p role="status">Checking local evidence…</p>}
-      {(!cancelled || lot.bid_count > 0) && <IndependentCopy id={lot.id} />}
+      {publication.notice}
       {fingerprint && (cancelled ? <Fingerprint value={fingerprint} wide={failed} /> :
         <p>Recorded final fingerprint<code>{fingerprint}</code></p>)}
       {cancelled && evidence && (
@@ -187,6 +188,7 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
         </details>
       )}
       <div className="actions">
+        {publication.action}
         {error && <button className="action" onClick={() => location.reload()}>Try again</button>}
         {evidence && <>
           {!cancelled && <button className="action primary" aria-expanded={inspect} onClick={() => setInspect(!inspect)}>
@@ -220,6 +222,12 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
 export function CancellationExample({ sample, initiallyFailed }: { sample: string; initiallyFailed: boolean }) {
   const [failed, setFailed] = useState(initiallyFailed);
   const [standalone, setStandalone] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousFailed = useRef(failed);
+  useEffect(() => {
+    if (previousFailed.current !== failed) heading.current?.focus();
+    previousFailed.current = failed;
+  }, [failed]);
   const log = useMemo(() => {
     const original: Illustration = JSON.parse(sample);
     if (failed) return original;
@@ -247,7 +255,7 @@ export function CancellationExample({ sample, initiallyFailed }: { sample: strin
   );
   return (
     <main className="verification stack">
-      <h1>{standalone ? (failed ? "Standalone verifier · Failed cancellation" : "Standalone verifier · Cancellation example") :
+      <h1 ref={heading} tabIndex={-1}>{standalone ? (failed ? "Standalone verifier · Failed cancellation" : "Standalone verifier · Cancellation example") :
         failed ? "Cancellation verification failed" : "Cancelled auction"}</h1>
       <section className="surface stack evidence cancellation">
         <h2>{log.auction}</h2>
