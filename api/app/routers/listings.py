@@ -7,6 +7,7 @@ from app.auctions.lifecycle import Published, PublishRequest, publish
 from app.dependencies import (
     CurrentUser,
     DatabaseSession,
+    expected_member,
     require_confirmed,
     settings_for,
 )
@@ -22,6 +23,7 @@ write = [*member_write, Depends(require_confirmed)]
 async def create_draft(
     body: drafts.Draft, request: Request, session: DatabaseSession, user: CurrentUser
 ) -> drafts.Saved:
+    await expected_member(request, user)
     return await drafts.save(session, settings_for(request), user.id, body)
 
 
