@@ -9,7 +9,7 @@ export default async function SellPage() {
   if (!viewer.member.confirmed) redirect("/confirm?reason=action");
   const allowed = await canSell(options).catch(() => null);
   return allowed ? (
-    <DraftForm />
+    <DraftForm member={viewer.member.id} />
   ) : (
     <main>
       {allowed === null

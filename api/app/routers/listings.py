@@ -7,6 +7,7 @@ from app.auctions.lifecycle import Published, PublishRequest, publish
 from app.dependencies import (
     CurrentUser,
     DatabaseSession,
+    expected_member,
     require_confirmed,
     settings_for,
 )
@@ -18,10 +19,13 @@ router = APIRouter(prefix="/api", tags=["listings"])
 write = [*member_write, Depends(require_confirmed)]
 
 
-@router.post("/listings", operation_id="createDraft", dependencies=write)
+@router.post("/listings", operation_id="createDraft", dependencies=member_write)
 async def create_draft(
     body: drafts.Draft, request: Request, session: DatabaseSession, user: CurrentUser
 ) -> drafts.Saved:
+    # A retained form needs the account-change notice before any confirmation prompt.
+    await expected_member(request, user)
+    await require_confirmed(user)
     return await drafts.save(session, settings_for(request), user.id, body)
 
 

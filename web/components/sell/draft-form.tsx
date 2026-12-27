@@ -23,7 +23,10 @@ function photoType(file: File) {
   return file.type && file.type !== type ? "" : type;
 }
 
-export function DraftForm() {
+export function DraftForm({ member }: { member: string }) {
+  // Keep the opening identity for as long as this form retains input.
+  const [openingMember] = useState(member);
+  const [accountChanged, setAccountChanged] = useState(false);
   const id = useRef<string | null>(null);
   const retained = useRef<string[]>([]);
   const [remote, setRemote] = useState<Draft["photos"]>([]);
@@ -156,7 +159,9 @@ export function DraftForm() {
             { ...draft, retained: retained.current },
             { headers },
           )
-        : await createDraft(draft, { headers });
+        : await createDraft(draft, {
+            headers: { ...headers, "X-Expected-Member": openingMember },
+          });
       id.current = saved.id;
       retained.current = saved.photo_ids;
       setPending("Uploading photos…");
@@ -179,6 +184,14 @@ export function DraftForm() {
       );
       await showPreview(saved.id, headers, saved.revision);
     } catch (e) {
+      if (
+        e instanceof ApiError &&
+        e.status === 403 &&
+        e.detail === "Session changed"
+      ) {
+        setAccountChanged(true);
+        return;
+      }
       setErrors(
         e instanceof ApiError && e.fields
           ? e.fields
@@ -238,6 +251,23 @@ export function DraftForm() {
       setPending("");
     }
   }
+  if (accountChanged)
+    return (
+      <main className={styles.sell}>
+        <h1>Create a listing</h1>
+        <section className={`surface stack ${styles.narrow}`}>
+          <p role="alert">
+            Your signed-in account changed. This draft wasn’t saved.
+          </p>
+          <button
+            className="action primary"
+            onClick={() => window.location.reload()}
+          >
+            Reopen listing form
+          </button>
+        </section>
+      </main>
+    );
   if (published)
     return <Confirmation lot={published} title={review?.draft.title ?? ""} />;
   return (
