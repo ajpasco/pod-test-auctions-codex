@@ -332,7 +332,7 @@ export function LiveStatus({
               <p role="alert">That didn’t go through. Try again.</p>
             ) : gate ? (
               <Link className="action primary" href={gate}>
-                Bid
+                {gate === "/sign-in" ? "Sign in to bid" : "Bid"}
               </Link>
             ) : (
               <p>Bidding unavailable. {reason}</p>
