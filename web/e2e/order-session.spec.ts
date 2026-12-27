@@ -58,6 +58,19 @@ for (const timing of ["late", "early"]) {
       await resume.promise;
       await route.fulfill({ response });
     });
+    // Chromium defers new evaluations during navigation. Observe the current
+    // document ahead of time, including any replacement after a reload.
+    let heading: string | null;
+    if (timing === "late") {
+      await page.exposeFunction("recordHeading", (text: string | null) => { heading = text; });
+      await page.addInitScript(() => {
+        if (window !== window.top) return;
+        const { recordHeading } = window as typeof window & { recordHeading(text: string | null): void };
+        new MutationObserver(() => {
+          recordHeading(document.querySelector("h1")?.textContent ?? null);
+        }).observe(document, { childList: true, subtree: true, characterData: true });
+      });
+    }
     const checked = page.waitForResponse(csrf);
     await page.goto(order);
     await expect(page.locator("h1")).toHaveText("Buyer order · Paid");
@@ -69,7 +82,7 @@ for (const timing of ["late", "early"]) {
       expect(await signin.promise).toBe(200);
       if (timing === "late") {
         expect((await checked).status()).toBe(401);
-        await expect.poll(() => page.evaluate(() => document.querySelector("h1")?.textContent)).toBe(denied);
+        await expect.poll(() => heading).toBe(denied);
       }
     } finally {
       resume.resolve();
