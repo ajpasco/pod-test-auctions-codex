@@ -12,6 +12,7 @@ const publishing = [
   "**/deletion.spec.ts",
   "**/live.spec.ts",
   "**/my-bids.spec.ts",
+  "**/order-session.spec.ts",
   "**/payment-outcomes.spec.ts",
   "**/publication.spec.ts",
   "**/publish.spec.ts",

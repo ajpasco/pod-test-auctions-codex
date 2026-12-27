@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ApiError, getOrder, openCheckout, type OrderView } from "../../lib/api";
 import { formatUsd } from "../../lib/format";
 import { sessionDenied, watchBidSession } from "../../lib/live";
@@ -12,12 +14,36 @@ import { LocalTime } from "../catalog/gallery";
 
 const failure = "That didn’t go through. Try again.";
 
-export function OrderSummary({ initial, csrf, returned, deletionMember }: {
+type OrderProps = {
   initial: OrderView;
   csrf: string;
   returned?: string;
   deletionMember?: string;
-}) {
+};
+
+export function OrderSummary({ unavailable, ...props }: OrderProps & { unavailable: ReactNode }) {
+  const router = useRouter();
+  const [denied, setDenied] = useState(false);
+  const { csrf, deletionMember, initial } = props;
+  useEffect(() => {
+    if (denied) return;
+    return watchBidSession(csrf, () => {
+      // Withdraw the order and stop its polling before revalidating the
+      // viewer and navigation. A document reload can cancel a pending sign-in.
+      flushSync(() => setDenied(true));
+      router.refresh();
+    });
+  }, [csrf, denied, router]);
+
+  if (denied) return unavailable;
+  return (
+    <main className={deletionMember && !initial.buyer ? "stack deletion-page" : "stack order-page"}>
+      <OrderDetails {...props} />
+    </main>
+  );
+}
+
+function OrderDetails({ initial, csrf, returned, deletionMember }: OrderProps) {
   const [order, setOrder] = useState(initial);
   const [ratingOpen, setRatingOpen] = useState(false);
   const party = order.buyer ? "seller" : "buyer";
@@ -32,7 +58,6 @@ export function OrderSummary({ initial, csrf, returned, deletionMember }: {
   const canPay = order.can_checkout && !pending;
   const cancelled = buyer && due && !pending && returned === "cancelled";
 
-  useEffect(() => watchBidSession(csrf, () => window.location.reload()), [csrf]);
   useEffect(() => {
     if (!due) return;
     // Schedule a fresh authorized read at the next server-provided boundary.
