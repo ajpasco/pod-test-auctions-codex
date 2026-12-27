@@ -24,7 +24,7 @@ import {
   watchBidSession,
   type LiveView,
 } from "../../lib/live";
-import { formatCount, formatUsd } from "../../lib/format";
+import { formatCount, formatScheduledDuration, formatUsd } from "../../lib/format";
 
 export function LiveStatus({
   initial,
@@ -97,22 +97,31 @@ export function LiveStatus({
   const sellerWithBids = lot.is_owner && bidding && lot.bid_count > 0;
   const result = "/verify/lots/" + lot.id;
   const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
+  const watch = <WatchToggle lot={initial} />;
+  const results = typeof back === "string" && back.startsWith("/browse?") && (
+    <Link className="action" href={back}>
+      Back to results
+    </Link>
+  );
+  const browse = <Link className="action" href="/browse">Back to Browse</Link>;
+  const manage = lot.is_owner && (
+    <Link className="action" href={"/seller-listings/" + lot.id}>
+      Manage listing
+    </Link>
+  );
+  const scheduledCard = scheduled && !reconnecting && !pending && !late;
+  // The listing and actions change position on reconnect. Key both levels
+  // so the same Watch button keeps keyboard focus and any pending action.
   const navigation = (
-    <header className="actions">
-      <WatchToggle lot={initial} />
+    <header key="actions" className="actions">
+      {watch}
       {bidding && !reconnecting && terms && !terms.unavailable && (
         <Link href="#bid" className="action">
           Bid
         </Link>
       )}
-      {typeof back === "string" && back.startsWith("/browse?") && (
-        <Link className="action" href={back}>
-          Back to results
-        </Link>
-      )}
-      <Link className="action" href="/browse">
-        Back to Browse
-      </Link>
+      {results}
+      {scheduledCard ? manage : browse}
     </header>
   );
   const unsold = lot.status === "unsold";
@@ -162,6 +171,41 @@ export function LiveStatus({
             )}
           </BidPanel>,
         )}
+      </main>
+    );
+  }
+  if (scheduledCard) {
+    return (
+      <main className="catalog scheduled-lot">
+        <h1>Scheduled lot</h1>
+        <div key="listing" className="stack scheduled-body">
+          <section className="surface stack">
+            {children}
+            <h2>{lot.title}</h2>
+            <p style={{ whiteSpace: "pre-wrap" }}>{lot.description}</p>
+            <dl>
+              <dt>Status</dt>
+              <dd>Scheduled</dd>
+              <dt>Location</dt>
+              <dd>{lot.location || "—"}</dd>
+              <dt>Category</dt>
+              <dd>{lot.category}</dd>
+              <dt>Starting price</dt>
+              <dd>{formatUsd(lot.start_price_cents)}</dd>
+              <dt>Starts</dt>
+              <dd><LocalTime instant={lot.starts_at} /></dd>
+              <dt>Duration</dt>
+              <dd>{formatScheduledDuration(lot.duration_seconds, lot.starts_at, lot.ends_at)}</dd>
+            </dl>
+            <p className="notice">Bidding opens at the scheduled start.</p>
+            {browse}
+          </section>
+          <p>
+            Lot {lot.lot_number} · {formatCount(lot.bid_count)} accepted bids
+            {lot.condition && " · Condition · " + lot.condition}
+          </p>
+          {navigation}
+        </div>
       </main>
     );
   }
@@ -237,7 +281,7 @@ export function LiveStatus({
 
   function renderListing(panel: ReactNode) {
     return (
-      <div className={showPanel ? "detail stack lot-status" : "detail stack"}>
+      <div key="listing" className={showPanel ? "detail stack lot-status" : "detail stack"}>
         {navigation}
         {eligible ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
         {panel}
@@ -253,11 +297,7 @@ export function LiveStatus({
           {sellerWithBids && (
             <p>This auction has bids and can only be cancelled by an admin.</p>
           )}
-          {lot.is_owner && (
-            <Link className="action" href={"/seller-listings/" + lot.id}>
-              Manage listing
-            </Link>
-          )}
+          {manage}
           {lot.condition && <p>Condition · {lot.condition}</p>}
           {lot.location && <p>Location · {lot.location}</p>}
           {live && lot.seller_name && <p>Seller · {lot.seller_name}</p>}
@@ -292,20 +332,16 @@ export function LiveStatus({
         />
       ) : unsold ? (
         renderListing(<Unsold lot={lot} />)
-      ) : !live && !scheduled && !cancelled ? (
+      ) : !live && !cancelled ? (
         renderDetail(<Result lot={lot} terms={terms} />)
       ) : (
         renderDetail(
           <>
             <div>
-              {scheduled || cancelled ? "Starting price" : "Current price"}
+              {cancelled ? "Starting price" : "Current price"}
               <br />
               <strong className="price">
-                {formatUsd(
-                  scheduled || cancelled
-                    ? lot.start_price_cents
-                    : lot.current_price_cents,
-                )}
+                {formatUsd(cancelled ? lot.start_price_cents : lot.current_price_cents)}
               </strong>
             </div>
             {!cancelled && <Timing lot={lot} clock={view.clock} />}
@@ -326,8 +362,6 @@ export function LiveStatus({
                   View cancellation
                 </Link>
               </>
-            ) : scheduled ? (
-              <p>Bidding opens at the scheduled start.</p>
             ) : lot.can_bid ? (
               <p role="alert">That didn’t go through. Try again.</p>
             ) : gate ? (

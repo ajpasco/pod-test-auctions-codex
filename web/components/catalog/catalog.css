@@ -475,7 +475,7 @@ body:has(.catalog) > nav::before {
   .catalog header a {
     padding-inline: 6px;
   }
-  .catalog header a[href$="ending"] {
+  .catalog:not(.scheduled-lot) header a[href$="ending"] {
     display: none;
   }
   body:has(.catalog) > nav .action {

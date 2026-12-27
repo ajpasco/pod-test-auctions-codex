@@ -48,3 +48,10 @@ export function formatDeadline(instant: string, timeZone?: string) {
     second: "2-digit", timeZone, timeZoneName: "short",
   }).format(new Date(instant));
 }
+
+export function formatScheduledDuration(seconds: number | null, start: string, end: string) {
+  // Older scheduled lots only carry the interval, before any live extensions.
+  const duration = seconds ?? (Date.parse(end) - Date.parse(start)) / 1000;
+  const days = duration / 86400;
+  return days + (days === 1 ? " day" : " days");
+}

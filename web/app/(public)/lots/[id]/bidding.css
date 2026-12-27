@@ -218,3 +218,44 @@ body:has(.tracking-history) > nav { order: 0; }
     margin: 0;
   }
 }
+
+.catalog.scheduled-lot {
+  font-size: 16px;
+  padding-block: 32px;
+  overflow-wrap: anywhere;
+}
+.scheduled-lot h1 {
+  margin-bottom: 16px;
+  font-size: 32px;
+}
+.scheduled-body {
+  max-width: 472px;
+  margin-inline: auto;
+}
+.scheduled-body .lot-images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.scheduled-body h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.scheduled-body dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.scheduled-body dt { color: var(--muted); }
+.scheduled-body dd { margin: 0; }
+.scheduled-body .notice {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+@media (max-width: 670px) {
+  .catalog.scheduled-lot { padding: 24px 16px; }
+  .scheduled-body .surface { padding: 16px; }
+}
