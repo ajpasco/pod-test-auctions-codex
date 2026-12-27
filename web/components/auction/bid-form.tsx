@@ -11,7 +11,6 @@ import { useSearchParams } from "next/navigation";
 import { UnavailableBids } from "../account/delete-account";
 import { BidPanel, BidNotice } from "./bid-panel";
 import {
-  downloadLog,
   type PublicEvidence,
   getBidTerms,
   reviewBid,
@@ -30,7 +29,8 @@ import {
   parseUsd,
 } from "../../lib/format";
 import { sessionChannel } from "../../lib/account-entry";
-import { sameListingEdit, sessionDenied } from "../../lib/live";
+import { EndedLog } from "../verify/save-log";
+import { downloadLiveLog, sameListingEdit, sessionDenied } from "../../lib/live";
 import { Timing } from "../catalog/gallery";
 import { ACTION_FAILURE } from "../../lib/action-state";
 import { BidAccepted, BidOutcome } from "./bid-outcome";
@@ -336,13 +336,13 @@ function Tracking({
   const { id, title, lot_number } = lot;
   const { bid_count: count, previous } = terms;
   const fromListings = useSearchParams().get("back") === "/seller-listings";
-  const [log, setLog] = useState<PublicEvidence>();
+  const [log, setLog] = useState<PublicEvidence | null>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    downloadLog(id, { signal })
+    downloadLiveLog(id, signal)
       .then((value) => {
         if (!signal.aborted) {
           setLog(value);
@@ -393,6 +393,8 @@ function Tracking({
               Try again
             </button>
           </p>
+        ) : log === null ? (
+          <EndedLog id={id} />
         ) : !log ? (
           <p>Loading…</p>
         ) : (

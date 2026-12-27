@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.dependencies import CurrentUser, DatabaseSession
 from app.errors import ErrorDetail
@@ -31,10 +31,12 @@ async def check_receipt(code: str, session: DatabaseSession) -> AcceptedReceipt:
 @router.get(
     "/auctions/{id}/log",
     operation_id="downloadLog",
-    responses={404: {"model": ErrorDetail}},
+    responses={404: {"model": ErrorDetail}, 409: {"model": ErrorDetail}},
 )
-async def download_log(id: UUID, session: DatabaseSession) -> PublicEvidence:
-    return await public_log(session, id)
+async def download_log(
+    id: UUID, session: DatabaseSession, request: Request
+) -> PublicEvidence:
+    return await public_log(session, id, live_only="x-live-only" in request.headers)
 
 
 @router.get("/auctions/{id}/recent-bids", operation_id="getRecentBids")

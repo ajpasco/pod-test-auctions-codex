@@ -24,7 +24,9 @@ FACTS = {
 }
 
 
-async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
+async def public_log(
+    session: AsyncSession, auction: UUID, *, live_only: bool = False
+) -> PublicEvidence:
     # Read status and events in one snapshot so a racing close can't mix
     # a sealed status with its subsequent reveals.
     event = log_entries.c
@@ -47,6 +49,8 @@ async def public_log(session: AsyncSession, auction: UUID) -> PublicEvidence:
     digest = None
     entries = []
     for row in rows:
+        if live_only and row.status != "live":
+            raise HTTPException(409, "This auction is no longer live.")
         cancelled = row.status == "cancelled"
         if row.kind == "reveal" and row.status not in ("sold", "unsold"):
             continue

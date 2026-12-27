@@ -605,7 +605,63 @@ dialog:not([open]) { display: none; }
     <a class="button" id="cancelled-listing-back" href="#deletion-listings">View your listings</a>
   </div>
 </section>
-<section id="seller-bids" class="screen " aria-labelledby="seller-bids-heading"><h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2><div class="surface narrow"><h3>Leica M6 Classic</h3><dl><dt>Current price</dt><dd>$2,875.00</dd><dt>Bids</dt><dd>19</dd></dl><p class="notice ">This auction has bids and can only be cancelled by an admin.</p><a class="button" href="#deletion-leica" data-seller-tracking>View public log</a></div>
+<section id="seller-bids" class="screen" aria-labelledby="seller-bids-heading">
+  <style>
+    #seller-manage-1268:not(:target), #seller-manage-1268:target ~ * { display: none; }
+  </style>
+  <div id="seller-manage-1268" tabindex="-1">
+    <h2 class="screen-heading">Manage listing</h2>
+    <div class="wide stack">
+      <article class="surface">
+        <ul class="log"><li><span>Leica M6 Classic</span><span>Live</span></li></ul>
+        <div class="stack compact">
+          <p class="muted">Lot 1268 · Leica M6 Classic</p>
+          <p>Cameras · $2,875.00 · 19 accepted bids · Ends <time>Dec 19, 1:14 AM EST</time></p>
+          <p>This auction has bids and can only be cancelled by an admin.</p>
+          <div class="row"><a class="button" href="#seller-bids">View public listing</a></div>
+        </div>
+      </article>
+      <div class="row"><a class="button" href="#seller-listings">View your listings</a><a class="button" href="#sell">Create a listing</a></div>
+    </div>
+  </div>
+  <h2 class="screen-heading" id="seller-bids-heading">Seller view after the first bid</h2>
+  <div class="surface live-detail">
+    <header class="row" style="display: flex">
+      <button type="button" data-watch="1268" aria-label="Watch Leica M6 Classic" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-heart"></use></svg><span>Watch</span></button>
+      <a class="button" href="#browse">Back to Browse</a>
+    </header>
+    <div class="live-picture">
+      <figure class="art camera" role="img" aria-label="Original placeholder illustration of Leica M6 Classic"><span></span></figure>
+    </div>
+    <div class="surface live-panel">
+      <span class="muted">Live · Lot 1268 · Cameras</span>
+      <h3>Leica M6 Classic</h3>
+      <div>Current price<br><strong class="price">$2,875.00</strong></div>
+      <time>1h 11m</time>
+      <p>Ends <time>Dec 19, 1:14 AM EST</time></p>
+      <p>19 accepted bids</p>
+      <p>Bidding unavailable. You can’t bid on your own lot.</p>
+      <details class="item-details" id="seller-tracking">
+        <summary>Bid history</summary>
+        <ul class="log">
+          <li><span>Bid 19 · Bidder 24</span><span>Sealed</span></li>
+          <li><span>Bid 18 · Bidder 1</span><span>Sealed</span></li>
+          <li><span>Bid 17 · Bidder 13</span><span>Sealed</span></li>
+        </ul>
+        <a class="button" href="#receipt-match">Check an earlier live receipt</a>
+        <div><a class="button" download="lotline-1268.json" href="data:application/json;charset=utf-8,%7B%22demo%22%3Atrue%2C%22lot%22%3A1268%2C%22title%22%3A%22Leica%20M6%20Classic%22%2C%22start%22%3A2425%2C%22step%22%3A25%2C%22closed%22%3Afalse%2C%22price%22%3A2875%2C%22bids%22%3A%5B%7B%22bidder%22%3A15%2C%22seq%22%3A1%2C%22time%22%3A1797653200019%2C%22seal%22%3A%2210ae7c591f697f637522e3d6e0c241edd1640bf1a649847a7f13e6f355388140%22%2C%22hash%22%3A%224b19e7e99b7c8452a23112fa07d72a783f160ba4878fd1b6cb825c17a775b75c%22%2C%22code%22%3A%221-4b19e7e99b7c%22%7D%2C%7B%22bidder%22%3A3%2C%22seq%22%3A2%2C%22time%22%3A1797653396019%2C%22seal%22%3A%22e48a6efe3b060717161a2fd5f232b64668b74958d29aceacbfa541050728691f%22%2C%22hash%22%3A%22c17f9f22a88ffc39a114b245c5a618ca6ce8b13b36a04b67a4d37dd6c4d6fb9b%22%2C%22code%22%3A%222-c17f9f22a88f%22%7D%2C%7B%22bidder%22%3A10%2C%22seq%22%3A3%2C%22time%22%3A1797653592019%2C%22seal%22%3A%22b0b759c04616eda46515066e763fe5458f7f7bae52254db254841d4b89280c8a%22%2C%22hash%22%3A%22593cdfee21068a8570270a51650f83f932de571ebcea9d53eda266eecf912c63%22%2C%22code%22%3A%223-593cdfee2106%22%7D%2C%7B%22bidder%22%3A17%2C%22seq%22%3A4%2C%22time%22%3A1797653788019%2C%22seal%22%3A%221df9989eb64448429d97c397a50cf31dee910f00de2c0d33059f9f0efe3d26a9%22%2C%22hash%22%3A%22f6c6c311dcdce25f911d5a2ca5db0249cd454427698e8f0252e097e154e25612%22%2C%22code%22%3A%224-f6c6c311dcdc%22%7D%2C%7B%22bidder%22%3A5%2C%22seq%22%3A5%2C%22time%22%3A1797653984019%2C%22seal%22%3A%2224f720064b530ff51a69ebcec0b6a1d13984c5519463153b8b46ebf2546fe983%22%2C%22hash%22%3A%22c2dcc00bfb844f114ef86dc53df6c03c7492035aa15e88daa7c5f6d405372adf%22%2C%22code%22%3A%225-c2dcc00bfb84%22%7D%2C%7B%22bidder%22%3A12%2C%22seq%22%3A6%2C%22time%22%3A1797654180019%2C%22seal%22%3A%22869e05de3b58218186314a9e8db347a0a37f5fb48b12e043880302e1e4d5f762%22%2C%22hash%22%3A%22e49c4e106e9c5165d5994f825c69f4b68070471622746e02dafce636f8c95ecb%22%2C%22code%22%3A%226-e49c4e106e9c%22%7D%2C%7B%22bidder%22%3A19%2C%22seq%22%3A7%2C%22time%22%3A1797654376019%2C%22seal%22%3A%228343d5936457d8d13c770052d2c59da685f577e6e42c90d2b6a34187fa2426b6%22%2C%22hash%22%3A%2281dc630738d5acd74e1adc4ff89a5ef225be1dd6d81f6132ba5a6b4a075c4428%22%2C%22code%22%3A%227-81dc630738d5%22%7D%2C%7B%22bidder%22%3A7%2C%22seq%22%3A8%2C%22time%22%3A1797654572019%2C%22seal%22%3A%2283132d5a774da4f744fef526294638d2876bb23334bd954794d925f81c6b1153%22%2C%22hash%22%3A%22b3acadc7dd899863b2f314ba3a0f402e518b5915b8393fc8a9e90540470f1801%22%2C%22code%22%3A%228-b3acadc7dd89%22%7D%2C%7B%22bidder%22%3A14%2C%22seq%22%3A9%2C%22time%22%3A1797654768019%2C%22seal%22%3A%22f8452ce7d8bfba46303b725e7cc6c2b046672a5689d0c1fc4d0ab9f0e1d24b85%22%2C%22hash%22%3A%22c49ef6d33ce92df124d54999b03df3edd2c690ab3361431db863680af1d6803d%22%2C%22code%22%3A%229-c49ef6d33ce9%22%7D%2C%7B%22bidder%22%3A2%2C%22seq%22%3A10%2C%22time%22%3A1797654964019%2C%22seal%22%3A%228aa6e1fa36305219385ee88dcda9f32dfe036077d6088b5c915eb5bf124fc233%22%2C%22hash%22%3A%220c0a2dcfdce24d2424dfd3b6da02d779cdeb6c948c326c0a29a48269d3712fd2%22%2C%22code%22%3A%2210-0c0a2dcfdce2%22%7D%2C%7B%22bidder%22%3A9%2C%22seq%22%3A11%2C%22time%22%3A1797655160019%2C%22seal%22%3A%223b72ab38fbb25849ec9673486a3199ce9883792735452e0bae753c2a3825da77%22%2C%22hash%22%3A%22117f0841e1cf111dbbd64c2dc7bebe3ebc7cab8f5f257051b1124cc34f966dd2%22%2C%22code%22%3A%2211-117f0841e1cf%22%7D%2C%7B%22bidder%22%3A16%2C%22seq%22%3A12%2C%22time%22%3A1797655356019%2C%22seal%22%3A%22e1dc627c23f9cbcf513502a7002abf29a8fcc04bf24e384c88bcc446f1047f39%22%2C%22hash%22%3A%22cbc7bc4ff732c03230c7f7ea84d15ddfb0b1acd52233393187df75ed0959704f%22%2C%22code%22%3A%2212-cbc7bc4ff732%22%7D%2C%7B%22bidder%22%3A4%2C%22seq%22%3A13%2C%22time%22%3A1797655552019%2C%22seal%22%3A%22d5ace30f5e0ec029da416ddc49acc3878532988c77e77274848b3303eeb21e52%22%2C%22hash%22%3A%22ccdcf5b861b6afb1a918f88ca199631ca5bf0189109a1be02a580c2454c704f6%22%2C%22code%22%3A%2213-ccdcf5b861b6%22%7D%2C%7B%22bidder%22%3A11%2C%22seq%22%3A14%2C%22time%22%3A1797655748019%2C%22seal%22%3A%221ff631af841a4e74fd4f052bf92977d1e478a734381f140a44ffd7047a70ee33%22%2C%22hash%22%3A%223075fd452a2ee55c556df32b41dada39eb84dbebb46402c129adcb960188923a%22%2C%22code%22%3A%2214-3075fd452a2e%22%7D%2C%7B%22bidder%22%3A18%2C%22seq%22%3A15%2C%22time%22%3A1797655944019%2C%22seal%22%3A%22bd12cab33e78f7e12a248fba3d99299f15e2ad7c9898020b3a9f10e26ba60e52%22%2C%22hash%22%3A%22568fbe989b4abc557180b4e7ec113dddcb37c050bc107ac9184e2b5ba6556c02%22%2C%22code%22%3A%2215-568fbe989b4a%22%7D%2C%7B%22bidder%22%3A6%2C%22seq%22%3A16%2C%22time%22%3A1797656140019%2C%22seal%22%3A%22391e9e7641f87d55788eecefeae12e62de1a51aeee73557b684630832e3b8805%22%2C%22hash%22%3A%225d6afe6226073307e8f732af2130c0851da491a401d57e18ac217b6293618f76%22%2C%22code%22%3A%2216-5d6afe622607%22%7D%2C%7B%22bidder%22%3A13%2C%22seq%22%3A17%2C%22time%22%3A1797656336019%2C%22seal%22%3A%22b00fbda500658ef3e799788d842da20dc232cd751a6cecd2f77bf9350b79e2ba%22%2C%22hash%22%3A%2207bd4d2d0bb44bbfe37cbbff4edd48ddee5b85e953bc99a3fdd9e6fe3c1b6e11%22%2C%22code%22%3A%2217-07bd4d2d0bb4%22%7D%2C%7B%22bidder%22%3A1%2C%22seq%22%3A18%2C%22time%22%3A1797656532019%2C%22seal%22%3A%22f2370fa9bd6a63b3e8417d196bb72928ba13cc71ac44f26e6cee8b80b0c21368%22%2C%22hash%22%3A%22125646494d9442944c19f12ee5464c9565de79872401a4de9d6948985eb93755%22%2C%22code%22%3A%2218-125646494d94%22%7D%2C%7B%22bidder%22%3A24%2C%22seq%22%3A19%2C%22time%22%3A1797656604260%2C%22seal%22%3A%22edacdf02d6f8572092b311f7ca5400e42ab3b0e90400ce36c9fd1d7985c82f4a%22%2C%22hash%22%3A%22539e8ce3500cfc81ea8a7751e52820e788a76defb723e316b290ace4fc8de039%22%2C%22code%22%3A%2219-539e8ce3500c%22%7D%5D%7D">Save live log</a></div>
+      </details>
+    </div>
+    <div class="stack">
+      <h3 class="about-heading">About this lot</h3>
+      <p>Black chrome 35mm rangefinder with bright frame lines and a working light meter.</p>
+      <p>This auction has bids and can only be cancelled by an admin.</p>
+      <a class="button" href="#seller-manage-1268">Manage listing</a>
+      <p>Condition · Used</p>
+      <p>Location · Boston, MA</p>
+      <p>Starting price $2,425.00 · Starts <time>Dec 16, 1:14 AM EST</time></p>
+    </div>
+  </div>
 </section>
 <section id="seller-own-bid" class="screen " aria-labelledby="seller-own-bid-heading"><h2 class="screen-heading" id="seller-own-bid-heading">Seller tries to bid on their listing</h2><div class="surface narrow"><p class="notice error">You can’t bid on your own listing.</p><a class="button" href="#seller-listings">Back to your listings</a></div>
 </section>
@@ -2241,6 +2297,11 @@ try { saved = new Set(JSON.parse(localStorage.getItem('lotline-preview-watches')
 function updateWatchlist() {
   document.querySelectorAll('[data-watch]').forEach((control) => {
     control.setAttribute('aria-pressed', String(saved.has(control.dataset.watch)));
+    if (control.closest('#seller-bids')) {
+      const label = saved.has(control.dataset.watch) ? 'Unwatch' : 'Watch';
+      control.querySelector('span').textContent = label;
+      control.setAttribute('aria-label', label + ' Leica M6 Classic');
+    }
   });
   const items = byId('watch-items');
   items.replaceChildren();
@@ -2682,14 +2743,10 @@ byId('confirm-cancel-listing').addEventListener('click', () => {
 });
 document.querySelectorAll('a[href="#deletion-leica"]').forEach((action) => {
   action.addEventListener('click', () => {
-    const sellerTracking = action.hasAttribute('data-seller-tracking');
-    byId('leica-tracking-notice').textContent = sellerTracking ?
-      'This auction has accepted bids. Only an admin can cancel it.' :
-      'Deletion pending. You can follow this auction and complete any order if you win.';
-    byId('deletion-leica-heading').textContent = sellerTracking ? 'Leica · Public bid history' : 'Leica · Tracking during deletion';
     const back = byId('leica-tracking-back');
-    back.href = sellerTracking ? '#seller-bids' : '#' + (action.closest('section')?.id === 'deletion-listings' ? 'deletion-listings' : 'deletion-pending');
-    back.textContent = sellerTracking ? 'Back to seller view' : (back.hash === '#deletion-listings' ? 'Back to listings' : 'Back to deletion status');
+    const fromListings = action.closest('section')?.id === 'deletion-listings';
+    back.href = fromListings ? '#deletion-listings' : '#deletion-pending';
+    back.textContent = fromListings ? 'Back to listings' : 'Back to deletion status';
   });
 });
 document.querySelectorAll('[data-listing-form]').forEach((form) => {
