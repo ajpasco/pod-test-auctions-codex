@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  startTransition,
   useCallback,
   useEffect,
   useRef,
@@ -76,6 +77,9 @@ export function SellerListings({
     mode: Action;
     message: string;
   }>();
+  const cancelledId = useSearchParams().get("cancelled");
+  const showingCancellation =
+    result?.mode === "cancel" && (single || cancelledId === result.id);
   const returnTo = useRef(single ? "" : "seller-listings");
   const selected = lots.find(
     (lot) =>
@@ -85,9 +89,14 @@ export function SellerListings({
   useEffect(() => {
     if (!selection && returnTo.current) {
       document.getElementById(returnTo.current)?.focus();
-      returnTo.current = "";
+      returnTo.current = showingCancellation ? "seller-listings" : "";
     }
-  }, [selection]);
+  }, [selection, showingCancellation]);
+
+  // Close the form before waiting for updated listings and permissions.
+  useEffect(() => {
+    if (result && result.id !== lastBlocker) router.refresh();
+  }, [result, lastBlocker, router]);
 
   if (selection && selected) {
     const { mode, id } = selection;
@@ -101,14 +110,17 @@ export function SellerListings({
           base={base}
           mode={mode}
           close={(message) => {
-            if (initialCancel)
-              window.history.replaceState(null, "", "/seller-listings");
             returnTo.current = (message ? "status" : mode) + "-" + id;
-            setSelection(undefined);
-            if (message) {
-              setResult({ id, mode, message });
-              if (id !== lastBlocker) router.refresh();
-            }
+            startTransition(() => {
+              // Give the result its own URL so navigating to the bare
+              // listings URL exits it even when the page stays mounted.
+              if (message && mode === "cancel" && !single)
+                window.history.replaceState(null, "", "?cancelled=" + id);
+              else if (initialCancel)
+                window.history.replaceState(null, "", features.sellerListings.href);
+              setSelection(undefined);
+              if (message) setResult({ id, mode, message });
+            });
           }}
         />
         {!pendingDeletion && mode === "cancel" && (
@@ -120,7 +132,7 @@ export function SellerListings({
   }
 
   const cancelled =
-    result?.mode === "cancel" && lots.find((lot) => lot.id === result.id);
+    showingCancellation && lots.find((lot) => lot.id === result.id);
   if (cancelled) {
     return (
       <main className={styles.sell}>
@@ -132,13 +144,14 @@ export function SellerListings({
           aria-labelledby="cancelled-title"
           aria-describedby="cancelled-lot"
         >
-          <h2 id="cancelled-title">{cancelled.title}</h2>
-          <span id="cancelled-lot" hidden>
-            Cancelled · Lot {cancelled.lot_number}
-          </span>
+          <div>
+            <h2 id="cancelled-title">{cancelled.title}</h2>
+            <span id="cancelled-lot" className="muted">
+              Cancelled · Lot {cancelled.lot_number}
+            </span>
+          </div>
           <p role="status">{result.message}</p>
           {cancelled.id !== lastBlocker && (
-            // Reload even on the same URL to clear the result and fetch current permissions.
             <a
               className="action"
               href={features.sellerListings.href}
@@ -177,7 +190,8 @@ export function SellerListings({
         {lots.map((lot) => {
           const { id, title, status } = lot;
           const live = status === "live" && !lot.bid_count;
-          const message = result?.id === id && result.message;
+          const message =
+            result?.mode === "edit" && result.id === id && result.message;
           function choose(mode: Action) {
             setResult(undefined);
             setSelection({ id, mode });
