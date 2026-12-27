@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  startTransition,
   useCallback,
   useEffect,
   useRef,
@@ -18,6 +19,7 @@ import {
   getSessionCsrf,
   type ManagedLot,
 } from "../../lib/api";
+import { features } from "../../lib/feature-availability";
 import { formatUsd, formatCount, localDateInput } from "../../lib/format";
 import { useDeletionMonitor, type DeletionSnapshot } from "../account/delete-account";
 import { LocalTime } from "../catalog/gallery";
@@ -27,7 +29,13 @@ type Action = "edit" | "cancel";
 
 // Deletion can start in another tab after the confirmation was opened.
 // Refresh the server permissions without discarding the selected lot.
-function WatchCancellation({ member }: { member: string }) {
+function WatchCancellation({
+  member,
+  pending = false,
+}: {
+  member: string;
+  pending?: boolean;
+}) {
   const router = useRouter();
   const update = useCallback(
     (status: DeletionSnapshot) => {
@@ -35,7 +43,7 @@ function WatchCancellation({ member }: { member: string }) {
     },
     [router],
   );
-  useDeletionMonitor(member, update);
+  useDeletionMonitor(member, pending ? undefined : update);
   return null;
 }
 
@@ -47,6 +55,7 @@ export function SellerListings({
   single,
   pendingDeletion,
   lastBlocker,
+  trackingLinks,
   children,
 }: {
   member: string;
@@ -56,14 +65,22 @@ export function SellerListings({
   single: boolean;
   pendingDeletion: boolean;
   lastBlocker?: string;
+  trackingLinks: ReactNode[];
   children: ReactNode;
 }) {
   const router = useRouter();
   const [selection, setSelection] = useState<
     { id: string; mode: Action } | undefined
   >(initialCancel ? { id: initialCancel, mode: "cancel" } : undefined);
-  const [result, setResult] = useState<{ id: string; message: string }>();
-  const returnTo = useRef("");
+  const [result, setResult] = useState<{
+    id: string;
+    mode: Action;
+    message: string;
+  }>();
+  const cancelledId = useSearchParams().get("cancelled");
+  const showingCancellation =
+    result?.mode === "cancel" && (single || cancelledId === result.id);
+  const returnTo = useRef(single ? "" : "seller-listings");
   const selected = lots.find(
     (lot) =>
       lot.id === selection?.id &&
@@ -72,9 +89,14 @@ export function SellerListings({
   useEffect(() => {
     if (!selection && returnTo.current) {
       document.getElementById(returnTo.current)?.focus();
-      returnTo.current = "";
+      returnTo.current = showingCancellation ? "seller-listings" : "";
     }
-  }, [selection]);
+  }, [selection, showingCancellation]);
+
+  // Close the form before waiting for updated listings and permissions.
+  useEffect(() => {
+    if (result && result.id !== lastBlocker) router.refresh();
+  }, [result, lastBlocker, router]);
 
   if (selection && selected) {
     const { mode, id } = selection;
@@ -88,14 +110,17 @@ export function SellerListings({
           base={base}
           mode={mode}
           close={(message) => {
-            if (initialCancel)
-              window.history.replaceState(null, "", "/seller-listings");
             returnTo.current = (message ? "status" : mode) + "-" + id;
-            setSelection(undefined);
-            if (message) {
-              setResult({ id, message });
-              if (id !== lastBlocker) router.refresh();
-            }
+            startTransition(() => {
+              // Give the result its own URL so navigating to the bare
+              // listings URL exits it even when the page stays mounted.
+              if (message && mode === "cancel" && !single)
+                window.history.replaceState(null, "", "?cancelled=" + id);
+              else if (initialCancel)
+                window.history.replaceState(null, "", features.sellerListings.href);
+              setSelection(undefined);
+              if (message) setResult({ id, mode, message });
+            });
           }}
         />
         {!pendingDeletion && mode === "cancel" && (
@@ -106,9 +131,49 @@ export function SellerListings({
     );
   }
 
+  const cancelled =
+    showingCancellation && lots.find((lot) => lot.id === result.id);
+  if (cancelled) {
+    return (
+      <main className={styles.sell}>
+        <h1 id={"status-" + cancelled.id} tabIndex={-1}>
+          Listing cancelled
+        </h1>
+        <article
+          className={"surface stack " + styles.narrow}
+          aria-labelledby="cancelled-title"
+          aria-describedby="cancelled-lot"
+        >
+          <div>
+            <h2 id="cancelled-title">{cancelled.title}</h2>
+            <span id="cancelled-lot" className="muted">
+              Cancelled · Lot {cancelled.lot_number}
+            </span>
+          </div>
+          <p role="status">{result.message}</p>
+          {cancelled.id !== lastBlocker && (
+            <a
+              className="action"
+              href={features.sellerListings.href}
+              aria-describedby="cancelled-lot"
+            >
+              View your listings
+            </a>
+          )}
+        </article>
+        {trackingLinks.length > 0 && (
+          <div className={`stack ${styles.narrow} ${styles.manage}`}>
+            {trackingLinks}
+          </div>
+        )}
+        <WatchCancellation member={member} pending={pendingDeletion} />
+      </main>
+    );
+  }
+
   return (
     <main className={styles.sell}>
-      <h1>
+      <h1 id="seller-listings" tabIndex={-1}>
         {single ? "Manage listing" : "Seller listings"}
         {pendingDeletion && " · Deletion pending"}
       </h1>
@@ -125,7 +190,8 @@ export function SellerListings({
         {lots.map((lot) => {
           const { id, title, status } = lot;
           const live = status === "live" && !lot.bid_count;
-          const message = result?.id === id && result.message;
+          const message =
+            result?.mode === "edit" && result.id === id && result.message;
           function choose(mode: Action) {
             setResult(undefined);
             setSelection({ id, mode });
@@ -203,7 +269,7 @@ export function SellerListings({
                       Edit
                     </button>
                   )}
-                  {lot.can_manage && !(id === lastBlocker && message) && (
+                  {lot.can_manage && (
                     <button
                       className="action"
                       id={"cancel-" + id}
