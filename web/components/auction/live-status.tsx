@@ -109,8 +109,11 @@ export function LiveStatus({
       Manage listing
     </Link>
   );
+  const scheduledCard = scheduled && !reconnecting && !pending && !late;
+  // The listing and actions change position on reconnect. Key both levels
+  // so the same Watch button keeps keyboard focus and any pending action.
   const navigation = (
-    <header className="actions">
+    <header key="actions" className="actions">
       {watch}
       {bidding && !reconnecting && terms && !terms.unavailable && (
         <Link href="#bid" className="action">
@@ -118,7 +121,7 @@ export function LiveStatus({
         </Link>
       )}
       {results}
-      {browse}
+      {scheduledCard ? manage : browse}
     </header>
   );
   const unsold = lot.status === "unsold";
@@ -171,11 +174,11 @@ export function LiveStatus({
       </main>
     );
   }
-  if (scheduled && !reconnecting) {
+  if (scheduledCard) {
     return (
       <main className="catalog scheduled-lot">
         <h1>Scheduled lot</h1>
-        <div className="stack scheduled-body">
+        <div key="listing" className="stack scheduled-body">
           <section className="surface stack">
             {children}
             <h2>{lot.title}</h2>
@@ -201,11 +204,7 @@ export function LiveStatus({
             Lot {lot.lot_number} · {formatCount(lot.bid_count)} accepted bids
             {lot.condition && " · Condition · " + lot.condition}
           </p>
-          <div className="actions">
-            {watch}
-            {results}
-            {manage}
-          </div>
+          {navigation}
         </div>
       </main>
     );
@@ -282,7 +281,7 @@ export function LiveStatus({
 
   function renderListing(panel: ReactNode) {
     return (
-      <div className={showPanel ? "detail stack lot-status" : "detail stack"}>
+      <div key="listing" className={showPanel ? "detail stack lot-status" : "detail stack"}>
         {navigation}
         {eligible ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
         {panel}
