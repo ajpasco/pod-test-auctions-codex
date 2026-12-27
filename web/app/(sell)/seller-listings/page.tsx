@@ -39,6 +39,19 @@ export default async function Listings({
     );
   }
   const pending = deletion.state === "pending";
+  const trackingLinks = pending
+    ? deletion.obligations
+        .filter((item) => item.kind === "bid")
+        .map((item) => (
+          <a
+            className="action"
+            key={item.id}
+            href={"/lots/" + item.id + "?back=%2Fseller-listings"}
+          >
+            With accepted bids · Track {item.title}
+          </a>
+        ))
+    : [];
   return (
     <SellerListings
       key={viewer.member.id}
@@ -48,6 +61,7 @@ export default async function Listings({
       base={publicImageUrl}
       single={!!lot}
       pendingDeletion={pending}
+      trackingLinks={trackingLinks}
       lastBlocker={
         pending && deletion.obligations.length === 1
           ? deletion.obligations[0].id
@@ -65,13 +79,7 @@ export default async function Listings({
             <button className="action" disabled>
               Create listing
             </button>
-            {deletion.obligations
-              .filter((item) => item.kind === "bid")
-              .map((item) => (
-                <a className="action" key={item.id} href={"/lots/" + item.id + "?back=%2Fseller-listings"}>
-                  With accepted bids · Track {item.title}
-                </a>
-              ))}
+            {trackingLinks}
             <PendingDeletion member={viewer.member.id} />
           </>
         ) : (

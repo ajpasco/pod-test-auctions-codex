@@ -18,6 +18,7 @@ import {
   getSessionCsrf,
   type ManagedLot,
 } from "../../lib/api";
+import { features } from "../../lib/feature-availability";
 import { formatUsd, formatCount, localDateInput } from "../../lib/format";
 import { useDeletionMonitor, type DeletionSnapshot } from "../account/delete-account";
 import { LocalTime } from "../catalog/gallery";
@@ -27,7 +28,13 @@ type Action = "edit" | "cancel";
 
 // Deletion can start in another tab after the confirmation was opened.
 // Refresh the server permissions without discarding the selected lot.
-function WatchCancellation({ member }: { member: string }) {
+function WatchCancellation({
+  member,
+  pending = false,
+}: {
+  member: string;
+  pending?: boolean;
+}) {
   const router = useRouter();
   const update = useCallback(
     (status: DeletionSnapshot) => {
@@ -35,7 +42,7 @@ function WatchCancellation({ member }: { member: string }) {
     },
     [router],
   );
-  useDeletionMonitor(member, update);
+  useDeletionMonitor(member, pending ? undefined : update);
   return null;
 }
 
@@ -47,6 +54,7 @@ export function SellerListings({
   single,
   pendingDeletion,
   lastBlocker,
+  trackingLinks,
   children,
 }: {
   member: string;
@@ -56,14 +64,19 @@ export function SellerListings({
   single: boolean;
   pendingDeletion: boolean;
   lastBlocker?: string;
+  trackingLinks: ReactNode[];
   children: ReactNode;
 }) {
   const router = useRouter();
   const [selection, setSelection] = useState<
     { id: string; mode: Action } | undefined
   >(initialCancel ? { id: initialCancel, mode: "cancel" } : undefined);
-  const [result, setResult] = useState<{ id: string; message: string }>();
-  const returnTo = useRef("");
+  const [result, setResult] = useState<{
+    id: string;
+    mode: Action;
+    message: string;
+  }>();
+  const returnTo = useRef(single ? "" : "seller-listings");
   const selected = lots.find(
     (lot) =>
       lot.id === selection?.id &&
@@ -93,7 +106,7 @@ export function SellerListings({
             returnTo.current = (message ? "status" : mode) + "-" + id;
             setSelection(undefined);
             if (message) {
-              setResult({ id, message });
+              setResult({ id, mode, message });
               if (id !== lastBlocker) router.refresh();
             }
           }}
@@ -106,9 +119,48 @@ export function SellerListings({
     );
   }
 
+  const cancelled =
+    result?.mode === "cancel" && lots.find((lot) => lot.id === result.id);
+  if (cancelled) {
+    return (
+      <main className={styles.sell}>
+        <h1 id={"status-" + cancelled.id} tabIndex={-1}>
+          Listing cancelled
+        </h1>
+        <article
+          className={"surface stack " + styles.narrow}
+          aria-labelledby="cancelled-title"
+          aria-describedby="cancelled-lot"
+        >
+          <h2 id="cancelled-title">{cancelled.title}</h2>
+          <span id="cancelled-lot" hidden>
+            Cancelled · Lot {cancelled.lot_number}
+          </span>
+          <p role="status">{result.message}</p>
+          {cancelled.id !== lastBlocker && (
+            // Reload even on the same URL to clear the result and fetch current permissions.
+            <a
+              className="action"
+              href={features.sellerListings.href}
+              aria-describedby="cancelled-lot"
+            >
+              View your listings
+            </a>
+          )}
+        </article>
+        {trackingLinks.length > 0 && (
+          <div className={`stack ${styles.narrow} ${styles.manage}`}>
+            {trackingLinks}
+          </div>
+        )}
+        <WatchCancellation member={member} pending={pendingDeletion} />
+      </main>
+    );
+  }
+
   return (
     <main className={styles.sell}>
-      <h1>
+      <h1 id="seller-listings" tabIndex={-1}>
         {single ? "Manage listing" : "Seller listings"}
         {pendingDeletion && " · Deletion pending"}
       </h1>
@@ -203,7 +255,7 @@ export function SellerListings({
                       Edit
                     </button>
                   )}
-                  {lot.can_manage && !(id === lastBlocker && message) && (
+                  {lot.can_manage && (
                     <button
                       className="action"
                       id={"cancel-" + id}
