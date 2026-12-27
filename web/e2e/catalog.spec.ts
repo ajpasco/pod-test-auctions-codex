@@ -24,7 +24,7 @@ for (const role of ["visitor", "unconfirmed", "confirmed"]) {
       await expect(page.locator("[aria-label=Featured]")).toHaveCount(0);
       await page.getByText("Leica M6 Classic").click();
       await expect(page.getByText("About this lot")).toBeVisible();
-      const bid = page.getByRole("link",{name:"Bid",exact:true});
+      const bid = page.getByRole("link",{name:role==="visitor"?"Sign in to bid":"Bid",exact:true});
       await expect(bid).toHaveAttribute("href",role==="visitor"?"/sign-in":role==="unconfirmed"?"/confirm?reason=action":"#bid");
       await page.goto("/browse?status=scheduled");
       await expect(page.locator("article")).toContainText("$1,150.00");
