@@ -69,7 +69,7 @@ for (const timing of ["late", "early"]) {
       expect(await signin.promise).toBe(200);
       if (timing === "late") {
         expect((await checked).status()).toBe(401);
-        await expect.poll(() => page.evaluate(() => document.querySelector("h1")?.textContent)).toBe(denied);
+        await expect(page.locator("h1")).toHaveText(denied);
       }
     } finally {
       resume.resolve();
