@@ -2,37 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type AcceptedReceipt, ApiError, checkReceipt, downloadLog } from "../../lib/api";
+import { type AcceptedReceipt, ApiError, checkReceipt } from "../../lib/api";
 import { useActionState } from "../../lib/action-state";
 import { features } from "../../lib/feature-availability";
 import { formatCount } from "../../lib/format";
 import { followLot, lotClock, resultPending, type LiveView } from "../../lib/live";
 import { LocalTime, Timing } from "../catalog/gallery";
+import { SaveLog } from "./save-log";
 
 const malformedMessage = "Enter a receipt code such as 19-539e8ce3500c.";
 const unknownMessage = "No matching receipt. Check the code and try again.";
-
-function SaveLog({ id, live }: { id: string; live: boolean }) {
-  const { state, run } = useActionState<void>();
-  async function save(signal: AbortSignal) {
-    const log = await downloadLog(id, { signal });
-    const file = new Blob([JSON.stringify(log, null, 2)], { type: "application/json" });
-    const link = document.createElement("a");
-    link.download = "lotline-" + id + ".json";
-    link.href = URL.createObjectURL(file);
-    link.click();
-    URL.revokeObjectURL(link.href);
-  }
-
-  return (
-    <>
-      <button className="action" disabled={state.phase === "pending"} onClick={() => run(save)}>
-        {state.phase === "pending" ? "Saving…" : live ? "Save live log" : "Save log"}
-      </button>
-      {state.phase === "failed" && <p className="error" role="alert">{state.message}</p>}
-    </>
-  );
-}
 
 function useReceiptView(record: AcceptedReceipt | undefined, apiHost: string) {
   const start = useMemo<LiveView | undefined>(() => record && ({

@@ -124,12 +124,15 @@ function SealedRows({ id, count }: { id: string; count: number }) {
   );
 }
 
-export function LiveHistory({ id, count }: { id: string; count: number }) {
+export function LiveHistory({ id, count, children }: {
+  id: string; count: number; children?: ReactNode;
+}) {
   const [expanded, setExpanded] = useState(false);
   return (
     <details className="bid-history" onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Bid history</summary>
       {expanded && <SealedRows key={id} count={count} id={id} />}
+      {expanded && children && <div>{children}</div>}
     </details>
   );
 }

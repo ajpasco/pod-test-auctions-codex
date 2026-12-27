@@ -12,6 +12,7 @@ import { LiveHistory, ZoomPhoto } from "./live-controls";
 import { BidForm, type BidDraft } from "./bid-form";
 import { BidNotice, BidPanel } from "./bid-panel";
 import { Result, Unsold } from "./result";
+import { SaveLog } from "../verify/save-log";
 import { WatchToggle } from "../watch-toggle";
 import { Timing, LocalTime } from "../catalog/gallery";
 import type { LotDetail, BidTerms } from "../../lib/api";
@@ -93,6 +94,7 @@ export function LiveStatus({
   const scheduled = lot.status === "scheduled";
   const cancelled = lot.status === "cancelled";
   const bidding = live && !pending && !late;
+  const sellerWithBids = lot.is_owner && bidding && lot.bid_count > 0;
   const result = "/verify/lots/" + lot.id;
   const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
   const navigation = (
@@ -203,6 +205,7 @@ export function LiveStatus({
 
   function renderDetail(content: ReactNode, count?: number) {
     if (interruption) return interruption;
+    const historyCount = sellerWithBids ? lot.bid_count : eligible ? count : undefined;
     return renderListing(
       <section className="surface stack">
         <span className="state">
@@ -223,8 +226,10 @@ export function LiveStatus({
           </BidNotice>
         )}
         {content}
-        {eligible && count !== undefined && (
-          <LiveHistory id={lot.id} count={count} />
+        {historyCount !== undefined && (
+          <LiveHistory id={lot.id} count={historyCount}>
+            {sellerWithBids && <SaveLog id={lot.id} live />}
+          </LiveHistory>
         )}
       </section>,
     );
@@ -245,7 +250,7 @@ export function LiveStatus({
               {lot.duration_seconds === 86400 ? "day" : "days"}
             </p>
           )}
-          {lot.is_owner && lot.bid_count > 0 && bidding && (
+          {sellerWithBids && (
             <p>This auction has bids and can only be cancelled by an admin.</p>
           )}
           {lot.is_owner && (
