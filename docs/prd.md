@@ -2,6 +2,8 @@
 
 ## Founder's words
 
+- Re-rate every open bug.
+
 - Run 2 review objective, approved by Allan: “Determine whether this story is ready to ship. Only block delivery for demonstrated, material harm to users, business operations, data integrity or system reliability. A review with zero findings is a successful review.”
 - For story review, QA, batch review and bug triage, first ask whether a human QA tester using the app as a real user or operator would encounter and report the problem. Allan’s words were “if a human qa person would not report the problem, it is not critical”. If the answer is no, the finding does not block delivery. Record it if useful. If the answer is yes, assess actual harm. Assess confidence that the defect exists separately from how often a user or operator would encounter it.
 - On subsequent story reviews, focus on the reported fixes and any regressions they introduce. At review five, file remaining findings with evidence and named owners and continue only where the normal gates permit. Keep the required independent review and QA, all locked-test rulings and restorations, the separate test-only commit rule and required CI.
@@ -30,6 +32,12 @@
 - Founder’s requested deletion correction: “Carry pending deletion through View listings and accepted-bid links. No new listing, bid or increase through any of those paths. Preserve tracking, eligible cancellations and existing order access.”
 - Founder’s requested verification correction: “Checking the same receipt again from a live lot must keep its live context. Keep the closed example closed. Save the actual failed sealed Leica sample offline as a download with no maximums or salts.”
 - Founder’s requested publication correction: “After publishing the edited scheduled draft, show that same lot publicly with appropriate pre-bid seller edit and cancel actions.”
+
+## Launch defect re-rating
+
+December 25 launch re-rating, Orca decisions `msg_615b4b16af17` and `msg_5a33e7fdae39`. Apply the severity and category rules in `guides/defects.md`, `AGENTS.md` and `pod.config`. The withdrawn story and spec rating instructions no longer apply. Opus 5.6 identified BUG-110, BUG-124, BUG-125, BUG-162, BUG-178, BUG-185, BUG-207, BUG-209 and BUG-243 for the founder as visual cases that meet the guide. Apply the guide's screenshot evidence rules and judge the other open visual bugs as well. In the re-rated list, give every open visual bug's current and proposed severity, reason, and the existing app and mockup screenshot file paths. Say which screenshot is missing if either is unavailable. Use existing files in the project worktrees and QA clones. Take no new screenshots for this re-rating. Account for every open bug in the report, grouping unchanged nonvisual IDs if helpful. Preserve the six recorded labels and their before-release decisions. Bring ratings and evidence to Allan for disposition decisions.
+
+The [independent batch review](../.pod/reports/lotline-run2-launch-batch-review-20261225T202558Z.md) refers to these nine cases as Allan’s list. The list came from Opus 5.6. Allan’s instruction was to re-rate every open bug.
 
 ## Users
 

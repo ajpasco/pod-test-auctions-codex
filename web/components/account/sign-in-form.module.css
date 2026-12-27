@@ -3,13 +3,30 @@
   padding-inline: 16px;
 }
 
+.entryPage {
+  max-inline-size: 1440px;
+  padding-inline: clamp(16px, 5.4vw, 78px);
+}
+
+@media (max-width: 670px) {
+  .entryPage { padding: 24px 16px; }
+}
+
+.page > h1,
 .panel {
   inline-size: min(100%, 472px);
   margin-inline: auto;
 }
 
-.panel h1 {
+.page h1,
+.entryPage h1 {
   margin-block-end: 16px;
+}
+
+.entryPage input[aria-invalid="true"] {
+  border-color: var(--link);
+  margin-block: 12px;
+  font-weight: 400;
 }
 
 .hint {
@@ -22,6 +39,11 @@
   background: var(--tint);
   border-radius: 8px;
   padding: 12px 16px;
+}
+
+.success {
+  color: var(--success);
+  font-weight: 650;
 }
 
 .warning {

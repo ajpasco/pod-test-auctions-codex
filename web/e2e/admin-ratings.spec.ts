@@ -47,6 +47,26 @@ for (const width of [390, 1280]) {
     }
     await review();
     const preview = page.url();
+    await expect(main.locator("h1")).toHaveText("Remove an abusive rating");
+    const heading = (await main.locator("h1").boundingBox())!;
+    const card = (await main.locator("section").boundingBox())!;
+    expect.soft(heading.x).toBeCloseTo(width === 390 ? 16 : width * .054, 0);
+    expect.soft(card.width).toBe(width === 390 ? 358 : 472);
+    expect.soft(card.x).toBe((width - card.width) / 2);
+    expect.soft(await main.locator("h2").innerText()).toBe(`Rating #${sample.id} · About ${sample.rated}`);
+    await expect(main.locator("dt")).toHaveText(["Reviewer", "Rating", "Posted"]);
+    const columns = await main.locator("dd").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().x));
+    expect.soft(columns).toEqual(Array(3).fill(width / 2 + 4));
+    const keep = main.getByRole("link", { name: "Keep rating" });
+    const remove = main.getByRole("button", { name: "Remove rating" });
+    const left = (await keep.boundingBox())!;
+    const right = (await remove.boundingBox())!;
+    expect.soft(right.y).toBe(left.y);
+    expect.soft(right.x - left.x - left.width).toBe(8);
+    expect(Math.min(left.height, right.height, left.width, right.width)).toBeGreaterThanOrEqual(44);
+    await keep.focus();
+    await page.keyboard.press("Tab");
+    await expect(remove).toBeFocused();
     await main.getByRole("link", { name: "Keep rating" }).press("Escape");
     await expect(input).toBeVisible();
     await review();

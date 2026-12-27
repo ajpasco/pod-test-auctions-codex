@@ -50,6 +50,11 @@ async def delivered(database, key):
             if mail:
                 assert mail.recipient == f"{notice.user_id}@lotline.test"
                 assert mail.body.splitlines()[-1] in mail.html_body
+                if notice.kind == "lost":
+                    assert ">Verify result</a>" in mail.html_body
+                    assert f'href="{settings.app_host}/lots/{key}"' in mail.html_body
+                if notice.kind == "unsold":
+                    assert ">View result</a>" in mail.html_body
                 assert (notice.kind, notice.user_id) not in messages
                 messages[notice.kind, notice.user_id] = mail.body.splitlines()[
                     -1

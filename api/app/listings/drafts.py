@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auctions.clock import db_now
 from app.db.features import listing_photos as photos
 from app.db.features import listings, users
+from app.listings.cleanup import queue_private_photo_erasure
 from app.listings.photos import ERROR, LIMIT, TYPES, Storage, variant
 from app.listings.search import cents
 from app.settings import Settings
@@ -210,6 +211,7 @@ async def save(
             ):
                 raise HTTPException(422, {"photos": ERROR})
         else:
+            await queue_private_photo_erasure(session, user, listing_id=id)
             await session.execute(delete(photos).where(photos.c.listing_id == id))
         await session.execute(
             update(listings).where(listings.c.id == id).values(**values)

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.accounts.sessions import Principal
 from app.auctions.clock import db_now
-from app.db.features import auctions, listings, log_entries
+from app.db.features import auctions, listings, log_entries, users
 from app.listings.catalog import CatalogLot, read
 from app.log.entries import ADMIN_REMOVAL
 from app.monitoring import record
@@ -28,6 +28,7 @@ type Mailbox = asyncio.Queue[Frame | None]
 class LotDetail(CatalogLot):
     as_of: datetime
     deadline_passed: bool
+    seller_name: str | None = None
     cancellation_message: str | None = None
 
 
@@ -35,13 +36,23 @@ async def detail(
     session: AsyncSession, viewer: Principal | None, key: UUID
 ) -> LotDetail | None:
     now = await db_now(session)
-    lots = await read(session, viewer, [key], now=now)
+    lots = await read(session, viewer, [key], now=now, include_edit=True)
     if not lots:
         return None
     lot = lots[0]
     result = LotDetail(
         **lot.model_dump(), as_of=now, deadline_passed=lot.ends_at <= now
     )
+    if lot.status == "live":
+        # Completed deletion detaches the listing. Never fall back to an
+        # account identifier or to a name copied into auction evidence.
+        result.seller_name = await session.scalar(
+            select(users.c.display_name)
+            .select_from(
+                auctions.join(listings).join(users, listings.c.seller_id == users.c.id)
+            )
+            .where(auctions.c.id == key)
+        )
     if lot.status == "cancelled":
         event = log_entries.c
         if await session.scalar(

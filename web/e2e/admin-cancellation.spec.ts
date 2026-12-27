@@ -78,3 +78,49 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+for (const width of [390, 1280]) {
+  test("removal has a dedicated heading and narrow confirmation at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const id = fixture("app.fixtures.closing", "porsche");
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill(fixture("app.fixtures.login"));
+    await page.getByLabel("Password").fill("local-lotline-passphrase");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL("**/browse");
+    const lot = await (await page.request.get("/api/auctions/" + id)).json();
+    await page.goto("/admin/listings");
+    const main = page.locator("main");
+    await main.getByLabel(/Search listings/).fill(String(lot.lot_number));
+    await main.getByRole("button", { name: "Search", exact: true }).click();
+    await main.getByRole("button", { name: "Remove listing" }).press("Enter");
+    await expect(main.locator("h1")).toHaveText("Remove a listing");
+    expect((await main.locator("h1").boundingBox())?.x).toBeCloseTo(width === 390 ? 16 : 69, 0);
+    await expect(main.locator("h2")).toHaveText(lot.title + " · 2 bids");
+    await expect(main.locator("form")).toHaveCSS("width", width === 390 ? "358px" : "472px");
+    await expect(main.getByLabel(/Removal reason/)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(main.getByLabel(/Search listings/)).toHaveValue(String(lot.lot_number));
+    const search = main.getByLabel(/Search listings/);
+    const remove = main.getByRole("button", { name: "Remove listing" });
+    async function expectSearchReturn() {
+      await expect(search).toBeEditable();
+      await expect(search).toHaveValue(String(lot.lot_number));
+      await expect(search).toBeFocused();
+      await expect(search).toBeInViewport();
+      await expect(search).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: "Search", exact: true })).toBeFocused();
+    }
+    await expectSearchReturn();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByLabel(/Removal reason/)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("button", { name: "Keep listing" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectSearchReturn();
+  });
+}

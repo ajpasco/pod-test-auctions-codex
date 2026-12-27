@@ -76,7 +76,7 @@ test("pending deletion can track only the entered lot without raising", async ({
   const ids: string[] = JSON.parse(fixture());
   await login(page, "tracking");
   await page.goto("/my-bids");
-  const link = page.locator("main a");
+  const link = page.locator('main a:not([href="/receipts"])');
   await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute("href", "/lots/" + ids[1]);
   await link.click();
@@ -104,4 +104,130 @@ test("a delayed collection cannot outlive its account", async ({ page }) => {
   release();
   await expect(page.getByText(/sign in/i).first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText("Walnut Writing Desk");
+});
+
+for (const width of [1280, 390]) {
+  test("empty My bids action at " + width, async ({ page }) => {
+    fixture();
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "no-bids");
+    await page.goto("/my-bids");
+    const main = page.locator("main");
+    await expect(main.locator("h1")).toHaveText("My bids before a first bid");
+    await expect(main.getByText("You haven’t bid on an auction yet.")).toBeVisible();
+    await main.getByRole("link", { name: "Browse live auctions" }).press("Enter");
+    await expect(page).toHaveURL(/\/browse$/);
+  });
+
+  test("populated My bids links to the member's saved receipts at " + width, async ({ page }) => {
+    fixture();
+    await page.setViewportSize({ width, height: 844 });
+    const main = page.locator("main");
+    await login(page, "positions");
+    await page.goto("/my-bids");
+    const receipts = main.getByRole("link", { name: "Your saved receipts" });
+    await expect(receipts).toHaveAttribute("href", "/receipts");
+    const list = (await main.locator("ul").boundingBox())!;
+    const button = (await receipts.boundingBox())!;
+    expect(button.x).toBeCloseTo(list.x, 0);
+    expect(button.y - list.y - list.height).toBeCloseTo(16, 0);
+    const own = await (await page.request.get("/api/receipts")).json();
+    expect(own.length).toBeGreaterThan(0);
+    await receipts.press("Enter");
+    await expect(page).toHaveURL(/\/receipts$/);
+    await expect(main.locator("li a")).toHaveText(own.map((item: { code: string }) => item.code));
+  });
+}
+
+test("pending tracking follows public bids, keeps the private position and returns to Settings", async ({
+  page, browser, baseURL,
+}) => {
+  const [, id] = JSON.parse(fixture());
+  const other = await browser.newPage({ baseURL });
+  try {
+    await login(page, "tracking");
+    await login(other, "rival");
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/my-bids");
+      await page.getByRole("link", { name: "Rangefinder Camera" }).press("Enter");
+      const main = page.locator("main");
+      await expect(main.getByRole("heading", { name: /Tracking during deletion/ })).toBeVisible();
+      await expect(main.getByText(/follow this auction and complete any order/)).toBeVisible();
+      await expect(main.locator("dl")).toContainText("Time left");
+      await expect(main.locator("form, #bid")).toHaveCount(0);
+      for (const name of ["Place bid", "Raise maximum"]) {
+        const action = main.getByRole("button", { name });
+        await expect(action).toBeVisible();
+        await expect(action).toBeDisabled();
+      }
+      await main.getByText("Public bid history").press("Enter");
+      if (width === 1280) {
+        await expect(main).toContainText("Leading");
+        const csrf = await other.request.get("/api/session/csrf");
+        const bid = await other.request.post("/api/auctions/" + id + "/bids", {
+          headers: { Origin: webSettings().appHost, "X-CSRF-Token": (await csrf.json()).csrf_token },
+          data: { maximum_cents: 31890, client_token: crypto.randomUUID() },
+        });
+        expect(bid.ok()).toBeTruthy();
+      }
+      await expect(main).toContainText("Outbid");
+      await expect(main.locator("dl")).toContainText("$205.00");
+      await expect(main.locator("details")).toContainText(/Bid 4.*Sealed/);
+      await expect(main).not.toContainText("318.90");
+      await expect(main.getByRole("link", { name: "Save live log" })).toBeVisible();
+      await main.getByRole("link", { name: "Back to deletion status" }).press("Enter");
+      await expect(page).toHaveURL(/\/settings$/);
+    }
+  } finally {
+    await other.close();
+  }
+});
+
+test("wide live title from search keeps the whole bid action visible in either watch state", async ({
+  page, browser, baseURL,
+}) => {
+  const id = execFileSync(".venv/bin/python", ["-m", "app.fixtures.closing", "empty"], {
+    cwd: "../api", encoding: "utf8",
+  }).trim();
+  const title = "W".repeat(80);
+  const seller = await browser.newPage({ baseURL });
+  try {
+    await login(seller, "close-seller");
+    const csrf = await seller.request.get("/api/session/csrf");
+    const edit = await seller.request.patch("/api/seller/listings/" + id, {
+      headers: { Origin: webSettings().appHost, "X-CSRF-Token": (await csrf.json()).csrf_token },
+      data: {
+        title, description: "Wide camera", category: "Cameras", location: "Boston",
+        price: "1150", duration: "1", start: "now",
+      },
+    });
+    expect(edit.ok()).toBeTruthy();
+  } finally {
+    await seller.close();
+  }
+  await login(page, "close-runner");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/browse?q=" + title);
+    for (const saved of [false, true]) {
+      await page.locator('article a[href^="/lots/' + id + '"]').click();
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      const watch = page.getByRole("button", { name: /watch WWW/i });
+      await expect(watch).toHaveAttribute("aria-pressed", String(saved));
+      const back = page.getByRole("link", { name: "Back to results" });
+      const photo = page.getByRole("img", { name: title });
+      const amount = page.getByLabel("Your maximum (USD)");
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (const item of [photo, amount, watch, back, page.getByRole("button", { name: "Review bid" })])
+        await expect.soft(item).toBeInViewport({ ratio: 1, timeout: 1000 });
+      if (width === 1280)
+        expect((await photo.boundingBox())!.x).toBeLessThan((await amount.boundingBox())!.x);
+      await watch.press("Enter");
+      await expect(watch).toHaveAttribute("aria-pressed", String(!saved));
+      await back.press("Enter");
+      await expect(page).toHaveURL(new RegExp("q=" + title));
+    }
+  }
 });

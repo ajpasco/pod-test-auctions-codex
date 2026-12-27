@@ -237,3 +237,127 @@ async def test_window_and_event_identity(database, sale, create_account):
         link = f"{settings.app_host}/lots/{lot}"
         assert link in row.body and link in row.html_body
         assert "Test lamp" in row.html_body
+
+
+@pytest.mark.parametrize(
+    ("seconds", "heading"),
+    [
+        (3600, "One hour left on Sample lot"),
+        (2700, "45 minutes left on Sample lot"),
+        (30, "Less than a minute left on Sample lot"),
+    ],
+)
+async def test_reminder_heading_at_dispatch(database, create_account, seconds, heading):
+    member, _ = await create_account(admin=False)
+    seller, _ = await create_account(admin=False)
+    async with database.begin() as conn:
+        lot = await auction(conn, seller)
+        await bidder(conn, lot, member)
+        notice = await outbox.enqueue_auction(conn, member, "ending", str(lot), lot)
+        await conn.execute(
+            db.auctions.update()
+            .where(db.auctions.c.id == lot)
+            .values(ends_at=func.clock_timestamp() + timedelta(seconds=seconds))
+        )
+    settings = Settings.load()
+    await jobs.deliver_notification(database, settings, LocalMail(database), notice)
+    async with database.connect() as conn:
+        mail = (
+            await conn.execute(
+                select(BaselineMail).where(BaselineMail.id == str(notice))
+            )
+        ).one()
+    assert mail.subject == heading
+    assert f">{heading}</h1>" in mail.html_body
+    assert f'href="{settings.app_host}/lots/{lot}"' in mail.html_body
+    assert ">View auction</a>" in mail.html_body
+    assert "Follow the current price and closing time on the lot page." in mail.body
+    assert mail.recipient == f"{member}@lotline.test"
+    assert str(seller) not in mail.html_body
+
+
+@pytest.mark.parametrize("seconds, muted", [(120, False), (3900, False), (120, True)])
+async def test_extension_during_dispatch(
+    database, create_account, monkeypatch, seconds, muted
+):
+    from app.auctions import eligibility
+
+    member, token = await create_account(admin=False)
+    seller, _ = await create_account(admin=False)
+    async with database.begin() as conn:
+        lot = await auction(conn, seller)
+        await bidder(conn, lot, member)
+        await conn.execute(db.watches.insert().values(auction_id=lot, user_id=member))
+        deadline = db.auctions.update().where(db.auctions.c.id == lot)
+        await conn.execute(
+            deadline.values(ends_at=func.clock_timestamp() + timedelta(seconds=30))
+        )
+    await jobs.scan_ending_reminders(database)
+    if muted:
+        await save(database, token, ending_soon=False)
+
+    clock = eligibility.db_now
+    samples = []
+
+    async def extend_before_check(conn):
+        original = await conn.scalar(
+            select(db.auctions.c.ends_at).where(db.auctions.c.id == lot)
+        )
+        async with database.begin() as writer:
+            extended = await writer.scalar(
+                deadline.values(
+                    ends_at=func.clock_timestamp() + timedelta(seconds=seconds)
+                ).returning(db.auctions.c.ends_at)
+            )
+        assert extended > original
+        now = await clock(conn)
+        samples.append(now)
+        return now
+
+    monkeypatch.setattr(eligibility, "db_now", extend_before_check)
+    notices = select(db.notifications.c.id).where(
+        db.notifications.c.target_id == lot, db.notifications.c.kind == "ending"
+    )
+    settings = Settings.load()
+    for _ in range(2):
+        async with database.connect() as conn:
+            notice = (await conn.execute(notices)).scalar_one()
+        await jobs.deliver_notification(database, settings, LocalMail(database), notice)
+        await jobs.scan_ending_reminders(database)
+    assert len(samples) == 1
+    async with database.connect() as conn:
+        mail = (
+            await conn.execute(
+                select(BaselineMail).where(BaselineMail.id == str(notice))
+            )
+        ).one_or_none()
+    if muted or seconds > 3600:
+        assert mail is None
+    else:
+        assert mail.recipient == f"{member}@lotline.test"
+        assert mail.subject == "2 minutes left on Sample lot"
+        assert f">{mail.subject}</h1>" in mail.html_body
+        link = f"{settings.app_host}/lots/{lot}"
+        assert link in mail.body and f'href="{link}"' in mail.html_body
+
+
+@pytest.fixture(autouse=True)
+async def retire_reminder_lots(database, request, monkeypatch):
+    # The worker sweeps all live lots, even after the test accounts' mail is gone.
+    created = []
+    make_lot = auction
+
+    async def tracked_lot(*args, **kwargs):
+        lot = await make_lot(*args, **kwargs)
+        created.append(lot)
+        return lot
+
+    monkeypatch.setattr(request.module, "auction", tracked_lot)
+    yield
+    if created:
+        async with database.begin() as conn:
+            await conn.execute(
+                db.auctions.update()
+                .where(db.auctions.c.id.in_(created), db.auctions.c.status == "live")
+                .values(status="cancelled")
+            )

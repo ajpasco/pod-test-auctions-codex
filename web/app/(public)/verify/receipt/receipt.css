@@ -7,13 +7,23 @@
 
 .receipt dl {
   display: grid;
-  grid-template-columns: minmax(100px, 1fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
   gap: 8px;
   margin: 0;
 }
 
 .receipt dt { color: var(--muted); }
 .receipt dd { margin: 0; }
-.receipt label small { font-weight: 400; }
+.receipt-field, .receipt-label { display: grid; gap: 4px; min-width: 0; }
+.receipt-field input { font-weight: 650; }
+.receipt input[aria-invalid="true"] { border-color: var(--link); }
+.receipt:not(:has([aria-invalid="true"])) > button { justify-self: start; }
 .receipt .match { color: var(--success); }
 .receipt .urgent { color: var(--warning); }
+
+main:has(> .receipt) { max-inline-size: 1440px; }
+.receipt:has(.notice) h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.02em; }
+.receipt .notice { padding: 12px 16px; border-radius: 8px; background: var(--tint); }
+@media (max-width: 670px) {
+  main:has(> .receipt) { padding: 24px 16px; }
+}

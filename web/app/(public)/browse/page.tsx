@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchForm } from "../../../components/catalog/search-form";
-import { Gallery } from "../../../components/catalog/gallery";
+import { Featured, Gallery } from "../../../components/catalog/gallery";
+import { WatchSession } from "../../../components/watch-toggle";
 import { catalogContext } from "../../../components/catalog/viewer";
 import { browseCatalog } from "../../../lib/api";
 import "../../../components/catalog/catalog.css";
@@ -36,7 +37,7 @@ export default async function BrowsePage({
     status: Object.hasOwn(statuses, status) ? (status as keyof typeof statuses) : ("live" as const),
     sort: Object.hasOwn(sorts, sort) ? (sort as keyof typeof sorts) : ("ending" as const),
   };
-  const { viewer, options, publicImageUrl } = await catalogContext();
+  const { viewer, options, publicImageUrl, watchCsrf } = await catalogContext();
   const result = await browseCatalog({ ...filters, page }, options).catch(() => null);
   const featured =
     page === 1 &&
@@ -48,8 +49,12 @@ export default async function BrowsePage({
     !filters.maximum;
   const url = (n: number) => "/browse?" + new URLSearchParams({ ...filters, page: String(n) });
   const invalid = result?.price_error || result?.query_error;
-  return (
+  const viewerKey = viewer.state === "member" ? viewer.member.id : viewer.state;
+  const content = (
     <main className="catalog stack">
+      {featured && result && (
+        <Featured key={viewerKey} lots={result.lots} back={url(page)} base={publicImageUrl} />
+      )}
       <header className="actions">
         <h1>Browse</h1>
         {Object.entries(statuses).map(([key, label]) => (
@@ -71,10 +76,17 @@ export default async function BrowsePage({
           </Link>
         </aside>
       )}
-      <SearchForm key={url(page)}>
-        <label className="query">
+      <SearchForm
+        key={url(page)}
+        expanded={!featured || !result}
+        status={filters.status}
+        sort={filters.sort}
+        statuses={statuses}
+        sorts={sorts}
+      >
+        <label>
           Search <small>Optional · up to 100 characters</small>
-          <input name="q" defaultValue={filters.q} placeholder="Title, description, lot or location" />
+          <input name="q" defaultValue={filters.q} placeholder="Search auctions" />
           {result?.query_error && (
             <span className="error" role="alert">
               {result.query_error}
@@ -90,43 +102,28 @@ export default async function BrowsePage({
             ))}
           </select>
         </label>
-        <label>
-          Status
-          <select name="status" defaultValue={filters.status}>
-            {Object.entries(statuses).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Minimum price
-          <input name="minimum" inputMode="decimal" defaultValue={filters.minimum} aria-describedby="range" />
-        </label>
-        <label>
-          Maximum price
-          <input name="maximum" inputMode="decimal" defaultValue={filters.maximum} aria-describedby="range" />
-        </label>
+        {(["minimum", "maximum"] as const).map((bound) => (
+          <label key={bound}>
+            <span id={bound + "-label"}>{bound === "minimum" ? "Minimum" : "Maximum"} price</span>
+            <small id={bound + "-hint"}>Optional · nonnegative USD · up to two decimal places</small>
+            <input
+              name={bound}
+              aria-labelledby={bound + "-label"}
+              aria-describedby={bound + "-hint range"}
+              aria-invalid={!!result?.price_error}
+              inputMode="decimal"
+              defaultValue={filters[bound]}
+            />
+          </label>
+        ))}
         <small id="range">
-          Both USD bounds are optional and nonnegative, with up to two decimal places. If both are entered,
-          minimum must not exceed maximum.
+          If both are entered, minimum must not exceed maximum.
           {result?.price_error && (
             <span className="error" role="alert">
               {result.price_error}
             </span>
           )}
         </small>
-        <label>
-          Sort
-          <select name="sort" defaultValue={filters.sort}>
-            {Object.entries(sorts).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
       </SearchForm>
       {!result ? (
         <p role="alert">That didn’t go through. Try again.</p>
@@ -134,7 +131,7 @@ export default async function BrowsePage({
         !invalid && (
           <>
             {!result.lots.length && <p>No auctions match. Try fewer words or another category.</p>}
-            <Gallery lots={result.lots} featured={featured} back={url(page)} base={publicImageUrl} />
+            <Gallery key={viewerKey} lots={result.lots} back={url(page)} base={publicImageUrl} />
             <div className="actions">
               {page > 1 && (
                 <Link className="action" href={url(page - 1)}>
@@ -152,4 +149,5 @@ export default async function BrowsePage({
       )}
     </main>
   );
+  return <WatchSession csrf={await watchCsrf()}>{content}</WatchSession>;
 }

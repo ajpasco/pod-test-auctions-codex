@@ -112,7 +112,76 @@ if grep -Eq 'private-token|private@example\.com|120030' "$log_dir"/*.log; then
     printf 'Unexpected private value in a process log.\n' >&2
     exit 1
 fi
-npm --prefix web run test:e2e
+
+# Playwright can exit before clearing a previous run's output.
+touch "$log_dir/browser-start" 2>/dev/null || true
+npm --prefix web run test:e2e || {
+    browser_status=$?
+    node --input-type=module - "$log_dir/browser-start" 2>/dev/null <<'NODE' || true
+import { lstat, open, readdir } from "node:fs/promises";
+
+// Public logs get only known roles and fixed UI copy. Never echo a line,
+// input value, URL, test name or path from the failure artifacts.
+const labels = new Set([
+    "Sign in", "Email", "Password", "Forgot password?", "Reset password",
+    "Email Required · valid email · max 254 characters", "Password Required · 12–128 characters",
+    "Sign-in failure", "Email or password is incorrect.", "Sign-in paused",
+    "Try signing in again in 15 minutes.", "Account suspended", "This account is suspended.",
+    "Sign in to resend confirmation", "Browse", "Browse signed out", "My bids", "Watchlist",
+    "Buyer order · Paid", "Seller order · Paid", "Order access unavailable",
+    "That didn’t go through. Try again.", "This page couldn’t load", "Reload", "Back",
+    "A server error occurred. Reload to try again.", "Reload to try again, or go back.",
+    "404", "This page could not be found.", "Internal Server Error", "Bad Gateway",
+]);
+
+async function snapshot(file) {
+    const rows = new Set();
+    let section = false, fenced = false;
+    for await (const line of file.readLines()) {
+        if (!section) {
+            if (line === "# Test source") break;
+            if (line.startsWith("```")) fenced = !fenced;
+            if (!fenced && line === "# Page snapshot") section = true;
+            continue;
+        }
+        if (!fenced) {
+            if (!line) continue;
+            if (line !== "```yaml") break;
+            fenced = true;
+            continue;
+        }
+        if (line === "```") return [...rows];
+        const match = line.match(/^ *- (main|navigation|heading|form|textbox|button|link|alert|status|paragraph|text|generic)(?: "([^"]*)")?(?: \[[^\]]+\])*(?:: ?(.*))?$/);
+        if (!match) continue;
+        const [, role, name, text] = match;
+        const label = ["alert", "status", "paragraph", "text", "generic"].includes(role) ? text : name;
+        if (labels.has(label)) rows.add(role + ' "' + label + '"');
+        else if (!["paragraph", "text", "generic"].includes(role)) rows.add(role);
+    }
+}
+
+const start = (await lstat(process.argv[2])).mtimeMs;
+const root = "web/test-results";
+if (!(await lstat(root)).isDirectory()) process.exit(0);
+let index = 0;
+const entries = await readdir(root, { withFileTypes: true });
+const directories = entries.filter(entry => entry.isDirectory()).map(entry => entry.name);
+for (const dir of directories.sort()) {
+    const path = root + "/" + dir + "/error-context.md";
+    try {
+        const stat = await lstat(path);
+        if (!stat.isFile() || stat.mtimeMs <= start) continue;
+        const file = await open(path);
+        const rows = await snapshot(file).finally(() => file.close());
+        console.log("Page snapshot " + ++index + " (filtered, sorted by Error Context path)");
+        console.log(rows?.length ? rows.join("\n") : "[no recognized page content]");
+    } catch {
+        // A missing or unreadable context must not hide the other failures.
+    }
+}
+NODE
+    exit "$browser_status"
+}
 
 # Exercise the browser-facing API path with its actual upstream offline.
 kill "${pids[0]}"

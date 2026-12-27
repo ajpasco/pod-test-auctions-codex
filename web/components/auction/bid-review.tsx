@@ -2,21 +2,30 @@ import { useActionState, ACTION_FAILURE } from "../../lib/action-state";
 import {
   ApiError,
   placeBid,
+  type CatalogLot,
   type BidSubmission,
   type PrivateBid,
 } from "../../lib/api";
 import { invalidContext } from "../../lib/account-entry";
-import { formatUsd } from "../../lib/format";
+import { BidNotice, BidPanel } from "./bid-panel";
+import { Timing } from "../catalog/gallery";
+import { formatCount, formatUsd } from "../../lib/format";
 
 export function BidReview({
-  id,
+  clock,
+  lot,
+  position,
+  extended,
   csrf,
   body,
   edit,
   accept,
   sessionChanged,
 }: {
-  id: string;
+  clock: () => number;
+  lot: CatalogLot;
+  position?: string;
+  extended: boolean;
   sessionChanged: () => void;
   csrf: string;
   body: BidSubmission;
@@ -29,7 +38,7 @@ export function BidReview({
   function confirm() {
     void run(async (signal) => {
       try {
-        const result = await placeBid(id, body, {
+        const result = await placeBid(lot.id, body, {
           signal,
           headers: { "X-CSRF-Token": csrf },
         });
@@ -37,28 +46,62 @@ export function BidReview({
       } catch (e) {
         if (signal.aborted || !(e instanceof ApiError) || e.status >= 500)
           throw e;
-        if (e.status === 401 || e.detail === invalidContext) return sessionChanged();
+        if (e.status === 401 || e.detail === invalidContext)
+          return sessionChanged();
         edit(e.detail ?? ACTION_FAILURE);
       }
     });
   }
   return (
-    <div
-      className="stack"
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !pending && !retry) edit();
-      }}
-    >
-      <strong>Your private maximum · {formatUsd(body.maximum_cents)}</strong>
+    <BidPanel heading="Review your bid">
+      <h1>{lot.title}</h1>
+      {position && (
+        <strong
+          className={position === "Leading" ? "bid-leading" : "bid-outbid"}
+        >
+          {position}
+        </strong>
+      )}
+      {extended && <BidNotice>Bidding extended</BidNotice>}
+      <dl>
+        <dt>Current bid</dt>
+        <dd>{formatUsd(lot.current_price_cents)}</dd>
+        <dt>
+          Your private maximum<span className="bid-announcement"> · </span>
+        </dt>
+        <dd>
+          <strong>{formatUsd(body.maximum_cents)}</strong>
+        </dd>
+        <dt>Time left</dt>
+        <dd>
+          <Timing lot={lot} clock={clock} />
+        </dd>
+        {position && (
+          <>
+            <dt>Accepted bids</dt>
+            <dd>{formatCount(lot.bid_count)}</dd>
+          </>
+        )}
+      </dl>
       <p>Your maximum is the most you could pay. Bids are binding.</p>
-      <p>
+      <BidNotice>
         We keep your maximum sealed until closing. The current price and bid
         outcome can sometimes let others work it out.
-      </p>
-      {retry && <p role="alert">{state.message}</p>}
-      <div className="actions">
+      </BidNotice>
+      {retry && <BidNotice tone="error">{state.message}</BidNotice>}
+      <div
+        className="actions"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !pending && !retry) edit();
+        }}
+      >
         {!retry && (
-          <button className="action" disabled={pending} onClick={() => edit()}>
+          <button
+            className="action"
+            autoFocus
+            disabled={pending}
+            onClick={() => edit()}
+          >
             Edit bid
           </button>
         )}
@@ -70,6 +113,6 @@ export function BidReview({
               : "Confirm bid"}
         </button>
       </div>
-    </div>
+    </BidPanel>
   );
 }

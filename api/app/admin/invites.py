@@ -3,7 +3,7 @@ from enum import Enum
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, insert, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.accounts.invites import (
     INVALID_INVITE_EMAIL,
@@ -70,6 +70,19 @@ async def send_invitation(
     if not await consume(session, actor, INVITE_ACTION, INVITE_WINDOW, INVITE_LIMIT):
         return InviteFailure.LIMIT_REACHED
 
+    await queue_audited_invitation(conn, settings, actor, recipient, request_id)
+    await session.commit()
+    return None
+
+
+async def queue_audited_invitation(
+    conn: AsyncConnection,
+    settings: Settings,
+    actor: UUID,
+    recipient: str,
+    request_id: UUID,
+) -> None:
+    event_key = f"admin-invite:{request_id}"
     notice = await issue_invitation(conn, settings, actor, recipient, event_key)
     # Preserve the request reference so the private reader can match the
     # recipient-qualified event even after the mail signing key rotates.
@@ -91,5 +104,3 @@ async def send_invitation(
     await conn.execute(
         insert(admin_action_private).values(action_id=audit_id, actor_id=actor)
     )
-    await session.commit()
-    return None

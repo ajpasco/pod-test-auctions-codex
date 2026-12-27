@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { catalogContext } from "../../../components/catalog/viewer";
+import "../../(account)/settings/deletion.css";
 
 export default async function DeletedPage() {
   const { viewer } = await catalogContext();
   if (viewer.state === "member") redirect("/settings");
   return (
-    <main className="stack">
+    <main className="stack deletion-page">
       <h1>Account deleted</h1>
       <section className="surface stack">
         <p role="status">

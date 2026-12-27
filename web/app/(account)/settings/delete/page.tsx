@@ -2,19 +2,21 @@ import { redirect } from "next/navigation";
 import { DeleteAccount } from "../../../../components/account/delete-account";
 import { catalogContext } from "../../../../components/catalog/viewer";
 import {
-  getDeletionStatus,
   getSessionCsrf,
   getSessionEmail,
 } from "../../../../lib/api";
+import { memberDeletionStatus } from "../../../../lib/deletion-status";
 import "../settings.css";
 
 export default async function ConfirmDeletion() {
-  const { options } = await catalogContext();
-  const data = await Promise.all([
-    getDeletionStatus(options),
-    getSessionCsrf(options),
-    getSessionEmail(options),
-  ]).catch(() => null);
+  const { viewer, options } = await catalogContext();
+  const data =
+    viewer.state === "member" &&
+    (await Promise.all([
+      memberDeletionStatus(viewer.member.id, options),
+      getSessionCsrf(options),
+      getSessionEmail(options),
+    ]).catch(() => null));
   if (!data)
     return (
       <main className="stack">

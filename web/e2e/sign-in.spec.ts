@@ -72,7 +72,7 @@ test("invalid, empty and wrong credentials show recoverable feedback on phone", 
   }
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page).toHaveURL(/\/reset$/);
-  await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Request a password reset", exact: true })).toBeVisible();
 });
 
 test("five wrong passwords pause the next attempt and offer reset", async ({ page }) => {
@@ -155,7 +155,7 @@ for (const width of [390, 1280]) {
       context.waitForEvent("page"),
       page.getByRole("link", { name: "Reset password" }).click({ modifiers: ["ControlOrMeta"] }),
     ]);
-    await expect(reset.getByRole("heading", { name: "Reset password" })).toBeVisible();
+    await expect(reset.getByRole("heading", { name: "Request a password reset", exact: true })).toBeVisible();
     await reset.close();
 
     await expireFixturePause(email);
@@ -166,5 +166,36 @@ for (const width of [390, 1280]) {
     await submit(page, email);
     await expect(page).toHaveURL(/\/browse$/);
     await expect(page.getByRole("link", { name: "Account", exact: true })).toBeVisible();
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`public navigation stays outside sign-in and remains keyboard accessible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    const forgot = page.getByRole("link", { name: "Forgot password?" });
+    for (const failed of [false, true]) {
+      await page.goto("/");
+      await nav.getByRole("link", { name: "Sign in" }).press("Enter");
+      await expect(page).toHaveURL(/\/sign-in$/);
+      if (failed) {
+        await submit(page, "", "");
+        await expect(page.getByRole("main").getByRole("alert")).toHaveText(incorrect);
+      }
+      await expect(forgot).toBeInViewport({ ratio: 1 });
+      await expect.soft(nav).not.toBeInViewport({ timeout: 1000 });
+      await forgot.press("Tab");
+      const browse = nav.getByRole("link", { name: "Browse" });
+      await expect(browse).toBeFocused();
+      if (failed) await page.keyboard.press("Tab");
+      const destination = failed ? "Check a receipt" : "Browse";
+      const link = nav.getByRole("link", { name: destination });
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await expect(link).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(failed ? /\/verify\/receipt$/ : /\/browse$/);
+      await expect(page.getByRole("heading", { name: destination, exact: true })).toBeVisible();
+    }
   });
 }

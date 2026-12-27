@@ -4,6 +4,7 @@ import { RemoveRating } from "../../../../components/admin/remove-rating";
 import { ApiError, getAdminRating } from "../../../../lib/api";
 import { webSettings } from "../../../../lib/env";
 import { SESSION_COOKIE } from "../../../../lib/session";
+import "../../../(public)/profiles/ratings.css";
 
 export default async function ReviewRatingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,7 +28,7 @@ export default async function ReviewRatingPage({ params }: { params: Promise<{ i
     );
   }
   return (
-    <main className="stack">
+    <main className="stack rating-page">
       <h1>Remove an abusive rating</h1>
       <RemoveRating rating={rating} />
     </main>

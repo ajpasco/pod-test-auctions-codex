@@ -1,9 +1,29 @@
 .sell {
+  max-inline-size: 1440px;
   overflow-wrap: anywhere;
 }
-.sell .form {
-  max-width: none;
-  margin-top: 24px;
+.sell h1 {
+  margin-bottom: 16px;
+}
+.sell h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.sell .wide,
+.sell .narrow {
+  margin-inline: auto;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.sell .wide {
+  max-inline-size: 970px;
+}
+.sell .narrow {
+  max-inline-size: 472px;
+}
+.manage {
+  margin-top: 16px;
 }
 .sell fieldset {
   margin: 0;
@@ -11,26 +31,26 @@
   border: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
 .sell small {
+  font-size: 14px;
   font-weight: 400;
   color: var(--muted);
 }
-.sell input,
-.sell select,
 .sell textarea {
-  font-weight: 400;
+  min-height: 96px;
+  resize: vertical;
 }
-.sell section {
-  margin: auto;
+.sell [aria-invalid="true"] {
+  border-color: var(--link);
 }
 .sell dl {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  gap: 8px;
   margin: 0;
 }
 .sell dt {
@@ -38,26 +58,105 @@
 }
 .sell dd {
   margin: 0;
-  text-align: right;
+  text-align: left;
+}
+.notice {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-weight: 650;
+  color: var(--success);
 }
 .submit {
   display: grid;
   gap: 8px;
-  background: var(--surface);
 }
-@media (max-width: 700px) {
+@media (max-width: 740px) {
   .sell fieldset {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 14px;
   }
-  .submit {
-    position: sticky;
-    bottom: 0;
-    padding: 10px 0;
+
+  /* Reserve a row for Preview so even a multi-line error cannot cover inputs. */
+  .draft {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-block-size: max(32rem, calc(100dvh - 32px));
   }
-  .sell input,
-  .sell select,
-  .sell textarea {
-    scroll-margin-bottom: 96px;
+  .sell .form {
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-bottom: 8px;
   }
+  .fields {
+    position: relative;
+    overflow: auto;
+    margin: -6px -6px 0;
+    padding: 6px;
+    scroll-padding: 8px;
+  }
+  .fields fieldset > div:last-child {
+    gap: 8px;
+  }
+  .fields p {
+    line-height: 1.2;
+  }
+  /* Share a line above the full-width amount to keep it clear of Preview. */
+  .priceField {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0 8px;
+    align-items: baseline;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .priceField small {
+    font-size: 13px;
+  }
+  .priceField input,
+  .priceField [role="alert"] {
+    grid-column: 1 / -1;
+    font-size: 1rem;
+  }
+  .fields :focus-visible {
+    outline-offset: -2px;
+  }
+}
+@media (max-width: 670px) {
+  .sell {
+    padding: 24px 16px;
+  }
+  .draft {
+    max-block-size: max(32rem, calc(100dvh - 24px));
+  }
+  .row .live {
+    flex-basis: 100%;
+  }
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+}
+.list article {
+  display: contents;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.live {
+  font-weight: 650;
+  color: var(--success);
+}
+.controls {
+  order: 1;
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
 }

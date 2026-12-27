@@ -25,3 +25,9 @@ node --experimental-strip-types web/lib/alert-probe.ts
 ```
 
 Confirm one tagged synthetic error from each service arrives at that address within five minutes. Record trigger time, arrival time, service and release. Hold rollout if delivery fails. Re-enable Sentry’s rule for the synthetic issue or resolve that issue before a repeat that depends on a new-issue trigger.
+
+## Launch evidence
+
+Follow the [proof matrix](../proofs/README.md) and [founder checklist](../proofs/founder.md). Keep staging and production databases, keys, buckets, mail routes and payment endpoints separate. Before starting the production web process, run `node --experimental-strip-types load/preflight.mjs` with its environment. Stop on any error, including an invalid R2 upload origin. Verify the configured synthetic alert address is absent from rendered HTML, scripts and response bodies. Keep all operational destinations out of public records.
+
+Record an outcome for each proof and retain each failure. A 503 on a bid submission requires an immediate founder decision. Record session setup failures separately. Require a green candidate CI run, zero high scan findings, no failed or outstanding proofs, all closed logs verified, and a completed invited live event. Only the founder can authorize release.

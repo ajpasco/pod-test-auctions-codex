@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.accounts.login import password_hash
 from app.db.features import auctions, listings, users
 from app.fixtures.login import PASSPHRASE
+from app.fixtures.porsche import seed_porsche
 from app.fixtures.verification import seed as seed_closed
 from app.settings import Settings
 
@@ -208,6 +209,11 @@ async def seed(
                 )
                 .on_conflict_do_nothing()
             )
+            # Browser tests need a settleable history. Keep the anonymous
+            # development snapshot and its refreshable deadline independent.
+            if settings.environment == "test" and number == 1308:
+                await seed_porsche(conn, settings, key, title, starts, ends, hashed)
+                continue
             fields = dict(
                 starts_at=starts,
                 ends_at=ends,

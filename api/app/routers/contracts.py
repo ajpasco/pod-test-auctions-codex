@@ -71,6 +71,7 @@ class PhotoUploadTarget(BaseModel):
 class BidSubmission(BaseModel):
     maximum_cents: int = Field(strict=True)
     reviewed_minimum_cents: int | None = None
+    reviewed_edit_id: UUID | None = None
     client_token: UUID
 
 

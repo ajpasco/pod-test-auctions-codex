@@ -1,0 +1,20 @@
+.pending-listings .listing-warning {
+  margin-bottom: 16px;
+  background: var(--tint);
+  color: var(--warning);
+  font-weight: 650;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.pending-listings article {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pending-listings article + article { margin-top: 4px; }
+.pending-listings > .actions { margin-top: 16px; }
+.pending-listings .action { text-align: center; }

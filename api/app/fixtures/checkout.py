@@ -40,9 +40,12 @@ class LocalCheckout:
         return await self.retrieve(attempt)
 
     async def retrieve(self, attempt: Attempt) -> Hosted:
+        hosted = self.link(attempt)
+        if attempt.provider_session_id and attempt.provider_session_id != hosted.id:
+            raise ValueError("Unexpected checkout session")
         if (await clock.db_now(self.session)).astimezone(UTC) >= attempt.expires_at:
             return await self.expire(attempt)
-        return self.link(attempt)
+        return hosted
 
     async def expire(self, attempt: Attempt) -> Hosted:
         return Hosted(id="cs_test_" + attempt.idempotency_key.hex, status="expired")

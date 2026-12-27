@@ -4,7 +4,7 @@ Lotline is an invite-only US auction site for collectors and independent sellers
 
 ## Local setup
 
-Install Git, Docker with Compose v2, a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
+Install Git, Docker with Compose v2.1.1 or later (the first release with `up --wait`, verified locally on v5.8.1), a current Node.js LTS release with npm, and uv with Python 3.14. GitHub runners can bootstrap Node and uv through `bin/setup`. Playwright uses headless Chromium and installs its browser and Linux system dependencies during the full suite.
 
 Run setup and seed from the repository root.
 
@@ -31,11 +31,13 @@ On a fresh local seed, open **Account** as `watcher@lotline.test`. **Ending in o
 
 ### Try a proxy bid
 
-On a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
+For the complete sale, use [the settlement walkthrough](#launch-proofs-and-complete-sample-histories). For live bidding only, on a fresh local seed, sign in as `catalog-confirmed@lotline.test`. Open Porsche lot 1308, enter 131000 and review the bid. Confirm, save receipt 48 and choose **View updated lot**. The next review starts at 131025. Confirm with less than two minutes remaining to see the deadline extend. In a separate browser sign in as `watcher@lotline.test` and offer 129050 to see Outbid at 129075. Search for Vintage Studio Desk Lamp with the first account to raise its existing maximum to 115.
 
 **Alternate bid 48** starts from a fresh Porsche snapshot. Enter 128975 to see Outbid at 129000, or 129000.01 to lead at that exact price. Each path uses the database clock. The catalog includes historical counts and starting standings. New bids generate receipts. The Leica also includes the original public bid snapshot. Reseeding retains accepted bids. Production requires the persistent 64-hex-digit `SEAL_KEY` to recover sealed salts at close. Local examples use a development-only key by default.
 
 ### Check a receipt
+
+For a separate live Porsche, run `lot=$(cd api && uv run python -m app.fixtures.live receipt) && echo "$lot"` after seeding. Sign in as `receipt-member@lotline.test` with the sample passphrase and open `/lots/<printed ID>`. Bid 131000 and then raise to 131025. Under **Receipts**, select bid 49 marked **Maximum increase** to see the extended deadline and countdown. Choose **Check another receipt** to recheck the selected code, or press Escape to return to the live receipt. Wait for the worker to close the lot, or run `(cd api && uv run python -m app.fixtures.live sold "$lot")` to advance the local closer to the extended deadline. Recheck the same code and open **Verify closed result** for Bidder 16’s $129,025.00 sale and all 49 accepted bids.
 
 Choose **Check a receipt** and enter `19-539e8ce3500c` for Leica lot 1268. **Save live log** downloads the sealed record. The local Leica snapshot keeps the supplied demo fingerprints (rule version 0). New bids use rule version 1.
 
@@ -43,7 +45,7 @@ As `catalog-confirmed@lotline.test`, open **Receipts** to select an accepted lam
 
 ### Verify a closed result
 
-In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unsold chair (1196). Choose **Verify result** or **Check log**, then **Inspect bid log**. The lamp closes at $105.00 after the earlier bidder raises a tied maximum. Independent publication can remain pending while the local checks run.
+In **Closed**, open the Technics (lot 1200), lamp (1198), Porsche (1197) or unsold chair (1196). For sold lots, choose **Verify result**, then **Inspect bid log**. For the unsold chair, choose **Check log**, then **Inspect local event history**. The lamp closes at $105.00 after the earlier bidder raises a tied maximum. Independent publication can remain pending while the local checks run.
 
 Choose **Download JSON** and run `node tools/verifier/verify.mjs path/to/download.json` from the repository root. See the [offline verifier guide](tools/verifier/README.md) for check results and exit codes. The separate accelerated cutoff walkthrough below deliberately shortens the original deadline, so its cutoff check fails.
 
@@ -161,6 +163,18 @@ After API changes, regenerate the typed web client with `(cd api && uv run pytho
 
 The founder operates staging and production. Stamp the candidate Python artifact and build the web app from the same approved commit. Set a fresh `WORKER_DEPLOYMENT_ID` on the candidate API and worker for each production rollout so readiness confirms the replacement worker, including when the commit SHA matches a previous deployment. See the [launch runbook](docs/runbooks/launch.md) for production settings, initial admin, release preparation and five-minute alert verification. The [operations runbook](docs/runbooks/operations.md) covers health, private R2 backup, restore and rollback. The release launcher’s deployment checks are disabled by the current release configuration.
 
+### Enroll the first administrator
+
+On a migrated, unseeded installation, start the API, worker and web app. Set `ADMIN_EMAIL` to the approved mailbox in the operator environment. Run this command from the repository root with the same settings as the API.
+
+```sh
+(cd api && uv run --locked --no-dev python -m app.admin.enroll)
+```
+
+The worker sends a single-use invitation valid for seven days. The recipient joins and follows the confirmation email as an ordinary member. After confirmation, run the same command again with the same mailbox to grant administrator access. Verify the invitation and promotion in **Admin → Audit log**.
+
+An early rerun refuses while the invitation or confirmation is pending. Rerun after an unused invitation expires to send a replacement. The command refuses if any administrator exists or if the account joined outside this process.
+
 ### Preview and publish a listing
 
 Run the API, worker and web app with the same local environment and sample seed. Sign in as `catalog-confirmed@lotline.test` with `local-lotline-passphrase`. Choose Sell, enter a title, description, category and price, and select one or more JPEG, PNG or HEIC photos. Try Schedule for tomorrow, Preview listing, Edit listing and change the time. Publish and follow View public listing. Choose Start now on a new draft for a live example. Local uploads use the API origin and a database-specific folder under the system temporary directory. Use sample photos only.
@@ -168,3 +182,20 @@ Run the API, worker and web app with the same local environment and sample seed.
 For production set `R2_ACCOUNT_ID` on the web server as well as the API and worker. Use the same private and public R2 bucket settings on both Python services. Configure private bucket CORS to allow only the exact `APP_HOST` origin for PUT and GET with Content-Type, and allow GET from that origin on `R2_PUBLIC_BASE_URL`. Keep public access disabled on the private bucket. Original upload URLs expire in five minutes. The worker stages cleaned previews privately and releases only WebP variants after publication.
 
 For a pair of offline sample images, run `uv run python -m app.fixtures.sell` in `api` with the local environment. Select sunrise.png followed by sunset.png from the printed folder and list them as “Coastal print pair” under Art.
+
+## Launch proofs and complete sample histories
+
+See the [STR-27 scorecard](docs/proofs/README.md) for commands, measurements, failed attempts and the founder checklist. Run each proof separately, with the other local services stopped. After setup and `checks/test`, run `load/run samples` to place Porsche bids 48 and 49, wait for settlement, cancel Leica through the admin API, compare both published copies and rehearse restoration. Allow about three minutes. The live and scale runs use k6 v1.5.0. For the recorded two-replica proof use `load/run live` on a quiet machine. It defaults k6’s `GOMAXPROCS` to 4 and reconciles every bid response against storage. Allow the full two-minute extension for `load/run rush`. Use `load/run payload` for a separate production web build with synthetic local settings. The [rollback instructions](docs/proofs/README.md#how-to-reproduce) install each artifact’s dependencies in place.
+
+For a manual walkthrough run `bin/setup` in a fresh worktree with an **empty development volume** and a free port block. Keep the same settings in all terminals. Use the following in place of the ordinary seed. Changing only the database name on an existing Compose volume will not create another database. Have the service terminals ready to start immediately after seeding.
+
+```sh
+eval "$(bin/setup env)"
+PYTHONPATH="$PWD/api" api/.venv/bin/python load/walkthrough.py
+```
+
+Keep the apps ready in separate terminals. The fixture prints both lot URLs and initial receipt codes. Open 1308 as `catalog-confirmed@lotline.test` with the local passphrase, enter 131000, then 131025. Check receipt 49 now and after the final two minutes. Bidder 16 wins at $129,025. In another window use the configured local admin to remove 1268 with a private reason before it ends. Verify its sealed cancellation and the published copy. Both lots start within two minutes of close, so prepare both windows or repeat on another fresh database. This fixture uses real acceptances and fresh fingerprints. The earlier anonymous catalog snapshots, including the supplied Leica code, remain available for the original browse and live-lookup examples. Do not mix the two seeds.
+
+For focused pytest with custom settings, **export** both `POD_PORT` and `POD_DATABASE` before `eval "$(bin/setup env test)"` and keep them exported through migration and pytest. A one-command prefix is insufficient. Reserve a free ten-port block. The regression's fresh-clone test uses base + 5, also the default development database port. If keeping development running, use a separate block for tests or shift the test base by one within an allocated block when the required ports are free.
+
+If Docker reports no available non-overlapping IPv4 address pool, use a temporary override for this local project only. Set `COMPOSE_FILE` to the absolute paths of `compose.yaml` and the override joined with a colon. Put `services: {postgres: {network_mode: bridge}}` in the override. Run setup or checks in that shell, keep the loopback port binding, then use the same configuration for teardown and unset `COMPOSE_FILE`. Leave other projects and networks intact.

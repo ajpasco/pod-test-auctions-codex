@@ -66,9 +66,9 @@ export function RegistrationForm({ invitation, token }: { invitation: InvitePrev
   }
 
   return (
-    <main className={styles.page}>
+    <main className={styles.entryPage}>
+      <h1 id="join-heading">{invalidField ? "Sign-up validation" : "Join by invite"}</h1>
       <div className={styles.panel}>
-        <h1 id="join-heading">Join by invite</h1>
         <form className="surface stack" aria-labelledby="join-heading" method="post" onSubmit={submit} noValidate>
           <p className={styles.notice}>
             Invite for {invitation.email} · Expires {formatLocalTime(invitation.expires_at, "UTC")}

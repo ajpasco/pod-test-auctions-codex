@@ -1,0 +1,33 @@
+.deletion-page {
+  max-inline-size: 1440px;
+}
+.deletion-page .surface {
+  width: 100%;
+  max-inline-size: 472px;
+  margin-inline: auto;
+}
+.deletion-page h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.deletion-notice {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.deletion-warning {
+  color: var(--warning);
+  font-weight: 650;
+}
+.deletion-page dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.deletion-page dt { color: var(--muted); }
+.deletion-page dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 670px) {
+  .deletion-page { padding: 24px 16px; }
+}

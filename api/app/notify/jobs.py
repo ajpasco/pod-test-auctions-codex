@@ -6,7 +6,7 @@ from time import monotonic
 from uuid import UUID
 from weakref import WeakKeyDictionary
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -20,6 +20,9 @@ from app.settings import Settings
 RETRY_DELAY = timedelta(seconds=30)
 OVERDUE_AGE = timedelta(minutes=10)
 MAIL_BATCH = 24
+# Cover a ten-second tick at 50 bids/s, with room for reminders and settlement.
+MAX_MAIL_BATCHES = 32
+DRAIN_SECONDS = 8
 PARALLEL_DELIVERIES = 3
 _delivery_slots: WeakKeyDictionary[AsyncEngine, asyncio.Semaphore] = WeakKeyDictionary()
 columns = notifications.c
@@ -209,16 +212,6 @@ async def release_claim(
 async def drain_notifications(
     database: AsyncEngine, settings: Settings, provider: MailProvider
 ) -> None:
-    async with database.connect() as conn:
-        identifiers = (
-            await conn.scalars(
-                select(columns.id)
-                .where(pending, columns.next_attempt_at <= func.clock_timestamp())
-                .order_by(columns.next_attempt_at, columns.id)
-                .limit(MAIL_BATCH)
-            )
-        ).all()
-
     async def deliver(identifier: UUID) -> None:
         started = monotonic()
         try:
@@ -226,10 +219,34 @@ async def drain_notifications(
         except SQLAlchemyError:
             report("mail_worker_failed", identifier, started)
 
-    for offset in range(0, len(identifiers), PARALLEL_DELIVERIES):
-        async with asyncio.TaskGroup() as group:
-            for identifier in identifiers[offset : offset + PARALLEL_DELIVERIES]:
-                group.create_task(deliver(identifier))
+    deadline = monotonic() + DRAIN_SECONDS
+    due = (
+        select(columns.next_attempt_at, columns.id)
+        .where(pending, columns.next_attempt_at <= func.clock_timestamp())
+        .order_by(columns.next_attempt_at, columns.id)
+        .limit(MAIL_BATCH)
+    )
+    page = due
+    for _ in range(MAX_MAIL_BATCHES):
+        async with database.connect() as conn:
+            batch = (await conn.execute(page)).all()
+
+        for offset in range(0, len(batch), PARALLEL_DELIVERIES):
+            # Finish in-flight sends even if a slow provider exhausts the budget.
+            if monotonic() >= deadline:
+                return
+            async with asyncio.TaskGroup() as group:
+                for notice in batch[offset : offset + PARALLEL_DELIVERIES]:
+                    group.create_task(deliver(notice.id))
+
+        if len(batch) < MAIL_BATCH:
+            return
+        # Advance past failed or locked rows even if they are still due.
+        last = batch[-1]
+        page = due.where(
+            tuple_(columns.next_attempt_at, columns.id)
+            > (last.next_attempt_at, last.id)
+        )
 
 
 async def scan_ending_reminders(database: AsyncEngine) -> None:

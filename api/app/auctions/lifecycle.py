@@ -18,6 +18,7 @@ from app.db.features import (
     bids,
     deletion_handoffs,
     listings,
+    log_entries,
     notifications,
     published_fingerprints,
     users,
@@ -185,6 +186,19 @@ async def lock_open(
     return lot, now
 
 
+# Select alongside the lot fields so the edit ID and the displayed terms
+# always come from the same snapshot, even for description-only changes.
+latest_edit = (
+    select(log_entries.c.id)
+    .where(log_entries.c.auction_id == auctions.c.id, log_entries.c.kind == "edited")
+    .order_by(log_entries.c.sequence.desc())
+    .limit(1)
+    .correlate(auctions)
+    .scalar_subquery()
+    .label("edit_id")
+)
+
+
 async def edit(session: AsyncSession, user: UUID, id: UUID, body: Edit) -> None:
     lot, now = await lock_open(session, user, id, editing=True)
     draft = Draft(**body.model_dump())
@@ -201,18 +215,26 @@ async def edit(session: AsyncSession, user: UUID, id: UUID, body: Edit) -> None:
             422, {"duration": "Choose a duration that ends in the future."}
         )
     price = cents(body.price)
+    fields = dict(
+        title=body.title,
+        description=body.description,
+        location=body.location,
+        category=body.category,
+        start_price_cents=price,
+        duration_seconds=duration,
+    )
+    # A live listing published with "now" may have a null draft start.
+    # Compare the effective auction times and normalized price under the lock.
+    listing = listings.c.id == lot["listing_id"]
+    current = (await session.execute(select(listings).where(listing))).mappings().one()
+    if (
+        start == lot["starts_at"]
+        and end == lot["ends_at"]
+        and all(current[name] == value for name, value in fields.items())
+    ):
+        return
     await session.execute(
-        update(listings)
-        .where(listings.c.id == lot["listing_id"])
-        .values(
-            title=body.title,
-            description=body.description,
-            location=body.location,
-            category=body.category,
-            start_price_cents=price,
-            starts_at=start,
-            duration_seconds=duration,
-        )
+        update(listings).where(listing).values(**fields, starts_at=start)
     )
     await transition(
         session,

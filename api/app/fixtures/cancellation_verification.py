@@ -15,7 +15,10 @@ from app.settings import Settings
 async def seed(settings: Settings, database: AsyncEngine) -> None:
     settings.require_local()
     await login.seed(settings, database)
-    auction = await closing.seed(settings, database)
+    # Cancellation examples should not consume the live catalog bidder’s rate limit.
+    auction = await closing.seed(
+        settings, database, bidders=("cancel-runner", "cancel-leader")
+    )
     async with AsyncSession(database) as session:
         admin = (
             await session.execute(

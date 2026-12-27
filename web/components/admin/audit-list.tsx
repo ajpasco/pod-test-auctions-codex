@@ -2,6 +2,7 @@ import type { AuditAction } from "../../lib/api";
 import { LocalTime } from "../catalog/gallery";
 
 const labels: Record<string, string> = {
+  promote_first_admin: "First administrator promoted",
   invite: "Invite sent", suspend: "Account suspended", restore: "Account restored",
   remove_listing: "Listing removed", remove_rating: "Rating removed",
 };

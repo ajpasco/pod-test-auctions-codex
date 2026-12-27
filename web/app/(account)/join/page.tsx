@@ -18,9 +18,9 @@ export default async function JoinPage({ searchParams }: {
 
   if ("email" in result) return <RegistrationForm invitation={result} token={raw} />;
   return (
-    <main className={styles.page}>
+    <main className={styles.entryPage}>
+      <h1>Unavailable invite</h1>
       <div className={styles.panel}>
-        <h1>Unavailable invite</h1>
         <div className="surface stack">
           <p className={`${styles.notice} error`} role="alert">{result.message}</p>
           <Link className="action" href="/sign-in">Sign in</Link>

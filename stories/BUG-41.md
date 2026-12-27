@@ -17,3 +17,5 @@ The [STR-1 restoration review](../.pod/reports/STR-1-review-20261224T045828Z.md)
 ## Independent QA evidence
 
 Independently confirmed a port collision only when this same worktree’s development database is already active. Stopping that database is the usable local workaround. [STR-1 independent QA](../.pod/reports/STR-1-qa-20261224T050135Z.md)
+
+[STR-27 independent QA](../.pod/reports/STR-27-qa-20261225T165851Z.md) reproduced a same-worktree collision on port 20275. Setting base 20271 passed the full regression while the original development database remained running.

@@ -1,0 +1,27 @@
+{
+  "proofs": {
+    "rush": "pass", "restart": "pass", "seller": "pass",
+    "repeated": "pass", "delayed": "pass", "tamper": "pass",
+    "permissions": "pass", "privacy": "pass", "tie": "pass",
+    "identity": "pass", "cancel": "pass", "deletion": "pass",
+    "load": "pass", "search": "pass", "mockup": "partial",
+    "restore": "local only", "rollback": "local only", "scans": "open",
+    "github": "candidate pending", "admin": "BUG-83"
+  },
+  "page_p95": 109.45, "search_p95": 74.77, "listings": 100000,
+  "load": {
+    "viewers": 1000, "seconds": 60, "replicas": 2,
+    "responses": {"200": 3000}, "accepted": 3000, "reconciled": true,
+    "bid_p95": 51.86, "public_max": 56, "private_max": 75,
+    "caught_up": 1000, "dropped_iterations": 0, "per_replica": [1500, 1500]
+  },
+  "rush": {
+    "accounts": 50, "responses": {"200": 184, "422": 16},
+    "accepted": 184, "reconciled": true, "csrf_200": 50,
+    "winner_number": 50, "final_price_cents": 110000
+  },
+  "closed": ["1196","1197","1198","1199","1200","1268","1308"],
+  "verified": ["1196","1197","1198","1199","1200","1268","1308"],
+  "recovery": {}, "alerts": {}, "high": null,
+  "cards": [], "clock": [], "event": {}
+}

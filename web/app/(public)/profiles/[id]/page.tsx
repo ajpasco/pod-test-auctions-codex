@@ -1,6 +1,7 @@
 import { Ratings } from "../../../../components/profile/ratings";
 import { ApiError, getProfile } from "../../../../lib/api";
 import { webSettings } from "../../../../lib/env";
+import "../ratings.css";
 
 export default async function ProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,13 +22,13 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   }
   const initials = profile.display_name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
   return (
-    <main className="stack">
+    <main className="stack rating-page">
       <h1>Public profile</h1>
-      <section className="surface stack">
-        <div className="actions" style={{ alignItems: "center" }}>
-          <span aria-hidden="true" style={{ borderRadius: "50%", padding: 12, background: "var(--tint)" }}>{initials}</span>
-          <h2>{profile.display_name}</h2>
-        </div>
+      <section className="surface stack rating-card">
+        <p className="actions">
+          <span className="profile-initials" aria-hidden="true">{initials}</span>
+          <strong>{profile.display_name}</strong>
+        </p>
         <Ratings profile={profile} />
       </section>
     </main>

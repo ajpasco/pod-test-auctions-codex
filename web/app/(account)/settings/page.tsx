@@ -1,40 +1,28 @@
-import { cookies } from "next/headers";
 import { PendingDeletion } from "../../../components/account/delete-account";
 import { EmailPreferences } from "../../../components/account/email-preferences";
+import { catalogContext } from "../../../components/catalog/viewer";
 import {
-  getDeletionStatus,
-  getSession,
   getPreferences,
+  getProfile,
   getSessionCsrf,
-  getSessionEmail,
 } from "../../../lib/api";
-import { webSettings } from "../../../lib/env";
-import { SESSION_COOKIE } from "../../../lib/session";
+import { memberDeletionStatus } from "../../../lib/deletion-status";
 import "./settings.css";
+import "./deletion.css";
 
 export default async function SettingsPage() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const options = {
-    origin: webSettings().apiHost,
-    headers: { Cookie: `${SESSION_COOKIE}=${token}` },
-  };
-  // Bind writes to the session that loaded this form, even across tab changes.
-  const data = await Promise.all([
-    getSessionEmail(options),
-    getPreferences(options),
-    getSessionCsrf(options),
-    getDeletionStatus(options),
-    getSession(options),
-  ]).catch(() => null);
+  const { viewer, options } = await catalogContext();
+  const member = viewer.state === "member" ? viewer.member : null;
+  // Keep reads and the write token tied to the session that loaded this form.
+  const data =
+    member &&
+    (await Promise.all([
+      getPreferences(options),
+      getSessionCsrf(options),
+      memberDeletionStatus(member.id, options),
+    ]).catch(() => null));
 
-  if (data && data[3].state === "pending")
-    return (
-      <main className="stack settings">
-        <h1>Settings · Deletion pending</h1>
-        <PendingDeletion member={data[4].id} initial={data[3]} />
-      </main>
-    );
-  if (!data)
+  if (!member || !data)
     return (
       <main className="stack">
         <p className="error" role="alert">
@@ -45,38 +33,23 @@ export default async function SettingsPage() {
         </a>
       </main>
     );
-  const [member, preferences, session] = data;
-  return (
-    <>
-      <main className="stack settings">
-        <h1>Account and email settings</h1>
-        <section className="surface stack">
-          <p className="identity">
-            <span aria-hidden="true">
-              {member.email.charAt(0).toUpperCase()}
-            </span>
-            <strong>{member.email}</strong>
-          </p>
-          <EmailPreferences
-            key={member.email}
-            initial={preferences}
-            csrf={session.csrf_token}
-          />
-        </section>
+
+  const [preferences, session, deletion] = data;
+  if (deletion.state === "pending")
+    return (
+      <main className="stack deletion-page">
+        <h1>Settings · Deletion pending</h1>
+        <PendingDeletion key={member.id} member={member.id} initial={deletion} />
       </main>
-      <aside
-        className="settings account-removal"
-        aria-labelledby="removal-title"
-      >
-        <form className="surface stack" action="/settings/delete" method="get">
-          <h2 id="removal-title">Account deletion</h2>
-          <p>
-            Review what happens to your bids, listings and orders before you
-            decide.
-          </p>
-          <button className="action">Delete account</button>
-        </form>
-      </aside>
-    </>
+    );
+
+  const profile = await getProfile(member.id, options).catch(() => null);
+  return (
+    <EmailPreferences
+      key={member.id}
+      displayName={profile?.display_name ?? "Lotline member"}
+      initial={preferences}
+      csrf={session.csrf_token}
+    />
   );
 }

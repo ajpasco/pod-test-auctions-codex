@@ -2,7 +2,7 @@
 
 Severity: medium
 Category: deploy
-Status: open
+Status: fixed
 Owner: STR-27 release prerequisite
 
 ## Evidence
@@ -18,3 +18,5 @@ Verify the full flow from an empty migrated database with isolated local fixture
 ## Notes
 
 The founder rated this medium deploy while release is disabled, under the approved deploy severity rule. Keep this as a separate bug story and an STR-27 release prerequisite. This foundation repair does not implement the command or change the launch runbook.
+
+[PR #66](https://github.com/ajpasco/pod-test-auctions-codex/pull/66) merged the local repair into the launch batch. [Independent QA](../.pod/reports/BUG-83-qa-20261225T181814Z.md) passed from an empty migrated database. Use a lowercase ASCII mailbox for staging while [BUG-284](BUG-284.md) remains open. The authorized staging demonstration is still required before release.

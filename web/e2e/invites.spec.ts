@@ -137,3 +137,46 @@ test("signed-in members cannot open the admin invitation form", async ({ page })
   expect(response?.status()).toBe(403);
   await expect(page.getByRole("heading", { name: "Invite a member" })).toHaveCount(0);
 });
+
+for (const width of [1280, 390]) {
+  test(`invitation headings and keyboard correction at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signIn(page);
+    await page.getByRole("link", { name: "Admin", exact: true }).click();
+    await page.getByRole("link", { name: "Invite member", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/invites$/);
+    const main = page.getByRole("main");
+    const heading = main.getByRole("heading");
+    const form = main.getByRole("form");
+    const email = form.getByLabel("Email");
+    const send = form.getByRole("button", { name: "Send invite" });
+    const margin = width === 1280 ? 69 : 16;
+
+    await expect(heading).toHaveText("Invite a member");
+    await expect(form).toBeInViewport({ ratio: 1 });
+    const card = (await form.boundingBox())!;
+    expect(Math.abs(card.x + card.width / 2 - width / 2)).toBeLessThan(1);
+    expect.soft(Math.abs((await heading.boundingBox())!.x - margin)).toBeLessThan(1);
+
+    await email.fill("newmember@");
+    await email.press("Enter");
+    await expect(form.getByRole("alert")).toHaveText(invalid);
+    await expect(heading).toHaveText("Invite member · Invalid email");
+    expect(Math.abs((await heading.boundingBox())!.x - margin)).toBeLessThan(1);
+    await expect(email).toHaveValue("newmember@");
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(email).toHaveAccessibleDescription(`Required · valid email · max 254 characters ${invalid}`);
+    await expect(send).toBeInViewport({ ratio: 1 });
+
+    const recipient = `corrected-${crypto.randomUUID()}@lotline.test`;
+    await email.fill(recipient);
+    await page.keyboard.press("Tab");
+    await expect(send).toBeFocused();
+    await expect(send).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(heading).toHaveText("Invite sent");
+    await expect(main.getByRole("status")).toHaveText(`Invite sent to ${recipient}.`);
+    await main.getByRole("link", { name: "Back to Admin" }).click();
+    await expect(page).toHaveURL(/\/admin\/accounts$/);
+  });
+}

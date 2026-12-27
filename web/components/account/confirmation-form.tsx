@@ -33,12 +33,12 @@ export function ConfirmationNotice({ account, email, invalid, action }: {
     </button>
   );
   return (
-    <main className={styles.page}>
+    <main className={styles.entryPage}>
+      <h1>{heading}</h1>
       <div className={styles.panel}>
-        <h1>{heading}</h1>
         <div className="surface stack">
           {sent ? (
-            <p className={styles.notice} role="status">Check {email} for your new confirmation link.</p>
+            <p className={`${styles.notice} ${styles.success}`} role="status">Check {email} for your new confirmation link.</p>
           ) : invalid ? (
             <p className={`${styles.notice} error`} role="alert">This confirmation link is unavailable. Request a new confirmation email.</p>
           ) : action ? (
@@ -88,9 +88,9 @@ export function ConfirmLink({ token, autoConfirm }: { token: string; autoConfirm
   });
 
   return (
-    <main className={styles.page}>
+    <main className={styles.entryPage}>
+      <h1>Confirm your Lotline email</h1>
       <div className={styles.panel}>
-        <h1>Confirm your Lotline email</h1>
         <div className="surface stack">
           <p>Confirm this address to start bidding and selling.</p>
           <button className="action primary" disabled={state.phase === "pending"} onClick={submit}>Confirm email</button>

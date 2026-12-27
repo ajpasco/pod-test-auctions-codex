@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# One test project at a time. Never reset the developer or regression database.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+  local|rush|restart|live|scale|samples|handoff|payload) ;;
+  *) echo "Usage: load/run local|rush|restart|live|scale|samples|handoff|payload" >&2; exit 2 ;;
+esac
+[[ ${APP_ENV:-} != production ]] || exit 2
+if [[ $1 == payload ]]; then exec bash load/payload.sh; fi
+settings=$(bin/setup env test)
+eval "$settings"
+export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-proof" PGHOSTADDR=127.0.0.1
+export PYTHONPATH="$PWD:$PWD/api:$PWD/api/tests" SENTRY_ALERT_EMAIL=probe27@lotline.test
+python=api/.venv/bin/python
+tests=("$python" -m pytest -c api/pyproject.toml -qs)
+if [[ -n $(docker compose ps --all --quiet) ]] || docker volume inspect "${COMPOSE_PROJECT_NAME}_postgres" >/dev/null 2>&1; then
+    echo "Proof project already exists. Inspect it before starting a fresh run." >&2
+    exit 1
+fi
+temp=$(mktemp -d)
+export TMPDIR="$temp"
+# The create-only publication fixture namespaces by URL. Keep the assigned
+# host, port and database while separating fresh runs of the same lot IDs.
+case "$1" in
+    samples|handoff|restart)
+        export DATABASE_URL="$DATABASE_URL?application_name=proof_$("$python" -c 'import uuid; print(uuid.uuid4().hex)')"
+        ;;
+esac
+pids=()
+stop_apps() {
+    local pid
+    for pid in ${pids[@]+"${pids[@]}"}; do kill "$pid" 2>/dev/null || true; done
+    for pid in ${pids[@]+"${pids[@]}"}; do wait "$pid" 2>/dev/null || true; done
+    pids=()
+}
+cleanup() {
+    stop_apps
+    rm -rf "$temp"
+    docker compose down --volumes
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+docker compose up --wait -d postgres
+(cd api && uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head)
+case "$1" in
+    local) "${tests[@]}" tests/proofs/test_gate.py tests/proofs/test_local.py api/tests/test_close_recovery.py -k 'not rush' ;;
+    rush) "${tests[@]}" tests/proofs/test_local.py -k rush ;;
+    restart)
+        "$python" load/restart.py
+        "$python" load/snapshot.py
+        ;;
+    live) load/live.sh ;;
+    scale|samples|handoff)
+        if [[ $1 == scale ]]; then
+            "$python" api/database_test_support.py app.seed --load-test
+            count=$(docker compose exec -T postgres psql -U lotline -d "$LOTLINE_DATABASE" -Atc 'SELECT count(*) FROM listings')
+            [[ $count == 100000 ]]
+        fi
+        "$python" -m app.worker >"$temp/worker" 2>&1 &
+        pids+=("$!")
+        api/.venv/bin/uvicorn app.main:app --port "$API_PORT" --no-access-log >"$temp/api" 2>&1 &
+        pids+=("$!")
+        (cd web && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$WEB_PORT") >"$temp/web" 2>&1 &
+        pids+=("$!")
+        for i in {1..30}; do
+            if bin/live-check 2>/dev/null; then break; fi
+            sleep 1
+        done
+        kill -0 "${pids[@]}"
+        bin/live-check
+        if [[ $1 == scale ]]; then
+            k6 run --quiet --address "127.0.0.1:$((API_PORT+2))" -e API_HOST="$API_HOST" load/search.js
+            node tests/proofs/browser.mjs "$APP_HOST" scale "$SENTRY_ALERT_EMAIL"
+        else
+            "${tests[@]}" tests/proofs/test_walkthrough.py
+            node tests/proofs/browser.mjs "$APP_HOST" walkthrough "$SENTRY_ALERT_EMAIL"
+            stop_apps
+            if [[ $1 == samples ]]; then
+                bin/restore --rehearse
+            else
+                "$python" load/handoff.py "${OLD_SHA:?set OLD_SHA to the previous build}"
+            fi
+        fi
+        ;;
+esac

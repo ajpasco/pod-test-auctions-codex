@@ -17,9 +17,9 @@ const errors = {
 
 function Panel({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <main className={styles.page}>
+    <main className={styles.entryPage} style={{ minBlockSize: "100dvh" }}>
+      <h1>{heading}</h1>
       <div className={styles.panel}>
-        <h1 id="reset-heading">{heading}</h1>
         <div className="surface stack">{children}</div>
       </div>
     </main>
@@ -89,9 +89,14 @@ export function ResetForm({ token }: { token?: string }) {
     );
   }
 
+  const formName = token ? "Set a new password" : "Request a password reset";
+  const heading = message === errors.email ? "Password reset · Invalid email"
+    : message === errors.repeat_password ? "Password reset · Passwords differ"
+    : formName;
+
   return (
-    <Panel heading={token ? "Set a new password" : "Reset password"}>
-      <form className="stack" aria-labelledby="reset-heading" method="post" onSubmit={submit} noValidate>
+    <Panel heading={heading}>
+      <form className="stack" aria-label={formName} method="post" onSubmit={submit} noValidate>
         {token ? (
           <>
             {field("password", "New password")}

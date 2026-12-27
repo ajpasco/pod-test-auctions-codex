@@ -4,9 +4,10 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auctions.bidding import was_extended
 from app.auctions.live import LotDetail, detail
 from app.db.features import auctions, bids, listings, log_entries, receipts
 from app.routers.contracts import ReceiptMatch
@@ -17,18 +18,30 @@ class SavedReceipt(BaseModel):
     title: str
     sequence: int
     code: str
+    is_increase: bool
 
 
 class AcceptedReceipt(ReceiptMatch):
     lot: LotDetail
+    extended: bool
     bidder_number: int
     recorded_at: datetime
     fingerprint: str
 
 
 async def saved(session: AsyncSession, user: UUID) -> list[SavedReceipt]:
+    # After filtering to this member, every later bid on a lot raises their maximum.
+    position = func.row_number().over(
+        partition_by=bids.c.auction_id, order_by=bids.c.sequence
+    )
     rows = await session.execute(
-        select(bids.c.auction_id, listings.c.title, bids.c.sequence, receipts.c.code)
+        select(
+            bids.c.auction_id,
+            listings.c.title,
+            bids.c.sequence,
+            receipts.c.code,
+            (position > 1).label("is_increase"),
+        )
         .select_from(
             receipts.join(bids)
             .join(auctions, auctions.c.id == bids.c.auction_id)
@@ -75,6 +88,8 @@ async def lookup(session: AsyncSession, code: str) -> AcceptedReceipt:
         auction_id=lot.id,
         status=lot.status,
         lot=lot,
+        extended=lot.status == "live"
+        and await was_extended(session, lot.id, lot.bid_count),
         sequence=int(sequence),
         recorded_at=row.occurred_at,
         bidder_number=row.bidder_number,

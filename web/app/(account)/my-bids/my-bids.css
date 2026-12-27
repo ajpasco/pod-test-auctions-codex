@@ -1,18 +1,28 @@
+.bids-page { max-inline-size: 1440px; }
+
 .my-bids {
   inline-size: 100%;
   margin: 0 auto;
   max-inline-size: 970px;
+}
+
+.my-bids ul {
   list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .my-bids li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-block: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px;
   border-block-end: 1px solid var(--line);
 }
+
+.my-bids li + li { margin-top: 4px; }
 
 .my-bids a {
   overflow-wrap: anywhere;
@@ -21,4 +31,8 @@
 
 .my-bids [data-position="Leading"] { color: var(--success); font-weight: 650; }
 .my-bids [data-position="Outbid"] { color: var(--warning); font-weight: 650; }
-.my-bids-message { width: 100%; margin-inline: auto; }
+.my-bids-message { width: 100%; max-inline-size: 472px; margin-inline: auto; }
+
+@media (max-width: 670px) {
+  .bids-page { padding: 24px 16px; }
+}

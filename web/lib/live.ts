@@ -1,5 +1,6 @@
 import {
   ApiError,
+  downloadLog,
   getBidTerms,
   getLiveLot,
   getSessionCsrf,
@@ -7,6 +8,17 @@ import {
   type BidTerms,
 } from "./api";
 import { sessionChannel } from "./account-entry";
+
+// A live control can outlast settlement. Only an explicit visit to the
+// public record should fetch the reveals in that case.
+export async function downloadLiveLog(id: string, signal: AbortSignal) {
+  try {
+    return await downloadLog(id, { signal, headers: { "X-Live-Only": "true" } });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return null;
+    throw error;
+  }
+}
 
 // A quiet lot may receive no socket frames while the cookie changes in another
 // tab. Notifications are hints only. Never adopt a new token for an old form.
@@ -46,12 +58,22 @@ export function sessionDenied(error: unknown) {
   return error instanceof ApiError && [401, 403].includes(error.status);
 }
 
+// The previous API omits edit IDs. An absent ID matches only another
+// absent ID, never a recorded seller edit.
+export function sameListingEdit(
+  a: string | null | undefined,
+  b: string | null | undefined,
+) {
+  return (a ?? null) === (b ?? null);
+}
+
 type Snapshot = Pick<
   LotDetail,
   "bid_count" | "current_price_cents" | "ends_at"
 >;
 
 export type LiveView = {
+  clock: () => number;
   lot: LotDetail;
   terms: BidTerms | null;
   reconnecting: boolean;
@@ -65,6 +87,37 @@ function open(lot: LotDetail) {
 
 export function resultPending(lot: LotDetail) {
   return open(lot) && lot.deadline_passed;
+}
+
+export function mergeBidTerms(lot: LotDetail, terms: BidTerms | null) {
+  if (!terms) return { lot, extendedPastCutoff: false };
+  // Never pair a newer public count with an older private position.
+  // A seller edit can leave both the bid count and status unchanged.
+  if (
+    terms.bid_count < lot.bid_count ||
+    terms.status !== lot.status ||
+    !sameListingEdit(terms.edit_id, lot.edit_id)
+  ) return null;
+
+  // A timely bid can commit between the public cutoff check and the
+  // private read. Only the terms describe eligibility for the new deadline.
+  const extendedPastCutoff =
+    resultPending(lot) &&
+    terms.bid_count > lot.bid_count &&
+    Date.parse(terms.ends_at) > Date.parse(lot.ends_at);
+  return {
+    extendedPastCutoff,
+    lot: {
+      ...lot,
+      bid_count: terms.bid_count,
+      current_price_cents: terms.current_price_cents,
+      ends_at: terms.ends_at,
+      starts_at: terms.starts_at,
+      title: terms.title,
+      deadline_passed: lot.deadline_passed && !extendedPastCutoff,
+      can_bid: extendedPastCutoff ? !terms.unavailable : lot.can_bid,
+    },
+  };
 }
 
 // Project a database sample forward using elapsed time only. The estimate
@@ -85,19 +138,28 @@ export function followLot(
 ) {
   const id = initial.lot.id;
   let view = initial;
-  let now = lotClock(initial.lot.as_of);
   let boundary: number | undefined;
   let disposed = false;
   let updates: ReturnType<typeof followUpdates> | undefined;
 
   function update(lot: LotDetail, terms: BidTerms | null) {
-    if (lot.as_of !== view.lot.as_of) now = lotClock(lot.as_of);
+    // Even a newer sample can lag the projection while private terms load.
+    // Keep the elapsed time for both display and cutoff reads. An earlier
+    // snapshot can replace the initial page estimate only if it also
+    // brings the projected cutoff forward.
+    const sample = Date.parse(lot.as_of);
+    const projected = view.clock();
+    const earlierCutoff =
+      view.lot === initial.lot &&
+      sample < Date.parse(initial.lot.as_of) &&
+      Date.parse(lot.ends_at) - sample < Date.parse(initial.lot.ends_at) - projected;
+    const clock = sample > projected || earlierCutoff ? lotClock(lot.as_of) : view.clock;
     const pending = resultPending(lot);
     const extended =
       view.extended ||
       (lot.bid_count > view.lot.bid_count &&
         Date.parse(lot.ends_at) > Date.parse(view.lot.ends_at));
-    view = { lot, terms, extended, pending, reconnecting: false };
+    view = { clock, lot, terms, extended, pending, reconnecting: false };
     render(view);
     clearTimeout(boundary);
     if (!open(lot)) {
@@ -107,7 +169,7 @@ export function followLot(
     const scheduled = lot.status === "scheduled";
     const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
     if (!pending && (!scheduled || target > Date.parse(lot.as_of))) {
-      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - now()));
+      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - clock()));
     }
   }
 
@@ -123,25 +185,11 @@ export function followLot(
       sessionChanged?.();
       return false;
     }
-    const lot = publicLot ?? view.lot;
-    // Never pair a newer public count with an older private position.
-    if (terms && (terms.bid_count < lot.bid_count || terms.status !== lot.status)) {
-      return false;
-    }
-    const current = terms
-      ? {
-          ...lot,
-          bid_count: terms.bid_count,
-          current_price_cents: terms.current_price_cents,
-          ends_at: terms.ends_at,
-          starts_at: terms.starts_at,
-          title: terms.title,
-          status: terms.status,
-        }
-      : lot;
-    if (current.bid_count < view.lot.bid_count) return false;
-    update(current, terms);
-    return true;
+    const current = mergeBidTerms(publicLot ?? view.lot, terms);
+    if (!current || current.lot.bid_count < view.lot.bid_count) return false;
+    update(current.lot, terms);
+    // Show the extension immediately and request matching public status.
+    return !current.extendedPastCutoff;
   }
 
   function interrupted(error?: unknown) {
@@ -269,7 +317,8 @@ export function followUpdates(
       const full =
         !last ||
         last.bid_count === frame.bid_count ||
-        lot?.status === "scheduled";
+        lot?.status === "scheduled" ||
+        (lot?.deadline_passed === true && lot.ends_at !== frame.ends_at);
       last = frame;
       if (bidder || full || first || reading || pending) {
         request(full || !bidder);

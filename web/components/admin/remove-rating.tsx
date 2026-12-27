@@ -36,16 +36,15 @@ export function RemoveRating({ rating }: { rating: AdminRating }) {
   }
 
   return (
-    <section className="surface stack" style={{ overflowWrap: "anywhere" }}>
-      <h2>About {rating.rated}</h2>
-      <p className="muted">Rating #{rating.id}</p>
-      <dl style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: 8, margin: 0 }}>
-        <dt className="muted">Reviewer</dt><dd style={{ margin: 0 }}>{rating.rater}</dd>
-        <dt className="muted">Rating</dt><dd style={{ margin: 0 }}>{rating.stars} of 5 stars</dd>
-        <dt className="muted">Posted</dt><dd style={{ margin: 0 }}><LocalTime instant={rating.created_at} /></dd>
+    <section className="surface stack rating-card">
+      <h2>Rating #{rating.id} · About {rating.rated}</h2>
+      <dl>
+        <dt>Reviewer</dt><dd>{rating.rater}</dd>
+        <dt>Rating</dt><dd>{rating.stars} of 5 stars</dd>
+        <dt>Posted</dt><dd><LocalTime instant={rating.created_at} /></dd>
       </dl>
       {rating.comment == null ? <p className="muted">No comment supplied.</p> : (
-        <blockquote style={{ whiteSpace: "pre-wrap", margin: "12px 24px" }} dir="auto">{rating.comment}</blockquote>
+        <blockquote dir="auto">{rating.comment}</blockquote>
       )}
       <p>Removal updates the public rating and is recorded in the admin log.</p>
       {state.phase === "failed" && <p role="alert" className="error">{state.message}</p>}
