@@ -67,7 +67,8 @@ for (const timing of ["late", "early"]) {
         if (window !== window.top) return;
         const { recordHeading } = window as typeof window & { recordHeading(text: string | null): void };
         new MutationObserver(() => {
-          recordHeading(document.querySelector("h1")?.textContent ?? null);
+          const headings = document.querySelectorAll("h1");
+          recordHeading(headings.length === 1 ? headings[0].textContent : null);
         }).observe(document, { childList: true, subtree: true, characterData: true });
       });
     }
