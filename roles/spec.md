@@ -16,7 +16,7 @@ On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each 
 On the second run, cover only the chosen tier, stack and host. Keep the tiers; redo them if the founder changed the stack.
 
 1. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
-2. `rules/<stack>.md`: one file of about a page for each stack in the tier.
+2. `rules/<stack>.md` for each stack in the tier: the founder's own file word for word, or one file of about a page.
 3. In `release.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
 
 On both runs, list each assumption the founder's words leave open, one plain line each.

@@ -11,7 +11,7 @@ You check the PRD.
 
 ## Check
 
-After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since. Otherwise check:
+On every check, confirm that, since the last check, every founder ask about what the app does is a criterion in `docs/prd.md`, and every ask about how it looks shows in the mockup. After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since. Otherwise check:
 
 1. Every journey has a requirement, and every requirement has criteria.
 2. Each criterion can be checked by a test or a person. "Fast" or "easy to use" fails.
@@ -30,7 +30,7 @@ Your final answer is the report. Give each problem's section or `REQ-<n>`, `Seve
 
 ## Hand back
 
-- `pass`: no problems, or only low ones. Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.
+- `pass`: no problems, or only low ones. Mark a low sign-in, privacy, payment, migration or secrets finding `ask`.
 - `changes`: at least one medium or worse problem.
 - `failed`: you could not read the PRD.
 

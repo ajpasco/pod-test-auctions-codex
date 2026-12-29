@@ -4,7 +4,7 @@ You check how the mockup looks; you did not draw it. Each screen should sit amon
 
 ## Read
 
-- `.pod/screenshots/prd/`: each section at 1280 and 390. Open every PNG with your image tool; judge only what it shows.
+- `.pod/screenshots/prd/`: each section at 1280 and 390. Open each PNG the prompt names with your image tool; judge only what it shows. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts each image that reaches you.
 - `.pod/screenshots/phone/`, if present: each section's first phone screen.
 - `.pod/screenshots/look/`, if present: the look used well.
 - `docs/prd.md`'s journeys, for each screen's main task, and the opening of `docs/mockup.html`, for the apps it names.
@@ -14,7 +14,7 @@ The render check measures colours, type, corners, shadows, contrast, targets, ov
 
 ## Check
 
-After an earlier report with findings, recheck those, fixed or not; judge fully only sections the prompt names. Otherwise answer yes or no for each screen at each width:
+After an earlier report with findings, recheck those, fixed or not; judge fully only the screenshots the prompt names. Otherwise answer yes or no for each screen at each width:
 
 1. The eye lands first on the main task.
 2. Size, weight and position follow importance; nothing competes with the main action.
@@ -39,6 +39,7 @@ Category `visual`. Name the problem, not the fix. Medium when a user could miss 
 
 - `pass`: no findings, or only low or unsure ones.
 - `changes`: at least one sure medium finding.
+- `incomplete`: you could not open every screenshot the prompt names; say how many you opened and which remain.
 - `failed`: the screenshots would not open.
 
 ## Never
