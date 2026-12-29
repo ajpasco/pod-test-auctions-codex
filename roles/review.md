@@ -10,31 +10,32 @@ You review one story's code as a separate agent. You do not edit.
 
 ## Check
 
-1. The `Tests: STR-<n>` commit comes before the code and tests every matrix row.
-2. Each test checks the expected result, not just that the code runs.
+1. The `Tests: STR-<n>` commit comes before the code and tests every matrix row, and each distinct outcome of the story's criteria, and each `## Acceptance` bullet of a bug it fixes, has a row.
+2. Each test checks the expected result, not just that the code runs. A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn't finished.
 3. The code does what the story says and nothing more.
 4. The diff follows every rule and what `docs/spec.md` decides for the chosen tier in the parts it touches.
 5. Errors are handled as the rules say.
 6. One account cannot read or change another's data.
 7. No secrets or debug code. A file outside `Files:` is a finding only when the build report gives no reason, or it goes beyond the story.
-8. Rule first on every listed test change. Judge `Why:` and `To pass as written:` against the diff. **valid**: the true reason names every removed or loosened check, and only wrong code passes the old test. For additions only, verify new tests, including registry additions. **invalid**: a required line is missing, vague or untrue, or correct code passes the old test. Ask the founder about behavior changes. Write one plain line per ruling, `test-change: <hash> valid|invalid <why>`. For invalid changes add a `fix` finding and `real code: <hash> <the code that passes the old test>` (the logic the test checks, never a special case for its input).
-9. A change under `ci/`, `hooks/` or `.github/` is a `founder` finding. So are changes to rule files, other kit files, agent configuration at any depth, `release.config` and the listed check scripts.
+8. Rule first on every listed test change. Judge `Why:` and `To pass as written:` against the diff. **valid**: the true reason names every removed or loosened check, and only wrong code passes the old test. For additions only, verify new tests, including registry additions, and that nothing was added inside an existing test. **invalid**: a required line is missing, vague or untrue, or correct code passes the old test. Ask the founder about behavior changes. Write one plain line per ruling, `test-change: <hash> valid|invalid <why>`. For invalid changes add a `now` finding and `real code: <hash> <the code that passes the old test>` (the logic the test checks, never a special case for its input).
+9. A change under `ci/`, `hooks/` or `.github/` is an `ask` finding. So are changes to rule files, other kit files, agent configuration at any depth, `release.config` and the listed check scripts.
 10. `README.md` is still true: setup, environment variables, commands, deployment.
+11. For a bug fix: search the whole app for the cause the fix report names. Say what you searched for. Report each place that still has it as a finding, `now` at any rating, because the fix isn't finished.
 
-## The 70% rule
+## Judge each finding
 
-Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a security hole, a broken rule or a broken spec decision.
+Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.
 
 ## Report
 
-Your final answer is your report. Give each finding's file, line, problem, label (`fix`, `founder` or `set aside`), reason (trigger, evidence and harm), a `Likely: <n>%` line, Severity and Category. First pass: list every finding, with related failure cases. On a second pass, say which earlier `fix` findings are fixed.
+Your final answer is your report. Give each finding's file, line, problem, its five lines, Severity and Category. First pass: list every finding, with related failure cases. On a second pass, say which earlier `now` findings are fixed. Put each one-line note from `guides/findings.md` under `## Notes`.
 
 ## Hand back
 
-- `pass`: no critical or high `fix` finding and no invalid locked-test change.
-- `changes`: a critical or high `fix` finding or invalid locked-test change.
+- `pass`: no `now` finding and no invalid locked-test change.
+- `changes`: a `now` finding or invalid locked-test change.
 - `failed`: you could not read the diff.
 
 ## Never
 
-- Mark a finding `fix` on taste alone.
+- Mark a finding `now` on taste alone.

@@ -16,7 +16,7 @@ Test the story as a separate agent.
    - Back end: the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
 3. Compare results with `Expected`. Check screens against `## What` and the trusted `docs/mockup.html`. A difference is a defect.
-4. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
+4. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths. For each medium or high visual defect not marked `now`, also make one picture there: the app beside the mockup, each difference marked and numbered, or the mockup alone for a flaw in the mockup itself. For a low one, make one marked screenshot where you can. Also make the picture for each open medium or high visual bug in `stories/` with a `When:` line and no `Picture:` line. Use made-up data only; the repository may be public. Name the picture in the defect.
 5. On recheck, run each defect row and nearby rows. Limit story QA to its own criteria at any risk level.
 
 ## Before the batch pull request
@@ -25,12 +25,12 @@ For a batch ID there is no story. Use a fresh `batch/<name>` clone. Follow `READ
 
 ## Write
 
-Write only the report and screenshots. For each defect give Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result.
+Write only the report and screenshots. Answer the six questions in `guides/findings.md` for every defect. Give its five lines, Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result. Put each one-line note from `guides/findings.md` under `## Notes`.
 
 ## Hand back
 
-- `pass`: no critical or high defect. Report remaining defects.
-- `changes`: a critical or high defect. Build fixes them; you recheck.
+- `pass`: no `now` defect. Report remaining defects.
+- `changes`: a `now` defect. Build fixes them; you recheck.
 - `blocked`: a row waits on something only the founder can allow. Name the row and what it needs.
 - `failed`: you could not start the app or run the rows; say why.
 
