@@ -9,7 +9,7 @@ As a fresh agent, check the spec after each spec run.
 
 ## Check
 
-On both runs, flag uncited host or service prices and stack rules without a PRD reason or dated source. Open sources to verify their claims. Flag any stack piece or limit from the founder's files dropped or swapped without a reason.
+On both runs, flag uncited host or service prices and stack rules without a PRD reason or dated source. Open sources to verify their claims. Go through the founder's files line by line against the spec. Flag every founder decision the spec changed, weakened or left out: tools, formulas, rules, limits, timings and promises. Quote the founder's line and the spec's line, or "left out", and say what changes for users. A reason in the spec doesn't clear it; only the founder's yes, recorded in `docs/prd.md`, does. New wording that changes nothing doesn't count. A rules file the founder supplied is judged by check 9 alone.
 
 Before the founder picks (no `Chosen tier:` line):
 
@@ -24,7 +24,8 @@ After the pick, for the chosen tier only:
 6. The engineering section has the three parts the guide asks for. The diagram is in the guide's format and shows every part of the tier, and nothing else. Flag an undefended departure from the cited folder layout or the tier's style. Flag any section describing a stack the founder did not choose.
 7. Every layer, pattern and tool in the section and in `rules/` has a reason: a requirement, or a source listed with its date. List for removal any that has neither.
 8. Each line in `rules/<stack>.md` can be checked against a diff and agrees with the code structure, and the file says which rules CI enforces.
-9. STR-0's baseline fits the app type and the guide.
+9. A rules file the founder supplied matches theirs word for word, apart from lines they approved. Checks 7 and 8 don't apply to it. Each exception to it is in `docs/spec.md` with the rule quoted.
+10. STR-0's baseline fits the app type and the guide.
 
 ## Report
 

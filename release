@@ -27,7 +27,97 @@ IFS=$'\t' read -r number pr_head url < <(printf "%s\n" "$open_pr")
 if [[ -n $number && $pr_head != "$main_head" ]]; then die "main changed during lookup; rerun prepare"; fi
 marker="<!-- pod-release-head: $main_head -->"
 
+# The bugs are read from main as released, $main_head, never from this checkout, so neither an old checkout nor an
+# uncommitted edit can pass them; prepare checks them before it opens or updates the pull request, and merge again.
+# An open bug holds, each named, unless it is marked When: later or its file there has the founder's own words
+# letting it through: Founder's words: "<their exact words>" (YYYY-MM-DD), never an agent's yes. Each bug those
+# words let through is named. A When: outside the finding guide's four holds too, as does a data or security bug
+# marked later, a link or anything else not a file, a stories that is not a folder, or is gone once the last
+# release had bug files, and a bug listing git cannot finish. Status: fixed closes a bug, as ci/severity-check.sh
+# reads it. A bug filed before 0.6.7 has no When: line: it is listed, not held, unless it is critical or high.
+value() { local v=${1#*:}; v=${v#"${v%%[![:space:]]*}"}; printf "%s" "${v%"${v##*[![:space:]]}"}"; }
+check_bugs() {
+    local held=0 top listing entry bug mode object text statuses line when category reasons reason
+    top=$(git ls-tree "$main_head" -- stories) || die "cannot read the bugs on main at $main_head"
+    case $top in
+        "040000 tree "*) ;;
+        "120000 "*) printf "release: stories is a link on main, not read\n" >&2; held=1 ;;
+        "")
+            listing=$(git ls-tree --name-only "$github_ref" -- stories/) ||
+                die "cannot read the bugs in the last release at $github_ref"
+            if grep -Eq '^stories/(BUG|B)-.*\.md$' <<<"$listing"; then
+                printf "release: main has no stories folder, but the last release had bug files; none read\n" >&2
+                held=1
+            fi
+            ;;
+        *) printf "release: stories is not a folder on main, not read\n" >&2; held=1 ;;
+    esac
+    # The listing is NUL-separated, which a variable cannot hold, so it is kept in a file, and read once it is whole.
+    bugs_listing=$(mktemp) || die "cannot make a temporary file"
+    trap 'rm -f "$bugs_listing"' EXIT
+    git ls-tree -z "$main_head" -- stories/ >"$bugs_listing" || die "cannot read the bugs on main at $main_head"
+    while IFS= read -r -d '' entry; do
+        bug=${entry#*$'\t'}
+        [[ $bug == stories/BUG-*.md || $bug == stories/B-*.md ]] || continue
+        read -r mode _ object <<<"${entry%%$'\t'*}"
+        if [[ $mode == 120000 ]]; then printf "release: a link, not read: %s\n" "$bug" >&2; held=1; continue; fi
+        if [[ $mode != 100644 && $mode != 100755 ]]; then
+            printf "release: not a file, not read: %s\n" "$bug" >&2
+            held=1
+            continue
+        fi
+        text=$(git cat-file blob "$object")
+        statuses=$(grep -c '^Status:' <<<"$text" || :)
+        if [[ $statuses == 1 ]] && grep -Eq '^Status: fixed[[:space:]]*$' <<<"$text"; then continue; fi
+        reasons=
+        # A When: line with marks on it, such as "- **When:** release", is not read as one, so it holds the bug.
+        if grep -Ev '^When:' <<<"$text" | grep -Eq '^[^[:alnum:]]*When[^[:alnum:]:]*:'; then
+            reasons+="open bug with a When: line written with marks; write it as When: <value>"$'\n'
+        fi
+        if ! grep -q '^When:' <<<"$text"; then
+            while IFS= read -r line; do
+                case $(value "$line") in
+                    critical | high) reasons+="open bug with no When: line and Severity: $(value "$line")"$'\n' ;;
+                esac
+            done < <(grep '^Severity:' <<<"$text")
+            if [[ -z $reasons ]]; then
+                printf "release: open bug with no When: line, not held: %s\n" "$bug" >&2
+                continue
+            fi
+        fi
+        while IFS= read -r line; do
+            when=$(value "$line")
+            case $when in
+                later)
+                    while IFS= read -r category; do
+                        case $(value "$category") in
+                            data | security)
+                                reasons+="open bug marked When: later with Category: $(value "$category"), which is never later"$'\n'
+                                ;;
+                        esac
+                    done < <(grep '^Category:' <<<"$text")
+                    ;;
+                now | release | ask) reasons+="open bug marked When: $when"$'\n' ;;
+                *) reasons+="open bug marked When: \"$when\", which is not one of the finding guide's four (now, release, ask, later)"$'\n' ;;
+            esac
+        done < <(grep '^When:' <<<"$text")
+        [[ -n $reasons ]] || continue
+        if grep -Eq '^Founder'"'"'s words: ".+" \([0-9]{4}-[0-9]{2}-[0-9]{2}\)[[:space:]]*$' <<<"$text"; then
+            printf "release: let through by the founder's words: %s\n" "$bug" >&2
+            continue
+        fi
+        while IFS= read -r reason; do
+            [[ -z $reason ]] || printf "release: %s: %s\n" "$reason" "$bug" >&2
+        done <<<"$reasons"
+        held=1
+    done <"$bugs_listing"
+    ((held == 0)) || die "held. Fix each bug above, or write the founder's own words letting it through in its file as" \
+        "Founder's words: \"<their exact words>\" (YYYY-MM-DD); never an agent's yes. The bugs are read from main at" \
+        "$main_head, not from this checkout: put the change on main, then run ./release prepare again."
+}
+
 if [[ $action == prepare ]]; then
+    check_bugs
     body="Release main to production."
     if [[ -n $number ]]; then
         body=$(gh pr view "$number" --json body --jq .body)
@@ -47,6 +137,7 @@ fi
 [[ -n $number ]] || die "no open main-to-release pull request; run ./release prepare first"
 body=$(gh pr view "$number" --json body --jq .body)
 grep -Fxq -- "$marker" < <(printf "%s\n" "$body") || die "main has changed or this PR was not prepared; rerun prepare and obtain approval"
+check_bugs
 deploy=$(config deploy)
 case $deploy in yes|no) ;; *) die "set release.deploy to yes or no in release.config" ;; esac
 deployed_check=$(config deployed_commit)

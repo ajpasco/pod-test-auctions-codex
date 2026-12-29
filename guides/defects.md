@@ -19,16 +19,14 @@ Pick one category and one severity. Use the category that describes the harm.
   4. Edges the mockup lines up sit 4 pixels or more apart.
   5. A part the mockup draws is missing or in another section.
   6. A hover or focus state the mockup draws never shows.
+  7. Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
 
-  5 and 6 count only with the app's and the mockup's screenshots cited; without both, report the difference for QA to check. Differences due only to sample content do not count. Other visual defects, and any in a mockup, are at most medium.
+  5 and 6 count only with the app's and the mockup's screenshots cited, and 7 with both screenshots or both measured sizes; without them, report the difference for QA to check. Differences due only to sample content do not count. A mockup difference that none of 1 to 7 covers is tiny and low. Other visual defects, and any in a mockup, are at most medium.
+- A DECISION in `guides/findings.md`, a broken decision the founder made about the app, is at least high, such as where data is kept, a limit, a price or a tool they picked. Mockup differences follow the list above.
 - Rate other broken PRD criteria by impact. A main path broken with no workaround is at least high.
 
 For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category's limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.
 
-Rarity changes severity only within those bounds. A privacy breach exposes data the person was never entitled to at the time of the request. If the request was authorized when it began, revoking access milliseconds later does not make that response a breach.
-
-BUG-24: a removed member's waiting claim answered with the old group's list, names included. Rare timing, still security, so critical.
-
-Review applies the likelihood rule in AGENTS.md before deciding which findings need action. Critical and high defects block review or QA. Fix them during the batch. At the batch stop, also fix any mockup differences the founder chooses. The orchestrator files each reported medium or low defect as a backlog bug. When a bug's fix merges, or a PRD or mockup change fixes it, add `Status: fixed` to its file. Keep the approved story order. Bring founder findings to the next stop.
+At the batch stop, also fix any bugs the founder chooses. Tiny mockup differences (`guides/findings.md`) are `release` bugs, fixed before the release in one STR story that lists them, built with `build`, `review` and `qa`, as `fix` takes one bug; each listed bug gets `Status: fixed` when that story merges. The founder may keep the app's version of one instead, and then the mockup is updated. The orchestrator files each `release` and `later` finding as a bug, with its `When:`, chance and proof. When a bug's fix merges, or a PRD or mockup change fixes it, add `Status: fixed` to its file. Keep the approved story order. Ask the founder about each `ask` finding before its story merges.
 
 An invalid locked-test change always blocks review. Put it back through the process in AGENTS.md.

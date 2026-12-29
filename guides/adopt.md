@@ -8,7 +8,7 @@ The team's rule files stay where they are. `docs/spec.md` lists them under `## R
 
 ## Feature files
 
-`docs/prd.md`'s `## Features` indexes one `docs/features/<feature>.md` per feature a user would name, about a page:
+Any app may keep feature files. `docs/prd.md`'s `## Features` indexes one `docs/features/<feature>.md` per feature a user would name, about a page:
 
 ```
 # <Feature>

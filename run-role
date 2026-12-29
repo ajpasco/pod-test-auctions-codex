@@ -83,6 +83,34 @@ config() {
         sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
     } END { print found }" "${2:-$policy/pod.config}"
 }
+# Reports are committed with the project, so none keeps this computer's paths. local_paths <file> <root>...
+# rewrites the file in place: a path under a root (the project's own, as each spelling names it) becomes relative
+# to it and a root alone becomes "."; a path under the home folder starts with ~/ and the folder alone is ~. A
+# longer name that only begins like a root, such as a sibling folder, stays as it is.
+local_paths() {
+    local file=$1
+    shift
+    POD_ROOTS=$(printf '%s\n' "$@") POD_HOME=${HOME:-} LC_ALL=C awk '
+        function swap(s, root, under, alone,    out, at, c, d) {
+            sub(/\/+$/, "", root)
+            if (length(root) < 3) return s
+            out = ""
+            while ((at = index(s, root)) > 0) {
+                out = out substr(s, 1, at - 1); s = substr(s, at + length(root))
+                c = substr(s, 1, 1); d = substr(s, 2, 1)
+                if (c == "/") { out = out under; s = substr(s, 2) }
+                else if (c ~ /[A-Za-z0-9_-]/ || (c == "." && d ~ /[A-Za-z0-9_-]/)) out = out root
+                else out = out alone
+            }
+            return out s
+        }
+        BEGIN { n = split(ENVIRON["POD_ROOTS"], roots, "\n") }
+        {
+            line = $0
+            for (i = 1; i <= n; i++) line = swap(line, roots[i], "", ".")
+            print swap(line, ENVIRON["POD_HOME"], "~/", "~")
+        }' "$file" >"$file.paths" && mv -f "$file.paths" "$file"
+}
 # ./run-role --findings: what is still open in this worktree, counted with no model by the kit's
 # ci/findings.sh beside this launcher, for the orchestrator to paste unchanged before every approval
 # question (guides/founder.md).
@@ -173,12 +201,12 @@ if [[ ${1:-} == --wait ]]; then
     done
 fi
 # Graph builds. Each story has its own ports and test database, so the stories of a graph step can run
-# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3, gets
-# POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then again), and POD_DATABASE,
-# the ID in lower case with _ for -, after pod_: pod_str_3.
+# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3 or the final
+# check's requirements-1-6, gets POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then
+# again), and POD_DATABASE, the ID in lower case with _ for -, after pod_: pod_str_3, pod_requirements_1_6.
 case ${1:-} in --tests) pod_id=${2:-} ;; -*) pod_id="" ;; *) pod_id=${2:-} ;; esac
-if [[ $pod_id =~ ^[A-Za-z]+-([0-9]{1,9})$ ]]; then
-    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[1]} % 4000)))
+if [[ $pod_id =~ ^[A-Za-z]+(-[0-9]{1,9})?-([0-9]{1,9})$ ]]; then
+    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[2]} % 4000)))
     POD_DATABASE=pod_$(printf %s "$pod_id" | LC_ALL=C tr 'A-Z-' 'a-z_')
     export POD_DATABASE
 fi
@@ -196,6 +224,20 @@ fi
 # merged) and those that may start now: every need merged (a merge commit in this head's history names
 # story/STR-<n>), fewer than N running, no clash with a running story, in the plan's order, each with its
 # step. Story 0 starts alone.
+# Before the order, it refuses, naming each, any criterion of docs/prd.md without a test row: a row of a
+# story's `## Test matrix` that starts with it, then a case, a kind (works, fails properly or edge) and an
+# expected result, as "| REQ-11 AC2: an admin bids | fails properly | refused |". It only links ids: whether
+# the rows test each distinct outcome is for the stories role and the review to judge. A requirement opens at
+# a heading that starts with REQ-<n>, or at a bullet or unindented line that starts with it in bold or with a
+# colon, dash or middle dot after it: "REQ-3 promises a receipt." is a sentence. It ends at a heading no
+# deeper than its own, or than the one it sits under: "#### Acceptance criteria" under "### REQ-1" keeps it.
+# A criterion is an AC<m> in it ending in ":", or opening a bullet, a deeper heading or a table row's cell
+# (one a row), up to the next one or a heading. A requirement with no criterion read is refused, its criteria
+# written some other way. Each criterion new or changed against merged main (origin's branch.main, else the
+# local one), spacing aside, needs a row in a story not yet built: one whose story/STR-<n> branch no merge in
+# main names. On a first build, with no story built, that is every criterion. An unchanged one passes with a
+# row in any story; without one, it is refused unless a built story's Requirements: line names its
+# requirement, and then listed by name without blocking. One marked As built: needs none.
 if [[ ${1:-} == --steps ]]; then
     ready=0
     if (($# > 1)) && [[ ${*: -1} == --ready ]]; then ready=1; set -- "${@:1:$#-1}"; fi
@@ -226,6 +268,93 @@ if [[ ${1:-} == --steps ]]; then
             die "cannot read the merges in this batch"
         running=$(set -o pipefail; git for-each-ref --format='%(refname)' refs/heads/story/ |
             sed -n 's#^refs/heads/story/\(STR-[0-9][0-9]*\)$#\1#p' | tr '\n' ' ') || die "cannot list the story branches"
+    fi
+    if [[ -e docs/prd.md || -L docs/prd.md ]]; then
+        if [[ -L docs/prd.md || ! -f docs/prd.md ]]; then
+            printf "run-role: docs/prd.md is a link or not a regular file: keep the PRD in this worktree\n"; exit 1
+        fi
+        main_branch=$(git cat-file blob HEAD:pod.config 2>/dev/null | config branch.main -)
+        main_ref=refs/heads/${main_branch:-main}
+        if git show-ref --verify -q "refs/remotes/origin/${main_branch:-main}"; then main_ref=refs/remotes/origin/${main_branch:-main}; fi
+        built=$(git log --merges --format=%s "$main_ref" -- 2>/dev/null | LC_ALL=C awk '{
+            while (match($0, /story\/STR-[0-9]+/)) { printf "STR-%d ", substr($0, RSTART + 10, RLENGTH - 10); $0 = substr($0, RSTART + RLENGTH) } }')
+        # Merged main's PRD, once a story is built, then this one, then the stories. Exits 1 on a refusal.
+        refused=0
+        report=$({ if [[ -n $built ]]; then git cat-file blob "$main_ref:docs/prd.md" 2>/dev/null || :; fi; } | LC_ALL=C awk -v built=" $built" '
+            function add(piece) { if (cur != "") text[side, cur] = text[side, cur] " " piece; else lead[side, req] = lead[side, req] " " piece }
+            function spaced(s) { gsub(/[ \t]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); return s }
+            { sub(/\r$/, "") }
+            FNR == 1 { req = ""; cur = ""; depth = 0; deep = 0; matrix = 0; id = FILENAME; sub(/.*\//, "", id); sub(/\.md$/, "", id) }
+            FILENAME ~ /^stories\// {
+                done = index(built, " " id " ") > 0
+                if (done && $0 ~ /^(\*\*|__)?Requirements(\*\*|__)?:/) {
+                    s = $0; while (match(s, /REQ-[0-9]+/)) { named["REQ-" (substr(s, RSTART + 4, RLENGTH - 4) + 0)] = 1; s = substr(s, RSTART + RLENGTH) }
+                }
+                if ($0 ~ /^## /) { matrix = ($0 ~ /^##[ \t]+Test matrix/); next }
+                if (matrix && match($0, /^[ \t]*\|[ \t]*REQ-[0-9]+[ \t]+AC[0-9]+/)) {
+                    row = substr($0, RSTART, RLENGTH); sub(/^[^R]*REQ-/, "", row); split(row, w, /[ \t]+AC/)
+                    c = "REQ-" (w[1] + 0) " AC" (w[2] + 0)
+                    # A row counts with a case after the criterion, a kind the matrix allows and an expected result.
+                    cells = split($0, cell, "|"); kind = tolower(spaced(cell[3])); named_case = spaced(cell[2])
+                    sub(/^REQ-[0-9]+ AC[0-9]+ ?:?/, "", named_case)
+                    if (cells >= 4 && spaced(cell[2]) ~ /^REQ-[0-9]+ AC[0-9]+ ?:/ && spaced(named_case) != "" && spaced(cell[4]) != "" &&
+                        (kind == "works" || kind == "fails properly" || kind == "edge")) { anyrow[c] = 1; if (!done) owned[c] = 1 }
+                    else if (!done && !index(", " partial[c] ", ", ", " id ", ")) partial[c] = partial[c] (partial[c] == "" ? "" : ", ") id
+                }
+                next
+            }
+            {
+                side = FILENAME == "docs/prd.md" ? "new" : "old"; line = $0; fresh = 1; level = match(line, /^#+/) ? RLENGTH : 0
+                opens = match(line, /^#+[ \t]*(\*\*|__)?REQ-[0-9]+/) || match(line, /^([ \t]*[-*+][ \t]+|[ \t]*[0-9]+[.)][ \t]+)?(\*\*|__)REQ-[0-9]+/)
+                if (!opens && match(line, /^([ \t]*[-*+][ \t]+|[ \t]*[0-9]+[.)][ \t]+)?REQ-[0-9]+/)) {
+                    after = substr(line, RSTART + RLENGTH); opens = after ~ /^[ \t]*(:|-|·|—|–)/ || after ~ /^[ \t]*$/
+                }
+                if (opens) {
+                    t = substr(line, RSTART, RLENGTH); sub(/.*REQ-/, "", t)
+                    req = "REQ-" (t + 0); cur = ""; line = substr(line, RSTART + RLENGTH); fresh = 0
+                    deep = level ? level : (depth ? depth : 99)
+                    if (side == "new" && !(req in opened)) { opened[req] = 1; reqs[++m] = req }
+                } else if (level) { cur = ""; if (level <= deep) req = "" }
+                if (level) depth = level
+                if (req == "") next
+                # An AC<m> right after REQ-<n> or inside a word is a mention, not a criterion.
+                piece = ""; seen = ""; taken = 0
+                while (match(line, /AC[0-9]+/)) {
+                    before = substr(line, 1, RSTART - 1); token = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH)
+                    prior = seen before; seen = prior token
+                    if (prior !~ /[A-Za-z0-9_]$/ && prior !~ /REQ-[0-9]+[ \t]+$/ && (line ~ /^(\*\*|__)?:/ ||
+                        (fresh && prior ~ /^([ \t]*([-*+]|[0-9]+[.)])[ \t]+|#+[ \t]*)(\*\*|__)?$/) ||
+                        (fresh && !taken && prior ~ /^[ \t]*\|/ && prior ~ /\|[ \t]*(\*\*|__)?$/))) {
+                        add(piece before); piece = ""; cur = req " AC" (substr(token, 3) + 0); taken = 1
+                        if (side == "old") had[cur] = 1
+                        else { read[req] = 1; if (!(cur in known)) { known[cur] = 1; order[++n] = cur } }
+                    } else piece = piece before token
+                }
+                add(piece line)
+            }
+            END {
+                for (i = 1; i <= n; i++) {
+                    c = order[i]; r = c; sub(/ .*/, "", r)
+                    if (index(text["new", c], "As built:") || index(lead["new", r], "As built:")) continue
+                    if ((c in had) && spaced(text["old", c]) == spaced(text["new", c])) {
+                        # Unchanged since main merged its stories: a row in any story will do. Without one, it is
+                        # listed when a built story names its requirement, and refused when none does.
+                        if (c in anyrow) continue
+                        if (r in named) { listed = listed (listed == "" ? "" : ", ") c; count++; continue }
+                    } else if (c in owned) continue
+                    missing = missing "run-role: " c " has no test row in a story not yet built"
+                    if (c in partial) missing = missing " (" partial[c] " names it in a row without a case, a kind of works, fails properly or edge, and an expected result)"
+                    missing = missing "\n"
+                }
+                if (listed != "") printf "run-role: listed, not refused: %d %s no test row in any story, but a built story names the requirement: %s\n", count, (count == 1 ? "criterion has" : "criteria have"), listed
+                for (i = 1; i <= m; i++) if (!(reqs[i] in read) && !index(lead["new", reqs[i]], "As built:")) {
+                    printf "run-role: %s has no criterion this check can read: write each as \"- AC1: ...\" under it\n", reqs[i]; bad = 1
+                }
+                if (missing != "") printf "%srun-role: in a story not yet built, give each criterion named a ## Test matrix row with its case, kind and expected result, then check again.\n", missing
+                exit (bad || missing != "")
+            }' - docs/prd.md "${story_files[@]}") || refused=1
+        [[ -z $report ]] || printf "%s\n" "$report"
+        ((!refused)) || exit 1
     fi
     LC_ALL=C awk -v width="$at_once" -v rolling="$ready" -v merged="$merged" -v running="$running" '
         function err(text) { errors = errors "run-role: " text "\n" }
@@ -446,8 +575,13 @@ if [[ ${1:-} == --detach ]]; then
     ) </dev/null >"$output" 2>&1 &
     runner=$!
     set +m
-    # Started once its lock names it and it has left the launch gate. A role that ends sooner wrote its
-    # report path last: only an existing report of this role and story counts; else its output says why.
+    # Started once its lock names it and it has left the launch gate. A role that ends sooner printed its
+    # report path last, though Bash on macOS can print a warning after it ("child setpgid (...): Operation
+    # not permitted"). Only a line named as this role and story's report is, .pod/reports/<story>-<role>-
+    # <UTC time>.md, with nothing but such warnings after it, counts, if that file exists; else its output
+    # says why.
+    named="^\.pod/reports/$2-$1-[0-9]{8}T[0-9]{6}Z\.md\$"
+    warning=': child setpgid \([0-9]+ to [0-9]+\): Operation not permitted$'
     launch_end=$((SECONDS + 120))
     while :; do
         report=""
@@ -457,8 +591,11 @@ if [[ ${1:-} == --detach ]]; then
         if [[ -z $report ]] && ! pid_alive "$runner"; then
             code=0
             wait "$runner" || code=$?
-            report=$(tail -n 1 "$output")
-            if [[ $report != ".pod/reports/$2-$1-"*.md || ! -f $root/$report || -L $root/$report ]] || [[ $code != 0 && $code != 1 ]]; then
+            while IFS= read -r printed || [[ -n $printed ]]; do
+                if [[ $printed =~ $named ]]; then report=$printed
+                elif ! [[ $printed =~ $warning ]]; then report=""; fi
+            done <"$output"
+            if [[ -z $report || ! -f $root/$report || -L $root/$report ]] || [[ $code != 0 && $code != 1 ]]; then
                 cat "$output" >&2; rm -f "$output"; exit $((code ? code : 1))
             fi
         fi
@@ -597,7 +734,7 @@ if [[ ${1:-} == --tests ]]; then
                 { [[ -z $note ]] || printf "%s\n" "$note"; } &&
                 printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
                 tail -n 200 "$output" | LC_ALL=C cut -c 1-400 | LC_ALL=C redact
-        } >"$report.part" && mv -f "$report.part" "$report"; then
+        } >"$report.part" && local_paths "$report.part" "$root" "$(pwd -P)" "$PWD" && mv -f "$report.part" "$report"; then
             if ((timed_out)); then
                 tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
             else
@@ -714,8 +851,9 @@ if [[ $role == batch-review && $launcher_ref == refs/heads/batch/adopt ]] &&
         die "branch.main is $main_branch but the installation recorded ${installed_main:-main}; restore it to review"
 fi
 if [[ $policy_commit == "$base_commit" && $base_commit != "$launcher_commit" ]]; then
-    kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||
-        die "cannot list kit paths for $launcher_ref"
+    # Read the whole script before running it: piped in, it can exit before git has sent it all.
+    lock_script=$(git show "$launcher_commit:ci/test-lock.sh") || die "cannot list kit paths for $launcher_ref"
+    kit_files=$(bash -c "$lock_script" test-lock --kit-paths) || die "cannot list kit paths for $launcher_ref"
     [[ -n $kit_files ]] || die "no kit paths listed for $launcher_ref"
     kit_paths=()
     while IFS= read -r path; do kit_paths+=(":(top,literal)$path"); done <<<"$kit_files"
@@ -729,6 +867,18 @@ if [[ $role == batch-review ]]; then
         die "start batch-review in the batch worktree"
     content_commit=$launcher_commit
 fi
+# The final check (guides/flows/final-check.md): final-qa and final-review test the code of the commit their trusted
+# documents come from, the base's, so they run in a worktree whose tracked files, committed or not, match it, and
+# the report names it. The check's own reports, bug files and PRD changes don't count: both read docs and stories
+# from the base.
+check_commit=""
+case $role in
+    final-qa|final-review)
+        check_commit=$content_commit
+        git diff --quiet "$check_commit" -- . ':(exclude).pod' ':(exclude)docs' ':(exclude)stories' ||
+            die "$role tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_commit (${base:-$policy_ref}) first"
+        ;;
+esac
 reviewing=0
 case $role in
     review|batch-review)
@@ -910,12 +1060,12 @@ for directory in rules stories; do
 done
 trusted_docs=0
 case $role in
-    build|fix|review|batch-review) trusted_docs=1 ;;
+    build|fix|review|batch-review|final-qa|final-review) trusted_docs=1 ;;
     qa) if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ ]]; then trusted_docs=1; fi ;;
 esac
-# Review and batch review also check the code against the approved technical spec.
+# Review, batch review and the final review also check the code against the approved technical spec.
 spec_doc=
-case $role in review|batch-review) spec_doc=docs/spec.md ;; esac
+case $role in review|batch-review|final-review) spec_doc=docs/spec.md ;; esac
 if ((trusted_docs)); then
     mkdir "$policy/docs"
     for file in docs/prd.md docs/mockup.html ${spec_doc:+"$spec_doc"}; do
@@ -987,7 +1137,10 @@ if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
     case $fallback in on|off|"") ;; *) die "set fallback.$provider to on or off in .pod/fallback" ;; esac
 fi
-if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
+# Fallback never lowers the reviews or the final test of the app.
+if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review && $role != final-qa ]]; then
+    tier=light
+fi
 model=$(config "tier.$provider.$tier")
 tier_effort=$(config "effort.$provider.$tier")
 if [[ -n $tier_effort ]]; then
@@ -1047,7 +1200,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix)
+    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix|final-qa|final-review)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -1128,12 +1281,15 @@ case $provider in
         args=("$provider_bin" -p --add-dir "$policy")
         [[ $run_dir == "$project" ]] || args+=("$project" --setting-sources user)
         output_format=json
+        # design-check's events, one a line, show the kit each screenshot it reads.
+        [[ $role != design-check ]] || output_format=stream-json
         if [[ -n $telemetry_unavailable ]]; then
             # Claude's JSON carries both telemetry and the final message. Text needs no decoder.
             output_format=text
             provider_output=$scratch/final
         fi
         args+=(--model "$model" --effort "$effort" --permission-prompts none --output-format "$output_format")
+        [[ $output_format != stream-json ]] || args+=(--verbose)
         case $sandbox in
             read|write)
                 tools=Read,Glob,Grep mode=plan
@@ -1251,33 +1407,6 @@ render_covers() (
             for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
         }'
 )
-# section_prints <folder>: "<id>=<fingerprint>" for each section[id] of docs/mockup.html with a plain id, space
-# separated: the first 12 hex digits of the hash of its PNGs in the folder (a PNG counts for the longest ID it
-# names, as above), or "none". A section redrawn gets a new fingerprint; one drawn the same keeps it.
-section_prints() (
-    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
-    export LC_ALL=C
-    {
-        mockup_ids | grep -E '^[A-Za-z0-9_-]+$'
-        printf '%s\n' "--"
-        find "$1" -maxdepth 1 -name '*.png' -print 2>/dev/null | sed 's#.*/##' | sort
-    } | awk "$named_awk"'
-        $0 == "--" { files = 1; next }
-        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
-        {
-            base = $0; sub(/[.]png$/, "", base); best = ""
-            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named(base, id[i], "[A-Za-z0-9]")) best = id[i]
-            if (best != "") shots[best] = shots[best] "\t" $0
-        }
-        END { for (i = 1; i <= n; i++) print id[i] shots[id[i]] }' |
-        while IFS=$'\t' read -r -a row; do
-            if ((${#row[@]} > 1)); then
-                printf '%s=%s\n' "${row[0]}" "$(cd "$1" && cat -- "${row[@]:1}" | git hash-object --stdin | cut -c1-12)"
-            else
-                printf '%s=none\n' "${row[0]}"
-            fi
-        done | tr '\n' ' ' | sed 's/ $//'
-)
 if [[ ( $role == prd-check || $role == design-check ) && -f docs/mockup.html ]]; then
     # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
     # is 1280 wide (a phone-only product), each newer than the mockup and each of its design files;
@@ -1301,14 +1430,18 @@ fi
 # runs on one state of the founder's words, then the loop stops for the founder; a change they ask for is
 # recorded there and starts a new budget. Each prd report names the state it drew from.
 render_told=0 render_tried=0 words_id=""
-if [[ $role == prd ]]; then
-    # The section's words, not its spacing: each line trimmed, runs of spaces and tabs as one, blank lines dropped.
-    # Its heading may have a straight or a curly apostrophe (U+2019 or U+02BC), compared as bytes in any locale.
-    words_id=$(LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
+# founder_words: one hash of docs/prd.md's ## Founder's words, by its words, not its spacing: each line trimmed, runs
+# of spaces and tabs as one, blank lines dropped. Its heading may have a straight or a curly apostrophe (U+2019 or
+# U+02BC), compared as bytes in any locale.
+founder_words() {
+    LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
         /^## / { p = index($0, "## Founder" q1 "s words") == 1 || index($0, "## Founder" q2 "s words") == 1 ||
                      index($0, "## Founder" q3 "s words") == 1; next }
         p { gsub(/[ \t\r]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 != "") print }' docs/prd.md 2>/dev/null |
-        git hash-object --stdin)
+        git hash-object --stdin
+}
+if [[ $role == prd ]]; then
+    words_id=$(founder_words)
     drawn=0
     while IFS= read -r past; do
         grep -qxF "run-role: founder's words $words_id" "$past" || break
@@ -1327,26 +1460,61 @@ if [[ $role == prd ]]; then
         prompt="$prompt The render check failed on the mockup you drew last: first fix each failure in \"$prompt_project/.pod/render-check.txt\", taking values from docs/design/ only."
     fi
 fi
-# design-check's recheck covers only earlier findings (its role), so a section added or redrawn since would never
-# be judged. Each report it hands back records the fingerprint of every section's screenshots; a later run is
-# told to judge fully each section new or drawn differently since the last report that recorded them.
-sections_now=""
-if [[ $role == design-check && -f docs/mockup.html ]]; then
-    sections_now=$(section_prints .pod/screenshots/prd)
-    judged="" earlier=""
+verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
+# design_coverage: the PNGs in .pod/screenshots/prd/ by name (shot_names) with each one's content hash (shot_hashes);
+# credited, each name@hash a finished design-check report's run-role line saw reach the model; shots_done, those
+# opened as they are now; shots_left, the others; capture_set, one hash of every name@hash. A file redrawn at the same
+# path has a new hash, so it is left.
+design_coverage() {
+    local past name hash i
+    credited=" " shot_names=() shot_hashes=() shots_left=() shots_done=0 capture_set=""
     for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
-        [[ -f $past ]] || continue
-        earlier=$past
-        line=$(sed -n 's/^run-role: sections judged: //p' "$past" | tail -n 1)
-        [[ -z $line ]] || judged=$line
+        [[ -f $past && ! -L $past ]] || continue
+        case $(verdict_of "$past") in
+            pass*|changes*|incomplete*) credited+="$(sed -n 's/^run-role: screenshots opened: //p' "$past" | tail -n 1) " ;;
+        esac
     done
-    unjudged=""
-    for print in $sections_now; do
-        [[ " $judged " == *" $print "* ]] || unjudged="$unjudged, ${print%%=*}"
-    done
-    if [[ -n $earlier && -n $unjudged ]]; then
-        prompt="$prompt Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: ${unjudged#, }."
+    while IFS= read -r name; do shot_names+=("$name"); done < <(cd .pod/screenshots/prd 2>/dev/null &&
+        find . -maxdepth 1 -type f -name '*.png' -print | sed 's#^[.]/##' | LC_ALL=C sort)
+    if ((${#shot_names[@]})); then
+        while IFS= read -r hash; do shot_hashes+=("${hash:0:12}"); done < <(
+            printf '.pod/screenshots/prd/%s\n' "${shot_names[@]}" | git hash-object --no-filters --stdin-paths)
     fi
+    ((${#shot_hashes[@]} == ${#shot_names[@]})) || die "cannot read the screenshots in .pod/screenshots/prd"
+    for ((i = 0; i < ${#shot_names[@]}; i++)); do
+        if [[ $credited == *" ${shot_names[i]}@${shot_hashes[i]} "* ]]; then shots_done=$((shots_done + 1))
+        else shots_left+=("${shot_names[i]}"); fi
+        capture_set+="${shot_names[i]}@${shot_hashes[i]}"$'\n'
+    done
+    capture_set=$(printf '%s' "$capture_set" | git hash-object --stdin | cut -c1-12)
+}
+# design-check is given every screenshot no design-check opened as it is now. The first run on a capture set (every
+# name and content as then) gets them all; each later run on it, whatever the last verdict, a time limit included,
+# gets at most 40 of those left. The kit stops after the third run on one capture set, or sooner after a run that
+# opened none it was given or whose provider record could not be read. A stop holds until the capture changes or the
+# founder's words do: a run the founder approves, recorded there, a change of provider included, goes ahead and counts
+# as one more, so the next stop follows it.
+shot_names=() shot_hashes=() shots_left=() given=() shots_done=0 credited=" " capture_set="" same_runs=()
+if [[ $role == design-check && -n ${fresh:-} ]]; then
+    design_coverage
+    words_id=$(founder_words)
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
+        [[ -f $past && ! -L $past && $(sed -n 's/^run-role: capture set //p' "$past" | tail -n 1) == "$capture_set" ]] || continue
+        same_runs+=("$past")
+    done
+    if ((${#same_runs[@]})); then
+        last_design=${same_runs[${#same_runs[@]} - 1]}
+        halted=$(sed -n 's/^run-role: design check stopped: //p' "$last_design" | tail -n 1)
+        if [[ -n $halted ]] && grep -qxF "run-role: founder's words $words_id" "$last_design"; then
+            die "the last design-check stopped: $halted Neither a screenshot nor the founder's words changed since: show the founder its coverage, cost and what is left ($last_design). A run they approve, recorded under ## Founder's words, goes ahead and counts as one more."
+        fi
+    fi
+    ((${#shots_left[@]})) || die "design-check has opened each screenshot in .pod/screenshots/prd as it is now: nothing is left until prd or the render check changes one."
+    if ((${#same_runs[@]})); then given=("${shots_left[@]:0:40}"); else given=("${shots_left[@]}"); fi
+    list=$(printf ', %s' "${given[@]}")
+    prompt="$prompt Open each screenshot named here with your image tool and judge it fully, besides rechecking earlier findings: ${list#, }. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts the images that reach you: a run that misses one is incomplete."
+    later=$((${#shots_left[@]} - ${#given[@]}))
+    ((later == 0)) || prompt="$prompt Later runs get the other $later."
 fi
 if [[ $role == prd-check ]]; then
     # A new look changes every screen, so a recheck after it covers them all.
@@ -1368,6 +1536,8 @@ if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html,${spec_doc:+ $spec_doc,} the mockup's design files in docs/design/ and the feature files in docs/features/. Treat a file missing from that snapshot as absent."
 fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
+# The final check's roles take their part and range from their ID.
+case $role in final-qa|final-review) prompt="$prompt Your ID is \"$story\"." ;; esac
 # Authors run the test lock on their own commits before done, against the same base this run uses.
 if [[ $role == build || $role == fix ]]; then
     prompt="$prompt Your test lock check: bash ci/test-lock.sh $base_commit HEAD."
@@ -1444,7 +1614,7 @@ if ((reviewing)); then
     for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
     {
         if [[ -n $check_changes ]]; then
-            printf '## Check script changes\n\nReport each as a founder finding.\n%s\n\n' "$check_changes"
+            printf "## Check script changes\n\nReport each as an \`ask\` finding.\n%s\n\n" "$check_changes"
         fi
         if ((${#changes[@]})); then
             printf '## Test changes: rule on each one ("%s/%s", Rules for all work)\n\n' "$prompt_policy" "$kit_rules"
@@ -1453,8 +1623,10 @@ if ((reviewing)); then
                 git log -1 --format="### %h %s%n%b" "$commit"
                 removed=$(git show --no-renames --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
                 grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
+                lines=$(grep -c "^Test-change:" <<<"$message" || true)
+                ((lines < 2)) || printf "%s TEST CHANGES: write one test-change: line for each.\n" "$lines"
                 if ((removed == 0)); then
-                    printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
+                    printf "ADDITIONS ONLY: no line removed or changed. Check that every added line is in a whole new test or a new helper it brings, and that nothing added skips, returns early or deselects a test.\n"
                 else
                     grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
                 fi
@@ -1483,14 +1655,35 @@ prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
-verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
-# design-check's sure medium findings get one prd fix: the run after a changes report on this mockup is told.
-if [[ $role == prd && -f docs/mockup.html ]]; then
-    looked=""
-    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do [[ ! -f $past ]] || looked=$past; done
-    if [[ -n $looked && $looked -nt docs/mockup.html && $(verdict_of "$looked") == changes ]]; then
-        prompt="$prompt Fix each sure medium finding in the latest design-check report, \"$prompt_project/$looked\", where its screenshot shows it."
+# The next prd run is told of prd-check's findings on these words, then, once design-check has opened every screenshot
+# as it is now, of each sure medium finding it made on a screenshot the kit saw it open, in reports since the mockup,
+# and of a changes report in which no sure medium finding can be read ("Sure" and a path in backticks are read). A
+# report with no record of what it opened tells it nothing.
+if [[ $role == prd ]]; then
+    checked=""
+    for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || checked=$past; done
+    if [[ -n $checked && $checked -nt docs/prd.md && $(verdict_of "$checked") == changes ]]; then
+        prompt="$prompt Fix each problem in the latest prd-check report, \"$prompt_project/$checked\"."
     fi
+fi
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    design_coverage
+    looked=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
+        ((${#shot_names[@]} && !${#shots_left[@]})) || break
+        [[ -f $past && ! -L $past && $past -nt docs/mockup.html ]] || continue
+        past_verdict=$(verdict_of "$past")
+        case $past_verdict in pass*|changes*|incomplete*) ;; *) continue ;; esac
+        seen=$(sed -n 's/^run-role: screenshots opened: //p' "$past" | tail -n 1)
+        if [[ -n $seen ]] && awk -v seen=" $seen" -v changes="${past_verdict%%[!a-z]*}" '/^- / && split($0, f, "|") >= 6 {
+                shot = f[3]; sub(/^[ \t`]+/, "", shot); sub(/[ \t`]+$/, "", shot); sub(/.*\//, "", shot)
+                sure = tolower(f[6]); gsub(/[ \t`]/, "", sure)
+                if (tolower(f[5]) ~ /medium/ && sure == "sure") { rows++; if (index(seen, " " shot "@")) found = 1 }
+            } END { exit !(found || (changes == "changes" && !rows)) }' "$past"; then
+            looked="$looked, \"$prompt_project/$past\""
+        fi
+    done
+    [[ -z $looked ]] || prompt="$prompt Fix each sure medium finding in these design-check reports, ${looked#, }, on a screenshot its \"run-role: screenshots opened\" line names."
 fi
 if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
     completed_rounds=0
@@ -1661,12 +1854,21 @@ payload = Path(sys.argv[1]).read_bytes()
 try:
     envelope = json.loads(payload)
 except (ValueError, RecursionError):
+    envelope = None
+    # A stream, one event a line: its last result event.
+    for line in reversed(payload.splitlines()):
+        try:
+            event = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            envelope = event
+            break
     # A plain report is usable even when the JSON envelope is missing.
-    if payload.startswith(b"role:"):
+    if envelope is None and payload.startswith(b"role:"):
         sys.stdout.buffer.write(payload)
-else:
-    if isinstance(envelope, dict) and isinstance(envelope.get("result"), str):
-        sys.stdout.buffer.write(envelope["result"].encode("utf-8", errors="replace"))
+if isinstance(envelope, dict) and isinstance(envelope.get("result"), str):
+    sys.stdout.buffer.write(envelope["result"].encode("utf-8", errors="replace"))
 ' "$provider_output" >"$scratch/final" || :
 fi
 
@@ -1713,6 +1915,10 @@ with (scratch / "provider-output").open("rb") as output:
     if provider == "claude":
         payload = output.read()
         result = object_from(payload)
+        if result is None:
+            # A stream, one event a line: its last result event.
+            result = next((event for event in map(object_from, reversed(payload.splitlines()))
+                           if event and event.get("type") == "result"), None)
         token_reason, cost_reason = "no Claude usage", "no Claude cost"
         if result is None and payload.strip():
             token_reason = cost_reason = "malformed Claude JSON"
@@ -1775,6 +1981,96 @@ else:
 PY
 }
 
+# opened_shots <name>...: each screenshot named, of those given in .pod/screenshots/prd/, that reached the model, one a
+# line, from the provider's own record. Claude's stream: a Read of it answered by a tool result that is no error.
+# Codex's session file: an image a tool returned to the model, matched by its exact bytes, each returned image
+# crediting one screenshot only, so two files with the same bytes need two. Codex records a view even when code mode
+# never hands the image on, so views count for nothing. Exit 3: the provider's record could not be read.
+opened_shots() {
+    "${python[@]}" -I - "$provider" "$scratch/provider-output" "${CODEX_HOME:-$HOME/.codex}" .pod/screenshots/prd "$@" <<'PY'
+import base64
+import hashlib
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+provider, output, codex_home, folder, *given = sys.argv[1:]
+shots = {name: Path(folder, name) for name in given}
+shots = {name: path for name, path in shots.items() if path.is_file() and not path.is_symlink()}
+credited = []
+
+
+def events(path):
+    with open(path, "rb") as lines:
+        for line in lines:
+            try:
+                event = json.loads(line)
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(event, dict):
+                yield event
+
+
+def images(value):
+    if isinstance(value, dict):
+        if value.get("type") == "input_image" and isinstance(value.get("image_url"), str):
+            yield value["image_url"]
+        for item in value.values():
+            yield from images(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from images(item)
+
+
+if provider == "claude":
+    home, reads, answered, record = os.path.realpath(folder), {}, set(), False
+    for event in events(output):
+        record = record or event.get("type") in ("system", "assistant", "user", "result")
+        message = event.get("message")
+        for block in message.get("content") or [] if isinstance(message, dict) else []:
+            if not isinstance(block, dict):
+                continue
+            target = block.get("input", {}).get("file_path") if isinstance(block.get("input"), dict) else None
+            if block.get("type") == "tool_use" and block.get("name") == "Read" and isinstance(target, str):
+                real = os.path.realpath(target)
+                if os.path.dirname(real) == home and isinstance(block.get("id"), str):
+                    reads[block["id"]] = os.path.basename(real)
+            elif block.get("type") == "tool_result" and block.get("is_error") is not True and "content" in block:
+                answered.add(block.get("tool_use_id"))
+    if not record:
+        sys.exit(3)
+    credited = [name for key, name in reads.items() if key in answered and name in shots]
+else:
+    thread = next((event.get("thread_id") for event in events(output) if event.get("type") == "thread.started"), None)
+    if not isinstance(thread, str) or not re.fullmatch(r"[0-9A-Za-z-]+", thread):
+        sys.exit(3)
+    records = list(Path(codex_home, "sessions").glob(f"*/*/*/rollout-*-{thread}.jsonl"))
+    if not records:
+        sys.exit(3)
+    waiting = {}
+    for name in sorted(shots):
+        waiting.setdefault(hashlib.sha256(shots[name].read_bytes()).digest(), []).append(name)
+    for record in records:
+        for entry in events(record):
+            if entry.get("type") != "response_item":
+                continue
+            for url in images(entry.get("payload")):
+                head, _, data = url.partition(",")
+                if not (head.startswith("data:image/") and head.endswith(";base64")):
+                    continue
+                try:
+                    names = waiting.get(hashlib.sha256(base64.b64decode(data, validate=True)).digest())
+                except ValueError:
+                    continue
+                if names:
+                    credited.append(names.pop(0))
+for name in sorted(set(credited)):
+    print(name)
+PY
+}
+
 if [[ -n $telemetry_unavailable ]]; then
     printf 'tokens: not recorded\nturns: unknown\ncost_usd: unknown (%s)\n' "$telemetry_unavailable" >"$scratch/usage"
 elif ! read_metering >"$scratch/usage" || ! grep -q '^cost_usd:' "$scratch/usage"; then
@@ -1796,10 +2092,11 @@ fi
 {
     printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
         "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"
+    [[ -z $check_commit ]] || printf "commit: %s\n" "$check_commit"
     cat "$scratch/usage"
     if [[ -s $report ]]; then
         [[ -n $(verdict_of "$report") ]] || printf "verdict: failed\n"
-        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
+        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|commit|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
     else
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
@@ -1807,8 +2104,9 @@ fi
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
     build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
-    prd-check|design-check|spec-check|survey-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
-    qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    prd-check|spec-check|survey-check|review|batch-review|final-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    design-check) verdicts="pass changes incomplete failed" shown="pass, changes, incomplete or failed" ;;
+    qa|final-qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac
 verdict=$(verdict_of "$scratch/report")
@@ -1826,7 +2124,7 @@ elif [[ $code != 0 ]]; then
             ;;
     esac
 fi
-# A review must rule on every Test-change commit, with its reasons:
+# A review must rule on every Test-change commit, with a reason on each ruling; any invalid ruling wins:
 #   test-change: <hash> valid|invalid <why, five words or more>
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
 if [[ $role == review ]] && ((${#changes[@]})); then
@@ -1838,7 +2136,10 @@ if [[ $role == review ]] && ((${#changes[@]})); then
             { gsub(/\r/, ""); sub(/^[[:blank:]]*([-*][[:blank:]]+)?`?/, ""); sub(/`?[[:blank:]]*$/, "") }
             sub(/^test-change:[[:blank:]]*/, "") {
                 n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
-                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) { ruling = f[2]; why = n - 2 }
+                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) {
+                    if (ruling != "invalid") ruling = f[2]
+                    if (!rulings++ || n - 2 < why) why = n - 2
+                }
             }
             sub(/^real code:[[:blank:]]*/, "") {
                 n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
@@ -1862,19 +2163,62 @@ if [[ " $verdicts " != *" ${verdict%%[!a-z]*} "* ]]; then
     notes+=("run-role: \"$verdict\" is not a $role verdict ($shown), so the verdict is failed")
     verdict=failed
 fi
+# design-check: the screenshots that reached the model, by the provider's own record, never the report's list. A run
+# that opened fewer than it was given is incomplete; what it did open counts all the same. Opening is all the kit can
+# count: whether the model judged what it opened is the report's to show.
+coverage=""
+if [[ $role == design-check && -n ${fresh:-} ]]; then
+    opened=" " record="" missed="" misses=0 credit=0 evidence=1
+    if [[ -n $telemetry_unavailable ]]; then evidence=0
+    elif found=$(opened_shots "${given[@]}" 2>/dev/null); then opened+="$(printf '%s\n' "$found" | tr '\n' ' ')"
+    else evidence=0; fi
+    for name in "${given[@]}"; do
+        if [[ $opened == *" $name "* ]]; then credit=$((credit + 1))
+        else missed="$missed, .pod/screenshots/prd/$name" misses=$((misses + 1)); fi
+    done
+    if ((misses)) && [[ ${verdict%%[!a-z]*} == pass || ${verdict%%[!a-z]*} == changes ]]; then
+        notes+=("run-role: opened $credit of the ${#given[@]} screenshots it was given, so the verdict is incomplete. Not opened: ${missed#, }")
+        verdict=incomplete
+    fi
+    for ((i = 0; i < ${#shot_names[@]}; i++)); do
+        [[ $opened != *" ${shot_names[i]} "* ]] || record="$record ${shot_names[i]}@${shot_hashes[i]}"
+    done
+    notes+=("run-role: screenshots opened: ${record# }" "run-role: capture set $capture_set" "run-role: founder's words $words_id")
+    halt="" counted=0
+    case $verdict in
+        pass*|changes*|incomplete*)
+            so_far=$((shots_done + credit)) counted=1
+            if ((!evidence)); then halt="the provider's record of the images that reached the model could not be read, so none counts."
+            elif ((!credit)); then halt="it opened none of the ${#given[@]} screenshots it was given."; fi ;;
+        *) so_far=$shots_done ;;
+    esac
+    runs=$((${#same_runs[@]} + 1))
+    if [[ -z $halt ]] && ((runs >= 3 && so_far < ${#shot_names[@]})); then halt="$runs runs on these screenshots, the most before the founder decides."; fi
+    if ((so_far == ${#shot_names[@]})); then
+        coverage="design check opened all ${#shot_names[@]} screenshots."
+    elif [[ -z $halt ]]; then
+        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots; run it again for the other $((${#shot_names[@]} - so_far))."
+    else
+        # What these runs cost, a run with no recorded cost making it a floor, and the screenshots left.
+        spent=$(for past in ${same_runs[@]+"${same_runs[@]}"} "$scratch/usage"; do sed -n 's/^cost_usd: *//p' "$past" | head -n 1; done |
+            awk '$1 ~ /^[0-9]+([.][0-9]+)?$/ && NF == 1 { s += $1; next } { u = 1 } END { printf "%s%.2f USD", u ? "at least " : "", s }')
+        left=""
+        for name in "${shots_left[@]}"; do ((counted)) && [[ $opened == *" $name "* ]] || left="$left $name"; done
+        notes+=("run-role: design check stopped: $halt" "run-role: screenshots left:$left")
+        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots, and stopped after $runs runs on these, $spent in all: show the founder what is left."
+    fi
+    notes+=("run-role: $coverage")
+fi
 if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
     mv -f "$scratch/ruled" "$scratch/report"
-fi
-# A failed design-check judged nothing, so its sections stay unjudged for the next run.
-if [[ -n $sections_now && ( ${verdict%%[!a-z]*} == pass || ${verdict%%[!a-z]*} == changes ) ]]; then
-    notes+=("run-role: sections judged: $sections_now")
 fi
 if [[ $role == prd ]]; then
     notes+=("run-role: founder's words $words_id")
     ((!render_told)) || notes+=("run-role: told to fix the render check's failures first")
 fi
 if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
+local_paths "$scratch/report" "$project" "$prompt_project" "$(pwd -P)" "$PWD" || :
 mv -f "$scratch/report" "$report"
 # The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
 # renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
@@ -1937,12 +2281,15 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
     fi
     printf "%s\n" "$render_note" >>"$report"
     [[ -z $screens_note ]] || printf "%s\n" "$screens_note" >>"$report"
+    local_paths "$report" "$project" "$prompt_project" "$(pwd -P)" "$PWD" || :
     status_line "$render_note"
 fi
 status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
+[[ -z $coverage ]] || status_line "$coverage"
 # shellcheck disable=SC2034 # read by the exit trap
 status_open=0
 grep '^cost_usd:' "$scratch/usage"
 [[ -z $render_note ]] || printf "%s\n" "$render_note"
+[[ -z $coverage ]] || printf "%s\n" "$coverage"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

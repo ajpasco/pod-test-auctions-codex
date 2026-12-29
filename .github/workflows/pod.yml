@@ -36,15 +36,17 @@ jobs:
       matrix:
         check: [test, lint, types]
     steps:
+      # The merge commit and both its parents: ci/project-check.sh compares the pull request with its base.
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Test
         if: matrix.check == 'test'
-        run: bash checks/test
+        run: bash ci/project-check.sh test
       - name: Lint
         if: matrix.check == 'lint'
-        run: bash checks/lint
+        run: bash ci/project-check.sh lint
       - name: Type check
         if: matrix.check == 'types'
-        run: bash checks/types
+        run: bash ci/project-check.sh types
