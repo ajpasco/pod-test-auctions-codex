@@ -96,13 +96,18 @@ check_bugs() {
                                 ;;
                         esac
                     done < <(grep '^Category:' <<<"$text")
+                    while IFS= read -r line; do
+                        case $(value "$line") in
+                            critical | high) reasons+="open bug marked When: later with Severity: $(value "$line"), which takes the founder's words"$'\n' ;;
+                        esac
+                    done < <(grep '^Severity:' <<<"$text")
                     ;;
                 now | release | ask) reasons+="open bug marked When: $when"$'\n' ;;
                 *) reasons+="open bug marked When: \"$when\", which is not one of the finding guide's four (now, release, ask, later)"$'\n' ;;
             esac
         done < <(grep '^When:' <<<"$text")
         [[ -n $reasons ]] || continue
-        if grep -Eq '^Founder'"'"'s words: ".+" \([0-9]{4}-[0-9]{2}-[0-9]{2}\)[[:space:]]*$' <<<"$text"; then
+        if grep -Eq '^Founder'"'"'s words: ".*[^[:space:]"].*" \([0-9]{4}-[0-9]{2}-[0-9]{2}\)[[:space:]]*$' <<<"$text"; then
             printf "release: let through by the founder's words: %s\n" "$bug" >&2
             continue
         fi
