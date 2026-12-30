@@ -36,7 +36,7 @@ Try each of these on every flow with money, saved data or private data, then the
 
 ## Judge each finding
 
-Answer the six questions in `guides/findings.md`, write its five lines, and add Severity and Category. The proof is a picture, as in step 4 of `roles/qa.md`, or the exact output.
+Answer the seven questions in `guides/findings.md`, write its six lines, and add Severity and Category. The proof is a picture, as in step 4 of `roles/qa.md`, or the exact output.
 
 ## Report
 

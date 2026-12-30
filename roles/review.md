@@ -24,11 +24,11 @@ You review one story's code as a separate agent. You do not edit.
 
 ## Judge each finding
 
-Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.
+Answer the seven questions in `guides/findings.md` for every finding, and include the six lines it asks for.
 
 ## Report
 
-Your final answer is your report. Give each finding's file, line, problem, its five lines, Severity and Category. First pass: list every finding, with related failure cases. On a second pass, say which earlier `now` findings are fixed. Put each one-line note from `guides/findings.md` under `## Notes`.
+Your final answer is your report. Give each finding's file, line, problem, its six lines, Severity and Category. First pass: list every finding, with related failure cases. On a second pass, say which earlier `now` findings are fixed. Put each one-line note from `guides/findings.md` under `## Notes`.
 
 ## Hand back
 

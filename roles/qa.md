@@ -25,7 +25,7 @@ For a batch ID there is no story. Use a fresh `batch/<name>` clone. Follow `READ
 
 ## Write
 
-Write only the report and screenshots. Answer the six questions in `guides/findings.md` for every defect. Give its five lines, Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result. Put each one-line note from `guides/findings.md` under `## Notes`.
+Write only the report and screenshots. Answer the seven questions in `guides/findings.md` for every defect. Give its six lines, Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result. Put each one-line note from `guides/findings.md` under `## Notes`.
 
 ## Hand back
 

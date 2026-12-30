@@ -1060,7 +1060,7 @@ for directory in rules stories; do
 done
 trusted_docs=0
 case $role in
-    build|fix|review|batch-review|final-qa|final-review) trusted_docs=1 ;;
+    build|fix|review|batch-review|final-qa|final-review|final-pm-audit) trusted_docs=1 ;;
     qa) if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ ]]; then trusted_docs=1; fi ;;
 esac
 # Review, batch review and the final review also check the code against the approved technical spec.
@@ -1200,7 +1200,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix|final-qa|final-review)
+    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix|final-qa|final-review|final-pm-audit)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -2107,6 +2107,7 @@ case $role in
     prd-check|spec-check|survey-check|review|batch-review|final-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
     design-check) verdicts="pass changes incomplete failed" shown="pass, changes, incomplete or failed" ;;
     qa|final-qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    final-pm-audit) verdicts="done failed" shown="done or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac
 verdict=$(verdict_of "$scratch/report")
