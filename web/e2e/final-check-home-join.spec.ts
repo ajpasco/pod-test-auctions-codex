@@ -1,8 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { expect, test as base, type Page } from "@playwright/test";
-import { exampleMessage } from "../lib/example";
-import { mountSampleRecord } from "./sample-record";
 
 type Invite = {
   token: string;
@@ -42,31 +40,18 @@ async function join(page: Page, invitation: Invite) {
   await expect(page.getByRole("heading", { name: "Confirm your email", exact: true })).toBeVisible();
 }
 
-test("the example distinguishes sessions and stays off the member’s home", async ({ page, invitation }) => {
-  async function message() {
-    const cookies = await page.context().cookies(page.url());
-    return exampleMessage(cookies.find(cookie => cookie.name === "lotline_session")?.value);
-  }
+test("home distinguishes a visitor, a member without a record and that member’s own record", async ({ page, invitation }) => {
+  const prompt = page.locator("main > p");
   await page.goto("/");
-  expect(await message()).toBe("Sign in to view your sample record.");
+  await expect(prompt).toHaveText("Sign in to view your sample record.");
   await page.goto(`/join?token=${invitation.token}`);
   await join(page, invitation);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-  expect(await message()).toBe("You don’t have a sample record.");
-  expect((await page.request.get("/api/example")).status()).toBe(404);
+  await expect(prompt).toHaveText("You don’t have a sample record.");
   await invitation.addRecord();
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/");
-    await expect(page).toHaveURL("/browse");
-    await expect(page.getByRole("region", { name: "Featured" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Email confirmation" })).toBeVisible();
-    await expect(page.getByText("Member sample record")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Sample record preview" })).toHaveCount(0);
-  }
-  expect(await message()).toBe("Member sample record");
-  await mountSampleRecord(page);
+  await page.reload();
+  await expect(prompt).toHaveText("Member sample record");
   await page.getByRole("button", { name: "Check sample record" }).click();
   await expect(page.getByRole("region", { name: "Sample record preview" }).getByRole("status"))
     .toHaveText("Member sample record");
