@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.notify.outbox import enqueue_account
 from app.settings import ConfigurationError, Settings, email
 
-# Both invitation and outbox rows require an issuer. Reserve the nil UUID
-# for the operator, with no email, password, session or administrator rights.
+# Only the enrollment operator uses the nil UUID. Invitations detached
+# from a deleted administrator have a NULL issuer.
 ENROLLMENT_ISSUER = NIL
 INVITE_LIFETIME = timedelta(days=7)
 INVALID_INVITE_EMAIL = "Enter a valid email address."
