@@ -2,7 +2,7 @@
 Requirements: REQ-1, REQ-10, REQ-11, REQ-13, REQ-14
 Visible: yes
 Product: yes
-Files: api/app/accounts/deletion.py api/app/accounts/invites.py api/app/db/features.py api/app/admin/invites.py api/app/admin/audit.py api/app/routers/admin_audit.py api/alembic/versions/*final_check_invite*.py api/tests/test_final_check_admin_invites.py api/tests/test_final_check_admin_audit.py web/app/admin/audit/** web/components/admin/audit-list.tsx web/e2e/final-check-admin-audit.spec.ts
+Files: api/app/accounts/deletion.py api/app/accounts/invites.py api/app/db/features.py api/app/admin/invites.py api/app/admin/audit.py api/app/routers/admin_audit.py api/alembic/versions/*final_check_invite*.py api/tests/test_final_check_admin_invites.py api/tests/test_final_check_admin_audit.py web/app/admin/audit/** web/components/admin/audit-list.tsx web/e2e/final-check-admin-audit.spec.ts web/e2e/final-check-admin-audit/**
 
 ## What
 
@@ -29,3 +29,7 @@ Needs none.
 Allan confirmed this scope in the 2026-12-31T04:21:23Z final-check memory entry and requested step 3 in Orca msg_5a944a7c2df4. Use one tests-first commit, new regression files, independent review and QA, and the trusted batch launcher. Use disposable local fixtures and ordinary authorized actions. Keep external mail, payment, deployments, live account-switch exercises and broader final-check reruns out of this story. If a required file outside the declared scope would overlap another lane, report it before making that change.
 
 Use reversible migration engineering and isolated fixture tests. Document migration verification, the existing authorization boundaries and any residual risk. Review this story independently before QA.
+
+### Graph file ownership
+
+Allan’s approval keeps the implementation files disjoint across graph stories. STR-44’s reviewer approved its scheduler entry in `web/playwright.config.ts`. STR-47 must leave that file identical to the trusted base. Replace this story’s scheduler change with a story-local spec path or fixture arrangement that uses the repository’s existing test collection and avoids competing with catalog readers. Keep every regression case and its assertions. Use the test lock process for any change to a locked file, and prove the moved coverage is selected and passes in the normal suite. If the existing test grouping cannot support this, report why before changing a shared file.
