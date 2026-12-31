@@ -99,6 +99,14 @@ async def register(
         ):
             errors["email"] = RegistrationFailure.ADDRESS
         if errors:
+            # This submission won't reach the insert that normally checks uniqueness.
+            if "display_name" not in errors:
+                taken = select(users.c.id).where(
+                    func.lower(func.btrim(users.c.display_name))
+                    == func.lower(func.btrim(display_name))
+                )
+                if await session.scalar(select(taken.exists())):
+                    errors["display_name"] = RegistrationFailure.DUPLICATE_NAME
             return errors
 
         hashed = await run_in_threadpool(password_hash.hash, password)
