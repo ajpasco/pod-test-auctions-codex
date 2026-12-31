@@ -41,6 +41,14 @@ const LISTING_CHANGED = "The listing changed. Review your bid again.";
 
 export type BidDraft = { amount: string; minimum: number };
 
+// Only strip separators from well-formed USD. Leave other input intact for
+// the API's validation and keep the original draft for Edit bid.
+function bidAmount(value: string) {
+  return /^\$?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(value)
+    ? value.replace(/[$,]/g, "")
+    : value;
+}
+
 export function BidForm({
   clock,
   lot,
@@ -117,7 +125,7 @@ export function BidForm({
     setError("");
   }
   function adjust(sign: number) {
-    const base = parseUsd(value) ?? terms.suggested_cents;
+    const base = parseUsd(bidAmount(value)) ?? terms.suggested_cents;
     change(usdInput(Math.max(0, base + sign * terms.step_cents)));
   }
   async function refresh(
@@ -131,7 +139,7 @@ export function BidForm({
         const result = await reviewBid(
           lot.id,
           {
-            amount: value,
+            amount: bidAmount(value),
             displayed_minimum_cents: draft?.minimum ?? terms.minimum_cents,
           },
           { headers: { "X-CSRF-Token": csrf_token } },
@@ -215,6 +223,8 @@ export function BidForm({
     );
   }
   if (body && !stale && lot.can_bid && !initial.unavailable) {
+    // The live feed can show a first bid leading before Confirm returns.
+    const raising = body.wasLeading && previous?.position === "Leading";
     return renderStep(
       <BidReview
         clock={clock}
@@ -223,11 +233,16 @@ export function BidForm({
         sessionChanged={sessionChanged}
         lot={{ ...lot, ...terms }}
         position={previous?.position}
+        raising={raising}
         extended={extended}
         accept={(result) => {
           setBody(undefined);
           remember(result);
-          setAccepted({ ...result, wasLeading: body.wasLeading });
+          setAccepted({
+            ...result,
+            // A competing bid can arrive between review and confirmation.
+            wasLeading: raising && result.current_price_cents === terms.current_price_cents,
+          });
         }}
         edit={(message) => {
           setBody(undefined);
