@@ -23,6 +23,42 @@ function photoType(file: File) {
   return file.type && file.type !== type ? "" : type;
 }
 
+function placePreview(submit: HTMLDivElement | null) {
+  if (!submit) return;
+  const form = submit.closest("form")!;
+  const fields = form.querySelector("fieldset")!;
+  const phone = window.matchMedia("(max-width: 740px)");
+
+  // Prefer Preview at the end. On short phones, use space before the
+  // timing group for early access, keeping multiple corrections together.
+  const layout = () => {
+    if (!phone.matches) return;
+    const rows = Array.from(fields.querySelectorAll<HTMLElement>("label, p"));
+    const timing = rows.findIndex(row => row.querySelector('[name="duration"]'));
+    const slot = submit.offsetHeight + parseFloat(getComputedStyle(form).rowGap);
+    // Measure where each field would end without an earlier Preview row.
+    const ends = rows.map(row => row.getBoundingClientRect().bottom -
+      (row.hasAttribute("data-after-preview") ? slot : 0));
+    const short = ends[timing] + window.scrollY > window.innerHeight;
+    const multipleErrors = fields.querySelectorAll('[aria-invalid="true"]').length > 1;
+    const firstOverflow = ends.findIndex(end => end + slot > window.innerHeight);
+    const early = short && !multipleErrors && firstOverflow > 0;
+    const split = Math.min(firstOverflow, timing);
+    rows.forEach((row, index) =>
+      row.toggleAttribute("data-after-preview", early && index >= split));
+  };
+  layout();
+  const observer = new ResizeObserver(layout);
+  observer.observe(form);
+  window.addEventListener("scroll", layout);
+  window.addEventListener("resize", layout);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("scroll", layout);
+    window.removeEventListener("resize", layout);
+  };
+}
+
 export function DraftForm({ member }: { member: string }) {
   // Keep the opening identity for as long as this form retains input.
   const [openingMember] = useState(member);
@@ -48,14 +84,7 @@ export function DraftForm({ member }: { member: string }) {
     const invalid = fields.querySelector<HTMLElement>(
       '[aria-invalid="true"]',
     );
-    if (invalid) {
-      invalid.focus({ preventScroll: true });
-      const label = invalid.closest("label");
-      if (label) {
-        fields.scrollTop = label.offsetTop;
-        label.scrollIntoView({ block: "nearest" });
-      }
-    }
+    invalid?.focus({ preventScroll: true });
   }, [pending]);
 
   function feedback(key: string) {
@@ -273,10 +302,10 @@ export function DraftForm({ member }: { member: string }) {
   return (
     <main className={styles.sell}>
       {!review && (
-        <div className={styles.draft}>
+        <>
           <h1>{hasFieldErrors ? "Listing validation" : "Create a listing"}</h1>
           <form
-            className={`surface stack ${styles.wide} ${styles.form}`}
+            className={`surface stack ${styles.wide}`}
             onInput={(event) => {
               const name = (event.target as HTMLInputElement).name;
               const key = name === "startTime" ? "start" : name;
@@ -289,7 +318,16 @@ export function DraftForm({ member }: { member: string }) {
             noValidate
             onSubmit={submit}
           >
-            <div ref={fieldsRef} className={styles.fields}>
+            <div
+              ref={fieldsRef}
+              className={styles.fields}
+              onFocus={(event) => {
+                const field = event.target;
+                field.closest("label")?.scrollIntoView({
+                  block: field.ariaInvalid ? "center" : "nearest",
+                });
+              }}
+            >
               <fieldset disabled={!!pending}>
                 <div className="stack">
                   <label>
@@ -453,7 +491,7 @@ export function DraftForm({ member }: { member: string }) {
                 </div>
               </fieldset>
             </div>
-            <div className={styles.submit}>
+            <div className={styles.submit} ref={placePreview}>
               {error("general")}
               <button
                 className="action primary"
@@ -464,7 +502,7 @@ export function DraftForm({ member }: { member: string }) {
               </button>
             </div>
           </form>
-        </div>
+        </>
       )}
       {review && (
         <>
