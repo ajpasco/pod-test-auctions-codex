@@ -438,7 +438,7 @@ def test_documented_setup_migrates_fresh_database_and_activates_hooks(tmp_path):
         )
         assert (
             actual_database_and_revision
-            == f"{database_name}_dev|0005_payment_event_order"
+            == f"{database_name}_dev|0006_final_check_invite"
         )
     finally:
         compose("down", "--volumes", "--remove-orphans")
