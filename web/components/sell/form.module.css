@@ -77,24 +77,18 @@
     gap: 14px;
   }
 
-  /* Reserve a row for Preview so even a multi-line error cannot cover inputs. */
-  .draft {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    max-block-size: max(32rem, calc(100dvh - 32px));
+  /* Keep Preview available while the document scrolls through the fields. */
+  .fields + .submit {
+    position: sticky;
+    bottom: 0;
+    padding-block: 8px;
+    margin: -8px -16px;
+    padding-inline: 16px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
   }
-  .sell .form {
-    min-block-size: 0;
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 8px;
-    padding-bottom: 8px;
-  }
-  .fields {
-    position: relative;
-    overflow: auto;
-    margin: -6px -6px 0;
-    padding: 6px;
-    scroll-padding: 8px;
+  .fields label {
+    scroll-margin-block: 8px 4.5rem;
   }
   .fields fieldset > div:last-child {
     gap: 8px;
@@ -125,9 +119,6 @@
 @media (max-width: 670px) {
   .sell {
     padding: 24px 16px;
-  }
-  .draft {
-    max-block-size: max(32rem, calc(100dvh - 24px));
   }
   .row .live {
     flex-basis: 100%;

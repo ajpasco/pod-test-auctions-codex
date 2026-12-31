@@ -48,14 +48,7 @@ export function DraftForm({ member }: { member: string }) {
     const invalid = fields.querySelector<HTMLElement>(
       '[aria-invalid="true"]',
     );
-    if (invalid) {
-      invalid.focus({ preventScroll: true });
-      const label = invalid.closest("label");
-      if (label) {
-        fields.scrollTop = label.offsetTop;
-        label.scrollIntoView({ block: "nearest" });
-      }
-    }
+    invalid?.focus({ preventScroll: true });
   }, [pending]);
 
   function feedback(key: string) {
@@ -273,10 +266,10 @@ export function DraftForm({ member }: { member: string }) {
   return (
     <main className={styles.sell}>
       {!review && (
-        <div className={styles.draft}>
+        <>
           <h1>{hasFieldErrors ? "Listing validation" : "Create a listing"}</h1>
           <form
-            className={`surface stack ${styles.wide} ${styles.form}`}
+            className={`surface stack ${styles.wide}`}
             onInput={(event) => {
               const name = (event.target as HTMLInputElement).name;
               const key = name === "startTime" ? "start" : name;
@@ -289,7 +282,16 @@ export function DraftForm({ member }: { member: string }) {
             noValidate
             onSubmit={submit}
           >
-            <div ref={fieldsRef} className={styles.fields}>
+            <div
+              ref={fieldsRef}
+              className={styles.fields}
+              onFocus={(event) => {
+                const field = event.target;
+                field.closest("label")?.scrollIntoView({
+                  block: field.ariaInvalid ? "center" : "nearest",
+                });
+              }}
+            >
               <fieldset disabled={!!pending}>
                 <div className="stack">
                   <label>
@@ -464,7 +466,7 @@ export function DraftForm({ member }: { member: string }) {
               </button>
             </div>
           </form>
-        </div>
+        </>
       )}
       {review && (
         <>
