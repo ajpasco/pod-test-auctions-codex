@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -111,7 +112,7 @@ test("empty, malformed and unknown codes never offer an unrelated lot", async ({
   }
 });
 
-test("the documented source alone verifies a public JSON download offline", async ({ page }, info) => {
+test("the documented source alone verifies a public JSON download offline", async ({ page }) => {
   await page.goto("/verify/lots/" + technics);
   const main = page.locator("main");
   await main.getByRole("button", { name: "Standalone verifier" }).click();
@@ -122,17 +123,23 @@ test("the documented source alone verifies a public JSON download offline", asyn
   const command = "node tools/verifier/verify.mjs auction-log.json";
   await expect(main.getByText(command, { exact: true })).toBeVisible();
   expect(readme.split("\n")).toContain(command);
-  const cwd = info.outputPath("offline");
-  // Mirror the two documented archive paths locally so CI never depends on GitHub.
-  for (const file of files) {
-    expect(readme).toContain("`" + file + "`");
-    mkdirSync(dirname(join(cwd, file)), { recursive: true });
-    copyFileSync("../" + file, join(cwd, file));
+  // Keep the runtime-only copy outside the web TypeScript project.
+  const cwd = mkdtempSync(join(tmpdir(), "lotline-verifier-"));
+  let output;
+  try {
+    // Mirror the two documented archive paths locally so CI never depends on GitHub.
+    for (const file of files) {
+      expect(readme).toContain("`" + file + "`");
+      mkdirSync(dirname(join(cwd, file)), { recursive: true });
+      copyFileSync("../" + file, join(cwd, file));
+    }
+    const download = page.waitForEvent("download");
+    await main.getByRole("link", { name: "Download JSON" }).click();
+    await (await download).saveAs(join(cwd, "auction-log.json"));
+    output = JSON.parse(execFileSync(process.execPath, command.split(" ").slice(1), { cwd, encoding: "utf8" }));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
   }
-  const download = page.waitForEvent("download");
-  await main.getByRole("link", { name: "Download JSON" }).click();
-  await (await download).saveAs(join(cwd, "auction-log.json"));
-  const output = JSON.parse(execFileSync(process.execPath, command.split(" ").slice(1), { cwd, encoding: "utf8" }));
   expect(output).toMatchObject({ outcome: "Pass", winner: 1, price: 77500 });
   await expect(main.getByText(output.fingerprint, { exact: true })).toBeVisible();
   const checks = main.getByRole("list", { name: "Local checks" });
