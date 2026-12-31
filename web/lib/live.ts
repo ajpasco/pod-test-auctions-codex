@@ -379,6 +379,9 @@ export function followUpdates(
       const full =
         !last ||
         last.bid_count === frame.bid_count ||
+        // The first bid can replace a queued seller edit. Read the final
+        // listing before applying price-only updates to a lot with bids.
+        (lot?.bid_count === 0 && frame.bid_count > 0) ||
         lot?.status === "scheduled" ||
         (lot?.deadline_passed === true && lot.ends_at !== frame.ends_at);
       last = frame;
