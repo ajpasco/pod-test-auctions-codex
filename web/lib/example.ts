@@ -14,7 +14,8 @@ export async function exampleMessage(session: string | undefined): Promise<strin
     });
     return result.title;
   } catch (error) {
-    if (error instanceof ApiError && [401, 404].includes(error.status)) return signIn;
+    if (error instanceof ApiError && error.status === 401) return signIn;
+    if (error instanceof ApiError && error.status === 404) return "You don’t have a sample record.";
     recordWebError("request_failed", crypto.randomUUID(), Math.round(performance.now() - start));
     return "That didn’t go through. Try again.";
   }

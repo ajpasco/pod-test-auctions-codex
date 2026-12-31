@@ -23,7 +23,7 @@ export async function forwardApiRequest(request: NextRequest): Promise<Response>
   try {
     const options: RequestInit & { duplex: "half" } = {
       method: request.method,
-      headers: selectHeaders(request.headers, ["accept", "content-type", "cookie", "origin", "x-csrf-token", "x-expected-member", "x-live-only"]),
+      headers: selectHeaders(request.headers, ["accept", "content-type", "cookie", "origin", "x-csrf-token", "x-expected-member", "x-field-errors", "x-live-only"]),
       body: request.body,
       duplex: "half",
     };
