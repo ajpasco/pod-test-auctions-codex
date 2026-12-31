@@ -23,6 +23,42 @@ function photoType(file: File) {
   return file.type && file.type !== type ? "" : type;
 }
 
+function placePreview(submit: HTMLDivElement | null) {
+  if (!submit) return;
+  const form = submit.closest("form")!;
+  const fields = form.querySelector("fieldset")!;
+  const phone = window.matchMedia("(max-width: 740px)");
+
+  // Prefer Preview at the end. On short phones, use space before the
+  // timing group for early access, keeping multiple corrections together.
+  const layout = () => {
+    if (!phone.matches) return;
+    const rows = Array.from(fields.querySelectorAll<HTMLElement>("label, p"));
+    const timing = rows.findIndex(row => row.querySelector('[name="duration"]'));
+    const slot = submit.offsetHeight + parseFloat(getComputedStyle(form).rowGap);
+    // Measure where each field would end without an earlier Preview row.
+    const ends = rows.map(row => row.getBoundingClientRect().bottom -
+      (row.hasAttribute("data-after-preview") ? slot : 0));
+    const short = ends[timing] + window.scrollY > window.innerHeight;
+    const multipleErrors = fields.querySelectorAll('[aria-invalid="true"]').length > 1;
+    const firstOverflow = ends.findIndex(end => end + slot > window.innerHeight);
+    const early = short && !multipleErrors && firstOverflow > 0;
+    const split = Math.min(firstOverflow, timing);
+    rows.forEach((row, index) =>
+      row.toggleAttribute("data-after-preview", early && index >= split));
+  };
+  layout();
+  const observer = new ResizeObserver(layout);
+  observer.observe(form);
+  window.addEventListener("scroll", layout);
+  window.addEventListener("resize", layout);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("scroll", layout);
+    window.removeEventListener("resize", layout);
+  };
+}
+
 export function DraftForm({ member }: { member: string }) {
   // Keep the opening identity for as long as this form retains input.
   const [openingMember] = useState(member);
@@ -455,7 +491,7 @@ export function DraftForm({ member }: { member: string }) {
                 </div>
               </fieldset>
             </div>
-            <div className={styles.submit}>
+            <div className={styles.submit} ref={placePreview}>
               {error("general")}
               <button
                 className="action primary"
