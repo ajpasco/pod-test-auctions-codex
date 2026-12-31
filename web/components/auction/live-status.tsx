@@ -57,7 +57,7 @@ export function LiveStatus({
         terms: initialTerms,
         reconnecting: false,
         pending: resultPending(lot),
-        extended: merged?.extendedPastCutoff ?? false,
+        extended: initial.extended || !!merged?.extendedPastCutoff,
       };
     },
     [initial, initialTerms],
@@ -103,7 +103,8 @@ export function LiveStatus({
       Back to results
     </Link>
   );
-  const browse = <Link className="action" href="/browse">Back to Browse</Link>;
+  const fromBids = back === "/my-bids" && (lot.status === "sold" || lot.status === "closed");
+  const browse = !fromBids && <Link className="action" href="/browse">Back to Browse</Link>;
   const manage = lot.is_owner && (
     <Link className="action" href={"/seller-listings/" + lot.id}>
       Manage listing
@@ -333,7 +334,7 @@ export function LiveStatus({
       ) : unsold ? (
         renderListing(<Unsold lot={lot} />)
       ) : !live && !cancelled ? (
-        renderDetail(<Result lot={lot} terms={terms} />)
+        renderDetail(<Result lot={lot} terms={terms} fromBids={fromBids} />)
       ) : (
         renderDetail(
           <>

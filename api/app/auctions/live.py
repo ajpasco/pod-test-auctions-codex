@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.rows import TupleRow
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -17,6 +17,7 @@ from app.accounts.sessions import Principal
 from app.auctions.clock import db_now
 from app.db.features import auctions, listings, log_entries, users
 from app.listings.catalog import CatalogLot, read
+from app.log.encoding import instant
 from app.log.entries import ADMIN_REMOVAL
 from app.monitoring import record
 from app.routers.contracts import LotUpdate
@@ -28,6 +29,7 @@ type Mailbox = asyncio.Queue[Frame | None]
 class LotDetail(CatalogLot):
     as_of: datetime
     deadline_passed: bool
+    extended: bool = False
     seller_name: str | None = None
     cancellation_message: str | None = None
 
@@ -44,15 +46,28 @@ async def detail(
         **lot.model_dump(), as_of=now, deadline_passed=lot.ends_at <= now
     )
     if lot.status == "live":
+        # Match the deadline we just read, even if a bid has committed
+        # between the lot and event reads.
+        event = log_entries.c
+        extended = exists().where(
+            event.auction_id == key,
+            event.kind == "extension",
+            event.payload["ends_at"].astext == instant(lot.ends_at),
+        )
         # Completed deletion detaches the listing. Never fall back to an
         # account identifier or to a name copied into auction evidence.
-        result.seller_name = await session.scalar(
+        seller = (
             select(users.c.display_name)
             .select_from(
                 auctions.join(listings).join(users, listings.c.seller_id == users.c.id)
             )
             .where(auctions.c.id == key)
+            .scalar_subquery()
         )
+        result.seller_name, recorded = (
+            await session.execute(select(seller, extended))
+        ).one()
+        result.extended = recorded and not result.deadline_passed
     if lot.status == "cancelled":
         event = log_entries.c
         if await session.scalar(

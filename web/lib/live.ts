@@ -4,6 +4,7 @@ import {
   getBidTerms,
   getLiveLot,
   getSessionCsrf,
+  type CatalogLot,
   type LotDetail,
   type BidTerms,
 } from "./api";
@@ -81,7 +82,7 @@ export type LiveView = {
   extended: boolean;
 };
 
-function open(lot: LotDetail) {
+function open(lot: CatalogLot) {
   return lot.status === "live" || lot.status === "scheduled";
 }
 
@@ -127,6 +128,56 @@ export function lotClock(asOf: string) {
   return () => origin + performance.now();
 }
 
+function nextBoundary(lot: LotDetail, clock: () => number, refresh: () => void) {
+  const scheduled = lot.status === "scheduled";
+  const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
+  if (!resultPending(lot) && (!scheduled || target > Date.parse(lot.as_of))) {
+    return window.setTimeout(refresh, Math.max(0, target - clock()));
+  }
+}
+
+export type CardLot = CatalogLot & { reconnecting?: boolean; pending?: boolean };
+
+// Cards share the public stream and cutoff reads with detail. Never overwrite
+// the page's watch state or adopt permissions from a background refresh.
+export function followCard(apiHost: string, initial: CatalogLot, render: (lot: CardLot) => void) {
+  if (!open(initial)) return () => {};
+  let card: CardLot = initial;
+  let current: LotDetail | undefined;
+  let boundary: number | undefined;
+  let clock: () => number;
+
+  function update(lot: LotDetail) {
+    current = lot;
+    const { bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status } = lot;
+    card = {
+      ...initial, bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status,
+      pending: resultPending(lot),
+    };
+    render(card);
+    clearTimeout(boundary);
+    if (open(lot)) boundary = nextBoundary(lot, clock, updates.refresh);
+    else updates.stop();
+  }
+
+  const updates = followUpdates(apiHost, initial.id, async signal => {
+    const lot = await getLiveLot(initial.id, { signal });
+    if (signal.aborted || lot.bid_count < card.bid_count) return false;
+    clock = lotClock(lot.as_of);
+    update(lot);
+    return true;
+  }, () => render({ ...card, reconnecting: true }), {
+    isBidder: () => false,
+    lot: () => current,
+    update,
+  });
+
+  return () => {
+    clearTimeout(boundary);
+    updates.stop();
+  };
+}
+
 // One subscription per detail view. Each connection owns its timers and HTTP
 // requests, so a late response from an old socket cannot revive an old view.
 export function followLot(
@@ -156,6 +207,7 @@ export function followLot(
     const clock = sample > projected || earlierCutoff ? lotClock(lot.as_of) : view.clock;
     const pending = resultPending(lot);
     const extended =
+      lot.extended ||
       view.extended ||
       (lot.bid_count > view.lot.bid_count &&
         Date.parse(lot.ends_at) > Date.parse(view.lot.ends_at));
@@ -166,11 +218,7 @@ export function followLot(
       updates?.stop();
       return;
     }
-    const scheduled = lot.status === "scheduled";
-    const target = Date.parse(scheduled ? lot.starts_at : lot.ends_at);
-    if (!pending && (!scheduled || target > Date.parse(lot.as_of))) {
-      boundary = window.setTimeout(() => updates?.refresh(), Math.max(0, target - clock()));
-    }
+    boundary = nextBoundary(lot, clock, () => updates?.refresh());
   }
 
   async function readLot(signal: AbortSignal, full: boolean) {
@@ -229,13 +277,13 @@ export function followUpdates(
   interrupted: (error?: unknown) => void,
   detail?: {
     isBidder: () => boolean;
-    lot: () => LotDetail;
+    lot: () => LotDetail | undefined;
     update: (lot: LotDetail) => void;
   },
 ) {
   let backoff = 250;
   let retry: number | undefined;
-  let stop = () => {};
+  let stop: (leaving?: boolean) => void = () => {};
   let refresh = () => {};
 
   function connect() {
@@ -251,11 +299,22 @@ export function followUpdates(
     let nextRead = 0;
     let timer: number | undefined;
     let last: Snapshot | undefined;
-    const timeout = window.setTimeout(interrupt, 10000);
+    const timeout = window.setTimeout(() => {
+      if (signal.aborted) socket.close();
+      else interrupt();
+    }, 10000);
     window.addEventListener("offline", interrupt, { signal });
-    stop = () => {
+    stop = (leaving = false) => {
       controller.abort();
       clearTimeout(timer);
+      // A quick navigation can unmount a card during the upgrade. Closing
+      // mid-handshake causes a transport error. Discard its initial snapshot
+      // and close cleanly, still bounded by the original handshake timeout.
+      if (leaving && !last && socket.readyState <= WebSocket.OPEN) {
+        socket.onmessage = () => socket.close();
+        socket.onclose = () => clearTimeout(timeout);
+        return;
+      }
       clearTimeout(timeout);
       socket.close();
     };
@@ -332,7 +391,7 @@ export function followUpdates(
   return {
     refresh: () => refresh(),
     stop: () => {
-      stop();
+      stop(true);
       clearTimeout(retry);
     },
   };

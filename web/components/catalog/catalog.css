@@ -354,8 +354,13 @@ body:has(.catalog) > nav::before {
   color: var(--warning);
   font-weight: 700;
 }
+.hero .state {
+  color: inherit;
+  font-size: inherit;
+}
 .hero .urgent {
   color: #ffc395;
+  white-space: nowrap;
 }
 .detail {
   grid-template-columns: 1.3fr 1fr;
@@ -416,6 +421,10 @@ body:has(.catalog) > nav::before {
   .copy {
     padding: 16px;
     width: auto;
+    gap: 8px;
+  }
+  .copy p {
+    font-size: 16px;
   }
   .copy h2 {
     font-size: 32px;
