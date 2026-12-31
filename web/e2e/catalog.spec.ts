@@ -244,11 +244,19 @@ test("a full length featured title leaves a different phone lot reachable", asyn
 
   // Exercise the largest allowed heading without changing the shared catalog fixture.
   const title = "W".repeat(80);
+  // Chromium can block the local socket on a fulfilled document. Keep the
+  // live read enabled and give it the same title as the initial HTML.
+  await page.context().grantPermissions(["local-network-access"], { origin: new URL(page.url()).origin });
+  const href = await page.getByRole("link", { name: "1989 Porsche 911 Turbo" }).getAttribute("href");
+  const id = new URL(href!, page.url()).pathname.split("/").pop();
+  const live = "/api/auctions/" + id + "/live";
+  const lot = await (await page.request.get(live)).json();
+  await page.route("**" + live, route => route.fulfill({ json: { ...lot, title } }));
   await page.route("**/browse", async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replaceAll("1989 Porsche 911 Turbo", title) });
   });
-  await page.reload();
+  await Promise.all([page.waitForResponse("**" + live), page.reload()]);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const other = page.getByRole("article").getByRole("link", { name: /Rolex/ });

@@ -151,7 +151,10 @@ export function followCard(apiHost: string, initial: CatalogLot, render: (lot: C
     current = lot;
     const { bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status } = lot;
     card = {
-      ...initial, bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status,
+      ...initial,
+      title: lot.title,
+      category: lot.category,
+      bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status,
       pending: resultPending(lot),
     };
     render(card);
@@ -376,6 +379,9 @@ export function followUpdates(
       const full =
         !last ||
         last.bid_count === frame.bid_count ||
+        // The first bid can replace a queued seller edit. Read the final
+        // listing before applying price-only updates to a lot with bids.
+        (lot?.bid_count === 0 && frame.bid_count > 0) ||
         lot?.status === "scheduled" ||
         (lot?.deadline_passed === true && lot.ends_at !== frame.ends_at);
       last = frame;

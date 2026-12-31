@@ -1,10 +1,8 @@
 import Link from "next/link";
-import Image from "next/image";
 import { webSettings } from "../../../../lib/env";
 import { LiveStatus } from "../../../../components/auction/live-status";
 import { WatchSession } from "../../../../components/watch-toggle";
 import { catalogContext } from "../../../../components/catalog/viewer";
-import { Photo } from "../../../../components/catalog/gallery";
 import { ApiError, getLiveLot, getBidTerms } from "../../../../lib/api";
 import "../../../../components/catalog/catalog.css";
 import "./bidding.css";
@@ -75,31 +73,8 @@ export default async function LotPage({
       gate={gate}
       reason={reason}
       back={back}
-    >
-      {lot.images?.length && publicImageUrl ? (
-        <div
-          className="lot-images"
-          role="region"
-          aria-label="Lot photos"
-          tabIndex={0}
-        >
-          {lot.images.map((key, i) => (
-            <Image
-              key={key}
-              unoptimized
-              crossOrigin="anonymous"
-              width={800}
-              height={600}
-              style={{ width: "100%", height: "auto", borderRadius: 16 }}
-              src={publicImageUrl + "/" + key}
-              alt={lot.title + " · " + (i + 1)}
-            />
-          ))}
-        </div>
-      ) : (
-        <Photo lot={lot} base={publicImageUrl} />
-      )}
-    </LiveStatus>
+      publicImageUrl={publicImageUrl}
+    />
   );
   // LiveStatus already monitors bidder and visitor sessions.
   return (
