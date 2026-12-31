@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { AuditAction } from "../../lib/api";
 import { LocalTime } from "../catalog/gallery";
 
@@ -18,6 +19,16 @@ export function AuditList({ actions }: { actions: AuditAction[] }) {
             {entry.reason && <p className="muted" style={{ whiteSpace: "pre-wrap" }}>Private reason · {entry.reason}</p>}
           </div>
           <span className="muted"><LocalTime instant={entry.occurred_at} /></span>
+          {entry.cancellation_auction_id && (
+            <Link
+              className="action"
+              style={{ flexBasis: "100%" }}
+              href={`/verify/lots/${entry.cancellation_auction_id}`}
+              prefetch={false}
+            >
+              Public cancellation record
+            </Link>
+          )}
         </li>
       ))}
     </ol>
