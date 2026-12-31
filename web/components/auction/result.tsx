@@ -50,7 +50,11 @@ function SellerOrder({ id }: { id: string }) {
   return order && <Link className="action" href={"/orders/" + order}>View seller order</Link>;
 }
 
-export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) {
+export function Result({ lot, terms, fromBids }: {
+  lot: LotDetail;
+  terms: Terms | null;
+  fromBids: boolean;
+}) {
   const order = terms?.winning_order_id;
   return (
     <>
@@ -60,6 +64,7 @@ export function Result({ lot, terms }: { lot: LotDetail; terms: Terms | null }) 
         <Link className={order ? "action" : "action primary"} href={"/verify/lots/" + lot.id}>
           Verify result
         </Link>
+        {fromBids && <Link className="action" href="/my-bids">Back to My bids</Link>}
         {lot.status === "sold" && lot.is_owner && <SellerOrder key={lot.id} id={lot.id} />}
         {order && (
           <Link className="action primary" href={"/orders/" + order}>
