@@ -7,7 +7,7 @@ Files: web/app/(account)/receipts/** web/app/(public)/verify/** web/components/v
 ## What
 
 - [BUG-388](BUG-388.md) The [located receipt](../docs/mockup.html#bid-1268-receipt) has View lot in the common receipt presentation, covering the four reported entry contexts.
-- [BUG-213](BUG-213.md) An auditor can follow a source link directly from the verifier instructions, obtain the needed source from the existing public repository, and use the documented offline command on a public download. Publish a license for the standalone verifier only once Allan names the license and approves its precise scope.
+- [BUG-213](BUG-213.md) An auditor can follow a source link directly from the verifier instructions, obtain the needed source from the existing public repository, and use the documented offline command on a public download. Publish the founder-approved MIT license scoped to the standalone verifier and its required source files.
 
 ## Out of scope
 
@@ -28,4 +28,4 @@ Needs none.
 
 Allan confirmed this scope in the 2026-12-31T04:21:23Z final-check memory entry and requested step 3 in Orca msg_5a944a7c2df4. Use one tests-first commit, new regression files, independent review and QA, and the trusted batch launcher. Use disposable local fixtures and ordinary authorized actions. Keep external mail, payment, deployments, live account-switch exercises and broader final-check reruns out of this story. If a required file outside the declared scope would overlap another lane, report it before making that change.
 
-BUG-213 license choice is an ask pending the founder’s decision. Proceed with the receipt and source/instructions implementation. Keep BUG-213 open until the license is approved and its recorded acceptance is actually met. Use the existing verifier and known valid fixtures; do not modify the verifier or its security checks.
+Allan approved “MIT license scoped to the standalone verifier and its required source files” at 23:31 EST in Orca msg_516d9f4b239f. Identify the required source files in the scoped license notice. Keep BUG-213 open until its full recorded acceptance is met. Use the existing verifier and known valid fixtures; do not modify the verifier or its security checks.

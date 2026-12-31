@@ -26,7 +26,9 @@ Bid consent, pricing, timing, settlement and log behavior stay governed by their
 
 ## Notes
 
-Needs STR-10, STR-11, STR-12. The separate BUG-160 repair precedes this story.
+Needs STR-10, STR-11 and STR-12.
+
+The separate BUG-160 repair precedes this story.
 
 Opus 5.6 approved this screen-story grouping for Allan in Orca `msg_e320f620e379`.
 
