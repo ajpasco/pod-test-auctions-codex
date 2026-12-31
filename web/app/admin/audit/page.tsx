@@ -8,7 +8,8 @@ import { SESSION_COOKIE } from "../../../lib/session";
 export default async function AuditPage() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const actions = await listAdminAudit({
-    origin: webSettings().apiHost, headers: { Cookie: `${SESSION_COOKIE}=${token}` },
+    origin: webSettings().apiHost,
+    headers: { Cookie: `${SESSION_COOKIE}=${token}`, "X-Audit-Links": "true" },
   }).catch(() => null);
   return (
     <main className="stack">

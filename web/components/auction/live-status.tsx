@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { LiveHistory, ZoomPhoto } from "./live-controls";
 import { BidForm, type BidDraft } from "./bid-form";
@@ -14,7 +15,7 @@ import { BidNotice, BidPanel } from "./bid-panel";
 import { Result, Unsold } from "./result";
 import { SaveLog } from "../verify/save-log";
 import { WatchToggle } from "../watch-toggle";
-import { Timing, LocalTime } from "../catalog/gallery";
+import { Photo, Timing, LocalTime } from "../catalog/gallery";
 import type { LotDetail, BidTerms } from "../../lib/api";
 import {
   followLot,
@@ -35,7 +36,7 @@ export function LiveStatus({
   gate,
   reason,
   back,
-  children,
+  publicImageUrl,
 }: {
   initial: LotDetail;
   terms: BidTerms | null;
@@ -45,7 +46,7 @@ export function LiveStatus({
   gate: string | null;
   reason: string;
   back?: string;
-  children: ReactNode;
+  publicImageUrl?: string;
 }) {
   const start = useMemo<LiveView>(
     () => {
@@ -57,7 +58,7 @@ export function LiveStatus({
         terms: initialTerms,
         reconnecting: false,
         pending: resultPending(lot),
-        extended: merged?.extendedPastCutoff ?? false,
+        extended: initial.extended || !!merged?.extendedPastCutoff,
       };
     },
     [initial, initialTerms],
@@ -97,13 +98,37 @@ export function LiveStatus({
   const sellerWithBids = lot.is_owner && bidding && lot.bid_count > 0;
   const result = "/verify/lots/" + lot.id;
   const eligible = bidding && !reconnecting && terms && !terms.unavailable && !terms.deletion_pending;
-  const watch = <WatchToggle lot={initial} />;
+  const watch = <WatchToggle lot={{ ...initial, title: lot.title }} />;
+  const photos = lot.images?.length && publicImageUrl ? (
+    <div
+      className="lot-images"
+      role="region"
+      aria-label="Lot photos"
+      tabIndex={0}
+    >
+      {lot.images.map((key, i) => (
+        <Image
+          key={key}
+          unoptimized
+          crossOrigin="anonymous"
+          width={800}
+          height={600}
+          style={{ width: "100%", height: "auto", borderRadius: 16 }}
+          src={publicImageUrl + "/" + key}
+          alt={lot.title + " · " + (i + 1)}
+        />
+      ))}
+    </div>
+  ) : (
+    <Photo lot={lot} base={publicImageUrl} />
+  );
   const results = typeof back === "string" && back.startsWith("/browse?") && (
     <Link className="action" href={back}>
       Back to results
     </Link>
   );
-  const browse = <Link className="action" href="/browse">Back to Browse</Link>;
+  const fromBids = back === "/my-bids" && (lot.status === "sold" || lot.status === "closed");
+  const browse = !fromBids && <Link className="action" href="/browse">Back to Browse</Link>;
   const manage = lot.is_owner && (
     <Link className="action" href={"/seller-listings/" + lot.id}>
       Manage listing
@@ -180,7 +205,7 @@ export function LiveStatus({
         <h1>Scheduled lot</h1>
         <div key="listing" className="stack scheduled-body">
           <section className="surface stack">
-            {children}
+            {photos}
             <h2>{lot.title}</h2>
             <p style={{ whiteSpace: "pre-wrap" }}>{lot.description}</p>
             <dl>
@@ -283,7 +308,7 @@ export function LiveStatus({
     return (
       <div key="listing" className={showPanel ? "detail stack lot-status" : "detail stack"}>
         {navigation}
-        {eligible ? <ZoomPhoto title={lot.title}>{children}</ZoomPhoto> : children}
+        {eligible ? <ZoomPhoto title={lot.title}>{photos}</ZoomPhoto> : photos}
         {panel}
         <section className="stack">
           <h2>About this lot</h2>
@@ -333,7 +358,7 @@ export function LiveStatus({
       ) : unsold ? (
         renderListing(<Unsold lot={lot} />)
       ) : !live && !cancelled ? (
-        renderDetail(<Result lot={lot} terms={terms} />)
+        renderDetail(<Result lot={lot} terms={terms} fromBids={fromBids} />)
       ) : (
         renderDetail(
           <>

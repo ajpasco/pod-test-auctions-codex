@@ -22,12 +22,16 @@ const publishing = [
   "**/verify-cancelled.spec.ts",
 ];
 
+// These short auctions must be first in Featured, before any other writers.
+const auctionViews = "**/final-check-auction-views/*.spec.ts";
+
 export default defineConfig({
   testDir: "./e2e",
   projects: [
     { name: "catalog", testMatch: "**/catalog.spec.ts" },
-    { name: "publish", testMatch: publishing, dependencies: ["catalog"] },
-    { name: "web", testIgnore: [...publishing, "**/catalog.spec.ts"] },
+    { name: "auction-views", testMatch: auctionViews, dependencies: ["catalog"], workers: 1 },
+    { name: "publish", testMatch: publishing, testIgnore: auctionViews, dependencies: ["auction-views"] },
+    { name: "web", testIgnore: [...publishing, auctionViews, "**/catalog.spec.ts"] },
   ],
   reporter: "list",
   use: {
