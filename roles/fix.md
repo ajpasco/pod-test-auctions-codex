@@ -18,7 +18,7 @@ Fix one bug. Make the smallest complete change that removes its root cause acros
 
 For a test change ruled invalid in review, first put the test back with `Restores:` as described in `AGENTS.md`. A `real code:` line gives the reviewer's solution. Implement it when fixing the cause. If it cannot work, hand back `blocked` with why.
 
-To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the lines `AGENTS.md` describes.
+To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the lines `AGENTS.md` describes. Before writing `Why:`, read `git diff` for that commit line by line and list every other changed line too (imports, comments, helpers, and assertions alike); never write "nothing else changed" if any other line in the file was touched.
 
 ## Write
 
