@@ -24,7 +24,6 @@ test("session gates the typed example and the API rewrite", async ({ page, conte
   }]);
   await page.reload();
   expect(await exampleMessage(baselineSession())).toBe("Sample admin record");
-  await expect(page.getByText("Sample admin record")).toHaveCount(0);
   expect(await page.request.get("/api/example").then((response) => response.json()))
     .toMatchObject({ title: "Sample admin record" });
   expect(await page.content()).not.toContain(baselineSession());

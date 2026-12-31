@@ -84,3 +84,29 @@ test("web and API isolate the two seeded owners by record ID", async () => {
     }
   }
 });
+
+test("the admin’s private record title stays off Browse from home at both widths", async ({ page, context }) => {
+  const origin = webSettings().appHost;
+  const { stdout } = await promisify(execFile)(".venv/bin/python", [
+    "-m", "app.seed", "--session",
+  ], { cwd: "../api" });
+  const value = stdout.trim();
+  const Cookie = `lotline_session=${value}`;
+  try {
+    await context.addCookies([{ name: "lotline_session", value, url: origin, httpOnly: true, sameSite: "Lax" }]);
+    expect(await page.request.get("/api/example").then(response => response.json()))
+      .toMatchObject({ title: "Sample admin record" });
+
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      await expect(page).toHaveURL("/browse");
+      await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Admin" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Featured" })).toBeVisible();
+      await expect(page.getByText("Sample admin record")).toHaveCount(0);
+    }
+  } finally {
+    const { csrf_token } = await getSessionCsrf({ origin, headers: { Cookie } });
+    await signOut({ origin, headers: { Cookie, Origin: origin, "X-CSRF-Token": csrf_token } });
+  }
+});
