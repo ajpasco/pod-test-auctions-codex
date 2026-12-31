@@ -1,9 +1,10 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { mountSampleRecord } from "./sample-record";
 
 const failure = "That didn’t go through. Try again.";
 
 async function fillExample(page: Page) {
-  await page.goto("/");
+  await mountSampleRecord(page);
   await page.getByLabel("Record label").fill("My retained label");
   await page.getByLabel("Display").selectOption("compact");
   await page.getByLabel("Attachment").setInputFiles({
@@ -87,7 +88,7 @@ test("confirmation announces progress, ignores repeats and recovers from a known
 
 test("keyboard focus follows named controls and Escape restores the dialog trigger", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await mountSampleRecord(page);
   const help = page.getByRole("button", { name: "About this example" });
   await page.keyboard.press("Tab");
   await expect(help).toBeFocused();
