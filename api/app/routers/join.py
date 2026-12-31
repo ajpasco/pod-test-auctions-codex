@@ -47,7 +47,10 @@ async def preview_invite(session: DatabaseSession, token: str = "") -> InvitePre
         403: {"model": ErrorDetail},
         409: {"model": ErrorDetail},
         410: {"model": ErrorDetail},
-        422: {"model": ErrorDetail},
+        422: {
+            "model": ErrorDetail | dict[str, dict[str, str]],
+            "description": "With X-Field-Errors: true, detail maps invalid fields to messages.",
+        },
         **unavailable,
     },
 )
@@ -63,4 +66,11 @@ async def join(body: Join, request: Request, session: DatabaseSession) -> Respon
     )
     if isinstance(result, RegistrationFailure):
         raise HTTPException(*result.value)
+    if isinstance(result, dict):
+        if request.headers.get("X-Field-Errors") == "true":
+            raise HTTPException(
+                422, {key: error.value[1] for key, error in result.items()}
+            )
+        # Keep the original first-error response for existing callers.
+        raise HTTPException(*next(iter(result.values())).value)
     return session_response(result)

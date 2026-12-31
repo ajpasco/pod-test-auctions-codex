@@ -64,22 +64,25 @@ async def register(
     email: str,
     password: str,
     repeat_password: str,
-) -> str | RegistrationFailure:
+) -> str | RegistrationFailure | dict[str, RegistrationFailure]:
     if not valid_mail_token(token):
         return RegistrationFailure.INVITE
+    errors: dict[str, RegistrationFailure] = {}
     if not (
         2 <= len(display_name) <= 30
         and display_name.strip()
         and all(character.isalnum() or character == " " for character in display_name)
     ):
-        return RegistrationFailure.NAME
+        errors["display_name"] = RegistrationFailure.NAME
     address = normalized_email(email.strip(), production=settings.production)
     if not address or len(address) > 254:
-        return RegistrationFailure.EMAIL
+        errors["email"] = RegistrationFailure.EMAIL
     if not 12 <= len(password) <= 128:
-        return RegistrationFailure.PASSWORD
+        errors["password"] = RegistrationFailure.PASSWORD
     if password != repeat_password:
-        return RegistrationFailure.REPEAT
+        errors["repeat_password"] = RegistrationFailure.REPEAT
+    elif "password" in errors:
+        errors["repeat_password"] = RegistrationFailure.PASSWORD
 
     invitation = invites.c.token_hash == token_hash(token)
     async with session.begin():
@@ -89,8 +92,14 @@ async def register(
         now = await session.scalar(select(func.clock_timestamp()))
         if invite is None or invite.used_at is not None or invite.expires_at <= now:
             return RegistrationFailure.INVITE
-        if normalized_email(invite.email, production=settings.production) != address:
-            return RegistrationFailure.ADDRESS
+        if (
+            "email" not in errors
+            and normalized_email(invite.email, production=settings.production)
+            != address
+        ):
+            errors["email"] = RegistrationFailure.ADDRESS
+        if errors:
+            return errors
 
         hashed = await run_in_threadpool(password_hash.hash, password)
         existing_address = func.lower(func.btrim(users.c.email)) == address
