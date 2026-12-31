@@ -109,7 +109,7 @@ test("a saved lot catches up after a missed extension and still supports unwatch
   await page.goto("/browse?q=" + lot.number);
   await expect(page.locator(card(lot))).toContainText("$155.00");
   await expect(page.locator(featured)).toHaveCount(0);
-  await expect(page.locator("article").filter({ has: page.locator(card(lot)) }).getByRole("button")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("article").filter({ has: page.locator('a[href^="/lots/' + lot.id + '"]') }).getByRole("button")).toHaveAttribute("aria-pressed", "false");
 });
 
 test("a prior extension survives fresh entry and reload with the bidder's position", async ({ page, lot }) => {
