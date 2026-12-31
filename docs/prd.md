@@ -9,6 +9,8 @@
 - For story review, QA, batch review and bug triage, first ask whether a human QA tester using the app as a real user or operator would encounter and report the problem. Allan’s words were “if a human qa person would not report the problem, it is not critical”. If the answer is no, the finding does not block delivery. Record it if useful. If the answer is yes, assess actual harm. Assess confidence that the defect exists separately from how often a user or operator would encounter it.
 - On subsequent story reviews, focus on the reported fixes and any regressions they introduce. At review five, file remaining findings with evidence and named owners and continue only where the normal gates permit. Keep the required independent review and QA, all locked-test rulings and restorations, the separate test-only commit rule and required CI.
 
+- Home entry, confirmed by Allan on December 31, 2026, in Orca `msg_0baa302abf0a`: “Hold merge — remove the Story 0 'Member sample record' form from `/` and make `/` show (or redirect to) the Lotline Browse catalog first.”
+
 - Build Lotline, an invite-only live auction app. Bidders can set a maximum, follow the price live, pay in test mode and verify the result. Sellers, admins and signed-out visitors also use the app.
 - Product requirements and proof tests: `idea/prd.md`.
 - Founder’s technical choices: `idea/tech-spec.md`. Medium, Next.js with TypeScript, FastAPI with Python, PostgreSQL and full tests on GitHub. “No host: ignore Render in the tech spec; build it to production standards and I will handle deployment.”
@@ -109,6 +111,7 @@ The [independent batch review](../.pod/reports/lotline-run2-launch-batch-review-
 - **AC2** Live browse initially sorts by Ending soon. Also offer Newest, Most bids, Lowest price and Highest price. Show 24 results per page with Previous and Next where applicable.
 - **AC3** On unfiltered live browse, cycle featured lots with previous and next controls. Hide featured lots during search or closed browse. Cards show image, title, current price, bid count, deadline and watch state. Below 15 minutes the countdown uses a warning color and descriptive text.
 - **AC4** Empty results show “No auctions match. Try fewer words or another category.” Clear filters resets the search, category, price bounds and status or other filters, then restores the default catalog and results for the viewer’s role.
+- **AC5** Opening `/` takes signed-out visitors, members awaiting email confirmation and confirmed members directly to the default Lotline Browse catalog. The existing `/browse` route is a valid destination. The home entry shows no Story 0 sample-record form or prompt. Apply the same catalog and account rules as on an ordinary Browse visit.
 
 ### REQ-7 · Watchlist and email
 

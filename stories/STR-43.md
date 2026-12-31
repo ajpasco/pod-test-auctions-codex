@@ -28,3 +28,7 @@ Needs none.
 Allan confirmed this scope in the 2026-12-31T04:21:23Z final-check memory entry and requested step 3 in Orca msg_5a944a7c2df4. Use one tests-first commit, new regression files, independent review and QA, and the trusted batch launcher. Use disposable local fixtures and ordinary authorized actions. Keep external mail, payment, deployments, live account-switch exercises and broader final-check reruns out of this story. If a required file outside the declared scope would overlap another lane, report it before making that change.
 
 Use a single ordinary fictional signed-in member for the home proof. Check invite and field validation with authorized generated fixtures and existing defensive contracts. Preserve all owner-scoping checks.
+
+### Later home-entry decision
+
+The sample-record home behavior describes the result originally delivered by STR-43. [REQ-6 AC5](../docs/prd.md#req-6--search-and-browse) and [STR-49](STR-49.md) replace that home behavior at the founder’s request. The sign-up validation requirements continue to apply.
