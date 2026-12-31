@@ -239,9 +239,6 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
     <h1 ref={panelHeading} tabIndex={-1}>Standalone verifier</h1>
     <section className="surface stack evidence compact">
       <h2>{lot.title}</h2>
-      <p>Download the JSON. From the Lotline source directory, run the open-source verifier with Node.js LTS.
-        Replace the filename with your download.</p>
-      <code>node tools/verifier/verify.mjs auction-log.json</code>
       {report && <>
         <p>Browser results for comparison</p>
         <Checks report={report} last={last} lot={lot} standalone />
@@ -249,6 +246,15 @@ export function ResultChecks({ lot }: { lot: LotDetail }) {
       {fingerprint && <Fingerprint value={fingerprint} recorded wide />}
       {download}
       <button className="action" onClick={() => setPanel(null)}>Back to verification</button>
+      <h3>Run offline</h3>
+      <a className="action" href="https://github.com/ajpasco/pod-test-auctions-codex/archive/refs/heads/main.zip">
+        Download verifier source (ZIP)
+      </a>
+      <p>Extract the GitHub archive. Save the JSON as <strong>auction-log.json</strong> in the folder
+        containing <strong>tools</strong> and <strong>web</strong>. From that folder, run this command
+        with Node.js LTS (22.18 or later).</p>
+      <code>node tools/verifier/verify.mjs auction-log.json</code>
+      <p className="muted">See tools/verifier for instructions and the verifier’s MIT license.</p>
     </section>
   </>;
 

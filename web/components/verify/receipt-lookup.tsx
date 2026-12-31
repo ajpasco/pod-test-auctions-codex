@@ -108,6 +108,7 @@ function Match({ record, view, focusResult, onAnother }: {
             <button className="action" onClick={copy}>{copyLabel}</button>
             <button ref={another} className="action" onClick={onAnother}>Check another receipt</button>
             <SaveLog id={lot.id} live={live && !pending} />
+            <Link className="action" href={"/lots/" + lot.id}>View lot</Link>
           </div>
         )}
       </section>
