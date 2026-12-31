@@ -151,7 +151,10 @@ export function followCard(apiHost: string, initial: CatalogLot, render: (lot: C
     current = lot;
     const { bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status } = lot;
     card = {
-      ...initial, bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status,
+      ...initial,
+      title: lot.title,
+      category: lot.category,
+      bid_count, current_price_cents, ends_at, starts_at, start_price_cents, status,
       pending: resultPending(lot),
     };
     render(card);
