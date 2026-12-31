@@ -15,6 +15,7 @@ export function BidReview({
   clock,
   lot,
   position,
+  raising,
   extended,
   csrf,
   body,
@@ -25,6 +26,7 @@ export function BidReview({
   clock: () => number;
   lot: CatalogLot;
   position?: string;
+  raising: boolean;
   extended: boolean;
   sessionChanged: () => void;
   csrf: string;
@@ -35,6 +37,16 @@ export function BidReview({
   const { state, run } = useActionState<void>();
   const pending = state.phase === "pending",
     retry = state.phase === "failed";
+  const showStanding = position && (!raising || extended);
+  const price = formatUsd(lot.current_price_cents);
+  const timeLeft = (
+    <>
+      <dt>Time left</dt>
+      <dd>
+        <Timing lot={lot} clock={clock} />
+      </dd>
+    </>
+  );
   function confirm() {
     void run(async (signal) => {
       try {
@@ -53,37 +65,39 @@ export function BidReview({
     });
   }
   return (
-    <BidPanel heading="Review your bid">
+    <BidPanel heading={raising ? "Review your maximum increase" : "Review your bid"}>
       <h1>{lot.title}</h1>
-      {position && (
-        <strong
-          className={position === "Leading" ? "bid-leading" : "bid-outbid"}
-        >
+      {showStanding && (
+        <strong className={position === "Leading" ? "bid-leading" : "bid-outbid"}>
           {position}
         </strong>
       )}
       {extended && <BidNotice>Bidding extended</BidNotice>}
       <dl>
-        <dt>Current bid</dt>
-        <dd>{formatUsd(lot.current_price_cents)}</dd>
+        <dt>{raising ? "Current price" : "Current bid"}</dt>
+        <dd>{price}</dd>
+        {raising && timeLeft}
         <dt>
-          Your private maximum<span className="bid-announcement"> · </span>
+          {raising ? "Your new private maximum" : "Your private maximum"}
+          <span className="bid-announcement"> · </span>
         </dt>
         <dd>
           <strong>{formatUsd(body.maximum_cents)}</strong>
         </dd>
-        <dt>Time left</dt>
-        <dd>
-          <Timing lot={lot} clock={clock} />
-        </dd>
-        {position && (
+        {!raising && timeLeft}
+        {showStanding && (
           <>
             <dt>Accepted bids</dt>
             <dd>{formatCount(lot.bid_count)}</dd>
           </>
         )}
       </dl>
-      <p>Your maximum is the most you could pay. Bids are binding.</p>
+      <p>
+        Your maximum is the most you could pay.{" "}
+        {raising
+          ? `Raising it while you’re leading keeps the price at ${price}.`
+          : "Bids are binding."}
+      </p>
       <BidNotice>
         We keep your maximum sealed until closing. The current price and bid
         outcome can sometimes let others work it out.

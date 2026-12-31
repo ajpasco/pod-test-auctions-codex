@@ -57,12 +57,12 @@ function TimeLeft({ end, clock }: { end: string; clock: () => number }) {
   );
 }
 
-function BidFigures({ bid }: { bid: PrivateBid }) {
+function BidFigures({ bid, raised = false }: { bid: PrivateBid; raised?: boolean }) {
   return (
     <>
       <dt>Public price</dt>
       <dd>{formatUsd(bid.current_price_cents)}</dd>
-      <dt>{bid.extended ? "Your private maximum" : "Your maximum"}</dt>
+      <dt>{raised || bid.extended ? "Your private maximum" : "Your maximum"}</dt>
       <dd>{formatUsd(bid.maximum_cents)}</dd>
       <dt>Accepted bids</dt>
       <dd>{formatCount(bid.bid_count)}</dd>
@@ -87,10 +87,12 @@ export function BidAccepted({
 }) {
   const { state, run } = useActionState<void>();
   const leading = bid.position === "Leading";
-  const raised = leading && bid.wasLeading && bid.extended;
-  const heading = raised ? "Time extended" : bid.position;
+  const raised = leading && bid.wasLeading;
+  const heading = raised
+    ? bid.extended ? "Bid accepted · Time extended" : "Maximum increase accepted"
+    : "Bid accepted · " + bid.position;
   return (
-    <BidPanel heading={standing ? "Bid accepted" : "Bid accepted · " + heading}>
+    <BidPanel heading={standing ? "Bid accepted" : heading}>
       {(leading || standing) && <h1>{title}</h1>}
       {standing ? (
         <>
@@ -116,6 +118,7 @@ export function BidAccepted({
           <span className="bid-announcement" role="status">
             {bid.position} · Your maximum {formatUsd(bid.maximum_cents)}
           </span>
+          {raised && bid.extended && <strong>Maximum increase accepted</strong>}
           <strong className={leading ? "bid-leading" : "bid-outbid"}>
             {raised ? "You’re still leading" : leading ? "You’re winning" : "You’re outbid"}
           </strong>
@@ -141,7 +144,7 @@ export function BidAccepted({
             <dd>{title}</dd>
           </>
         )}
-        <BidFigures bid={bid} />
+        <BidFigures bid={bid} raised={raised} />
         {!standing && bid.extended ? (
           <TimeLeft end={bid.ends_at} clock={clock} />
         ) : (
@@ -157,7 +160,13 @@ export function BidAccepted({
           <code>{bid.receipt_code}</code>
         </dd>
       </dl>
-      <div className={raised ? "stack" : "actions"}>
+      {raised && !standing && (
+        <p>
+          The price stayed at {formatUsd(bid.current_price_cents)}. If bidding
+          ends here, you’ll pay that amount.
+        </p>
+      )}
+      <div className={raised && bid.extended ? "stack" : "actions"}>
         <button
           className="action"
           disabled={state.phase === "pending"}
