@@ -11,7 +11,7 @@ You review one story's code as a separate agent. You do not edit.
 ## Check
 
 1. The `Tests: STR-<n>` commit comes before the code and tests every matrix row, and each distinct outcome of the story's criteria, and each `## Acceptance` bullet of a bug it fixes, has a row.
-2. Each test checks the expected result, not just that the code runs. A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn't finished.
+2. Each test checks the expected result, not just that the code runs. A new or edited test that can never fail, proves nothing, or breaks a flake/fixed-date rule in `guides/tests.md` is `now` (rate `medium`, because it isn't finished); a minor/low test style, naming, or cleanup issue is `later`.
 3. The code does what the story says and nothing more.
 4. The diff follows every rule and what `docs/spec.md` decides for the chosen tier in the parts it touches.
 5. Errors are handled as the rules say.

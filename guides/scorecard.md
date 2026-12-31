@@ -9,7 +9,7 @@ Does the code do what the approved spec and rules say? This card is fixed: nobod
 | 3 | Conventions | The rule files: naming, formats, settings, and what may be used where. |
 | 4 | Data | Tables, constraints, indexes, what must never change, and undoing a schema change. |
 | 5 | The hard parts | What the spec calls difficult or risky. |
-| 6 | Security and privacy | Sign-in, sessions, who can see and do what, limits, secrets, and what stays out of logs and public pages. |
+| 6 | Access and privacy | Sign-in, sessions, who can see and do what, limits, private keys, and what stays out of logs and public pages. |
 | 7 | Errors and logging | How failures are handled, the promised messages, logs and monitoring. |
 | 8 | Tests and checks | The promised kinds of test, and the automatic checks. |
 | 9 | Running it | Setup, health checks, backup, restore, rollback and their instructions. |

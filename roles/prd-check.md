@@ -11,7 +11,7 @@ You check the PRD.
 
 ## Check
 
-On every check, confirm that, since the last check, every founder ask about what the app does is a criterion in `docs/prd.md`, and every ask about how it looks shows in the mockup. After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since. Otherwise check:
+On every check, confirm that, since the last check, every founder ask about what the app does is a criterion in `docs/prd.md`, and every ask about how it looks shows in the mockup. After an earlier `prd-check` report, recheck only: (1) its findings, each fixed in both files where the user sees it, and (2) new problems introduced by edits since that report. Do not send the PRD back for an older medium or low problem the earlier check missed on an edited screen — flag an older missed problem only if it is critical (data loss, privacy/access leak, or money harm). Otherwise check:
 
 1. Every journey has a requirement, and every requirement has criteria.
 2. Each criterion can be checked by a test or a person. "Fast" or "easy to use" fails.

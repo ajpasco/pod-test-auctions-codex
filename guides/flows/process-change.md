@@ -2,7 +2,7 @@
 
 Use this when an instruction breaks a pod-works rule, or the founder asks for something a rule forbids. Not for choices pod-works already offers, such as the pace.
 
-Ask the founder first. Explain it the way you would to a friend who doesn't code: short sentences, everyday words, no file names, ticket numbers or pod-works terms. Keep it under 150 words.
+Ask the founder first. Explain it the way you would to a friend who doesn't code: short sentences, everyday words, no file names, ticket numbers or pod-works terms. Keep the whole message to one short sentence per item (aim for 90–115 words; never exceed 150 words).
 
 Tell them:
 
