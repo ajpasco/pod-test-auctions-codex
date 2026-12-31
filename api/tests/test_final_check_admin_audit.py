@@ -9,6 +9,8 @@ from test_invites import ENDPOINT, client_for, csrf, submission
 from app.db import features as db
 
 __all__ = ["create_account", "fresh", "sale"]
+LINKS = {"X-Audit-Links": "true"}
+FIELDS = {"id", "action", "actor", "target", "occurred_at", "reason"}
 
 
 @pytest.fixture
@@ -38,10 +40,14 @@ async def test_private_removal_points_to_auction_not_listing(
         assert row["action"] == "remove_listing"
         assert row["target"] == f"Lot {number}"
         assert row["actor"] == actor.hex[:30] and row["reason"] == reason
-        assert row["cancellation_auction_id"] == str(auction)
+        assert set(row) == FIELDS
+        (linked,) = (await client.get("/api/admin/audit", headers=LINKS)).json()
+        assert linked == {**row, "target": f"Lot {number} · /verify/lots/{auction}"}
     for token, expected in ((None, 401), (member, 403)):
         async with client_for(database, fresh[0], token) as client:
             assert (await client.get("/api/admin/audit")).status_code == expected
+            denied = await client.get("/api/admin/audit", headers=LINKS)
+            assert denied.status_code == expected
             public = await client.get(f"/api/verify/lots/{auction}")
             assert public.status_code == 200
             assert public.json()["entries"][-1]["message"] == PUBLIC
@@ -59,4 +65,6 @@ async def test_unrelated_invite_has_no_cancellation(fresh, database, create_acco
         assert row["action"] == "invite"
         assert row["target"] == invite["email"]
         assert row["actor"] == actor.hex[:30] and row["reason"] is None
-        assert row["cancellation_auction_id"] is None
+        assert set(row) == FIELDS
+        (linked,) = (await client.get("/api/admin/audit", headers=LINKS)).json()
+        assert linked == row
