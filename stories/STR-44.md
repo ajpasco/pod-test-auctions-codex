@@ -30,3 +30,9 @@ Needs none.
 Allan confirmed this scope in the 2026-12-31T04:21:23Z final-check memory entry and requested step 3 in Orca msg_5a944a7c2df4. Use one tests-first commit, new regression files, independent review and QA, and the trusted batch launcher. Use disposable local fixtures and ordinary authorized actions. Keep external mail, payment, deployments, live account-switch exercises and broader final-check reruns out of this story. If a required file outside the declared scope would overlap another lane, report it before making that change.
 
 For Featured on the home route, prefer the existing shared gallery path, which is this story’s surface. Coordinate before touching the home entry file owned by STR-43. Authoritative public values only, with the existing private bidder state semantics.
+
+### Founder decision on the restored Watchlist locator
+
+At 03:01 EST, Allan said “Yes — approve locator-only Test-change on STR-44 and independent re-review.” Orca `msg_e43ca822cbe2` answers the question in `msg_cf8ff51494c9`.
+
+The restored check in `e3b0a8e` found zero buttons at both 390 and 1280 CSS pixels in the STR-44 build report dated 2026-12-31T055130Z. The correct card and its button were present, and that button became unpressed. Make the one approved correction to the inner selector for the lot-specific anchor in `web/e2e/final-check-auction-views.spec.ts`. Keep the matching article, scoped Watch button role and exact `aria-pressed` assertion. The restored test remains in history. Use a separate test-only `Test-change:` commit with the required `Why:` and `To pass as written:` lines. Cite the observed failure and the approved one-card structure. Keep the existing fixture-isolation change and all app behavior. Run the focused repeats and the ordinary test gates, and hand back the evidence for independent review.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { sessionChannel } from "../../lib/account-entry";
 import { ACTION_FAILURE } from "../../lib/action-state";
@@ -77,6 +78,7 @@ function Collection({ state, member, apiHost, change, retry }: {
   change: (state: State) => void;
   retry: () => void;
 }) {
+  const router = useRouter();
   if (state === "loading") return <p role="status">Loading your bids…</p>;
   if (state === "signed-out") return (
     <section className="surface stack my-bids-message">
@@ -102,7 +104,18 @@ function Collection({ state, member, apiHost, change, retry }: {
       <ul>
         {state.map(bid => (
           <li key={bid.auction_id}>
-            <Link className="action" href={"/lots/" + bid.auction_id}>{bid.title}</Link>
+            <Link
+              className="action"
+              href={"/lots/" + bid.auction_id}
+              onNavigate={event => {
+                // Keep the canonical lot URL for copying and carry the
+                // return destination only when navigating from this list.
+                event.preventDefault();
+                router.push("/lots/" + bid.auction_id + "?back=/my-bids");
+              }}
+            >
+              {bid.title}
+            </Link>
             <Position bid={bid} apiHost={apiHost} member={member} change={change} />
           </li>
         ))}
