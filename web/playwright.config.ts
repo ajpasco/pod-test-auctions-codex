@@ -10,6 +10,7 @@ const publishing = [
   "**/checkout.spec.ts",
   "**/close.spec.ts",
   "**/deletion.spec.ts",
+  "**/final-check-auction-views.spec.ts",
   "**/live.spec.ts",
   "**/my-bids.spec.ts",
   "**/order-session.spec.ts",
