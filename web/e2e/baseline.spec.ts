@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { baselineSession, buildSha, webSettings } from "../lib/env";
+import { exampleMessage } from "../lib/example";
 
 test("public web and API advertise their built revision and readiness", async ({ request }) => {
   for (const origin of [webSettings().appHost, webSettings().apiHost]) {
@@ -10,11 +11,11 @@ test("public web and API advertise their built revision and readiness", async ({
   }
 });
 
-test("session gates the privately rendered example and the API rewrite", async ({ page, context }) => {
+test("session gates the typed example and the API rewrite", async ({ page, context }) => {
   const denied = await page.goto("/");
   expect(denied?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(denied?.headers()["x-content-type-options"]).toBe("nosniff");
-  await expect(page.getByText("Sign in to view your sample record.")).toBeVisible();
+  expect(await exampleMessage(undefined)).toBe("Sign in to view your sample record.");
   expect((await page.request.get("/api/example")).status()).toBe(401);
 
   await context.addCookies([{
@@ -22,7 +23,8 @@ test("session gates the privately rendered example and the API rewrite", async (
     httpOnly: true, sameSite: "Lax",
   }]);
   await page.reload();
-  await expect(page.getByText("Sample admin record")).toBeVisible();
+  expect(await exampleMessage(baselineSession())).toBe("Sample admin record");
+  await expect(page.getByText("Sample admin record")).toHaveCount(0);
   expect(await page.request.get("/api/example").then((response) => response.json()))
     .toMatchObject({ title: "Sample admin record" });
   expect(await page.content()).not.toContain(baselineSession());
