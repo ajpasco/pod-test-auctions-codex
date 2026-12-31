@@ -27,7 +27,9 @@ class AuditAction(BaseModel):
     reason: str | None
 
 
-async def history(session: AsyncSession, settings: Settings) -> list[AuditAction]:
+async def history(
+    session: AsyncSession, settings: Settings, *, links: bool = False
+) -> list[AuditAction]:
     actor = users.alias("actor")
     target = users.alias("target")
     private = admin_action_private.c
@@ -40,6 +42,8 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
                 func.coalesce(actor.c.display_name, actor.c.email).label("actor"),
                 func.coalesce(target.c.display_name, target.c.email).label("target"),
                 auctions.c.lot_number,
+                auctions.c.id.label("auction_id"),
+                auctions.c.status,
                 private.reason,
                 private.actor_id,
                 n.created_at.label("queued_at"),
@@ -82,6 +86,10 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
     actions = []
     for row in rows:
         label = f"Lot {row.lot_number}" if row.lot_number is not None else row.target
+        # Only the removal join can resolve a lot. Keep the default audit
+        # label and the immutable action ID independent of its public record.
+        if links and row.status == "cancelled":
+            label = f"{label} · /verify/lots/{row.auction_id}"
         if row.action == "invite" and row.event_key:
             addresses = recipients.get(row.actor_id, {})
             if row.target_id:

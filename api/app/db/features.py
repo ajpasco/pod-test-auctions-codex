@@ -93,7 +93,7 @@ def token_table(name: str, *columns: sa.Column[Any]) -> sa.Table:
 invites = token_table(
     "invites",
     required("email", sa.String(254)),
-    link("invited_by", "users.id", delete="CASCADE", index=True),
+    link("invited_by", "users.id", delete="SET NULL", index=True),
 )
 confirmation_tokens = token_table(
     "confirmation_tokens", link("user_id", "users.id", delete="CASCADE", index=True)
