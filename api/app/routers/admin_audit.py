@@ -16,4 +16,8 @@ router = APIRouter(prefix="/api", tags=["admin audit"])
 async def list_admin_audit(
     session: DatabaseSession, request: Request
 ) -> list[AuditAction]:
-    return await history(session, settings_for(request))
+    return await history(
+        session,
+        settings_for(request),
+        links=request.headers.get("X-Audit-Links") == "true",
+    )

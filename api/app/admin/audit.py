@@ -25,10 +25,11 @@ class AuditAction(BaseModel):
     target: str
     occurred_at: datetime
     reason: str | None
-    cancellation_auction_id: UUID | None
 
 
-async def history(session: AsyncSession, settings: Settings) -> list[AuditAction]:
+async def history(
+    session: AsyncSession, settings: Settings, *, links: bool = False
+) -> list[AuditAction]:
     actor = users.alias("actor")
     target = users.alias("target")
     private = admin_action_private.c
@@ -85,6 +86,10 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
     actions = []
     for row in rows:
         label = f"Lot {row.lot_number}" if row.lot_number is not None else row.target
+        # Only the removal join can resolve a lot. Keep the default audit
+        # label and the immutable action ID independent of its public record.
+        if links and row.status == "cancelled":
+            label = f"{label} · /verify/lots/{row.auction_id}"
         if row.action == "invite" and row.event_key:
             addresses = recipients.get(row.actor_id, {})
             if row.target_id:
@@ -117,9 +122,6 @@ async def history(session: AsyncSession, settings: Settings) -> list[AuditAction
                 target=label or str(row.target_ref),
                 occurred_at=row.created_at,
                 reason=row.reason,
-                cancellation_auction_id=row.auction_id
-                if row.status == "cancelled"
-                else None,
             )
         )
     return actions
